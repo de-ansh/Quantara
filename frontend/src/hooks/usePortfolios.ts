@@ -192,6 +192,7 @@ export interface PortfolioBalance {
     funds_looked_through?: string[]; // funds whose holdings are counted
     funds_not_looked_through?: string[]; // held funds with no holdings yet
     holdings_as_of?: string | null; // oldest fund portfolio date among those counted
+    overlaps?: { fund_a: string; fund_b: string; pct: number; shared: string[] }[]; // pairs of your funds owning the same stocks
     risk_level: string | null;
 }
 
@@ -223,6 +224,7 @@ export interface SipHolding {
     peer_median: number | null;
     years: number | null;
     peers: string | null; // who it's compared with
+    overlap?: string | null; // a fund much like another you hold
 }
 
 /** Where a monthly retirement SIP goes across your target mix and the funds you hold (under the balance key, so a

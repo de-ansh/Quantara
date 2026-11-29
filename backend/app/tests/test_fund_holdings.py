@@ -27,6 +27,8 @@ from app.services.portfolio_balance import (
     Target,
     balance_flags,
     exposures,
+    overlap_flags,
+    overlaps,
     rebalance_plan,
     split,
 )
@@ -247,3 +249,53 @@ async def test_sip_plan_eases_the_mix_near_retirement_and_names_held_funds(clien
     assert debt["suggestions"] == [] and debt["skipped"] == []
     assert (await client.get("/api/v1/portfolio/sip-plan?monthly=0&years=5", headers=headers)).status_code == 422
     assert (await client.get("/api/v1/portfolio/sip-plan?monthly=1000&years=5")).status_code in (401, 403)
+
+
+def test_overlap_adds_the_smaller_weight_of_each_shared_stock():
+    look = {
+        "1": [FundLine("A Ltd", "A.NS", "equity", 30), FundLine("B Ltd", "B.NS", "equity", 20),
+              FundLine("Other Co Ltd", None, "equity", 10), FundLine("GOI 2034", None, "debt", 40)],
+        "2": [FundLine("A Ltd", "A.NS", "equity", 10), FundLine("B Ltd", "B.NS", "equity", 25),
+              FundLine("OTHER CO LIMITED", None, "equity", 5), FundLine("C Ltd", "C.NS", "equity", 60)],
+        "3": [FundLine("D Ltd", "D.NS", "equity", 100)],
+        "4": [FundLine("A Ltd", "A.NS", "equity", 30), FundLine("B Ltd", "B.NS", "equity", 20),
+              FundLine("Other Co Ltd", None, "equity", 10), FundLine("TREPS", None, "cash", 40)],
+    }
+    one, two, three = (h(c, 100, kind="fund", name=f"Fund {c} - Direct Plan - Growth") for c in "123")
+    four = h("4", 100, kind="fund", name="Fund 4 - Regular Plan - Growth")
+    [pair] = overlaps([one, two, three, h("9", 100, kind="fund")], look)  # 9: not looked through
+    # 10 of A, 20 of B and 5 of Other Co (matched by name without a ticker); bonds never count
+    assert (pair.a, pair.b, pair.pct, pair.shared) == (one, two, 35.0, ["B Ltd", "A Ltd", "Other Co Ltd"])
+    pairs = overlaps([one, two, four], look)
+    assert [(p.a.ticker, p.b.ticker, p.pct) for p in pairs] == [("1", "4", 60.0), ("1", "2", 35.0), ("2", "4", 35.0)]
+    [flag] = overlap_flags(pairs)
+    assert (flag.kind, flag.title) == ("overlap", "Fund 1 and Fund 4 are 60% the same")
+    assert flag.detail.startswith("Both own A Ltd, B Ltd, Other Co Ltd and more")
+
+
+@pytest.mark.asyncio
+async def test_balance_and_sip_plan_flag_two_funds_owning_the_same_stocks(client: AsyncClient, db_session, monkeypatch):
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    monkeypatch.setattr(stock_lookup, "last_close", lambda t: None)
+    user = (await db_session.execute(select(User).where(User.email == "test@quantara.com"))).scalar_one()
+    db_session.add_all([MutualFund(scheme_code=code, name=f"Example {label} Fund - Direct Plan - Growth", nav=10,
+                                   nav_date=date(2030, 1, 31), holdings_as_of=date(2030, 1, 31))
+                        for code, label in ((700001, "Large Cap"), (700002, "Bluechip"))])
+    await db_session.flush()
+    db_session.add_all([FundHolding(scheme_code=code, name="Example Bank Ltd", ticker="EXBANK.NS", kind="equity", weight=70)
+                        for code in (700001, 700002)])
+    pf = Portfolio(user_id=user.id, name="Twins")
+    pf.funds.extend([PortfolioFund(scheme_code=700001, units=100, cost_basis=9), PortfolioFund(scheme_code=700002, units=100, cost_basis=9)])
+    db_session.add(pf)
+    await db_session.commit()
+    login = await client.post("/api/v1/auth/login", json={"email": "test@quantara.com", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    body = (await client.get(f"/api/v1/portfolio/{pf.id}/balance", headers=headers)).json()
+    assert body["overlaps"] == [{"fund_a": "Example Large Cap Fund - Direct Plan - Growth", "fund_b": "Example Bluechip Fund - Direct Plan - Growth",
+                                 "pct": 70.0, "shared": ["Example Bank Ltd"]}]
+    assert "Example Large Cap Fund and Example Bluechip Fund are 70% the same" in [f["title"] for f in body["flags"] if f["kind"] == "overlap"]
+    sip = (await client.get("/api/v1/portfolio/sip-plan?monthly=1000&years=30", headers=headers)).json()
+    equity = next(c for c in sip["classes"] if c["asset_class"] == "equity")
+    assert {p["code"]: p["overlap"] for p in equity["picks"]} == {
+        "700001": "70% the same stocks as Example Bluechip Fund", "700002": "70% the same stocks as Example Large Cap Fund"}
