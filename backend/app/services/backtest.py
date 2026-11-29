@@ -31,6 +31,7 @@ from sqlalchemy import select
 
 from app.models.shareholding import Shareholding
 from app.models.stock import Stock
+from app.services.price_service import yf_download
 from app.services.stock_call import data_call
 
 REPLAY_DATES = [date(2023, 6, 30), date(2024, 6, 30), date(2025, 6, 30), date(2026, 6, 30)]
@@ -243,7 +244,7 @@ async def run(limit: int | None, cache: Path, csv: Path | None) -> str:
         holdings.setdefault(h.ticker, {})[h.quarter] = h.promoter_pct
 
     start = REPLAY_DATES[0] - timedelta(days=400)
-    raw = _cached(cache, f"prices-{len(tickers)}-{start}", lambda: yf.download(
+    raw = _cached(cache, f"prices-{len(tickers)}-{start}", lambda: yf_download(
         [*tickers, BENCHMARK], start=start.isoformat(), auto_adjust=False, actions=True,
         group_by="ticker", progress=False, threads=True,
     ))
