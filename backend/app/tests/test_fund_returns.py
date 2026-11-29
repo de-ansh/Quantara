@@ -20,6 +20,7 @@ def test_peer_groups_merge_amfi_naming_and_group_index_and_gold_funds():
     assert peer_group("Example Nifty 50 Index Fund - Direct Plan - Growth", "Other Scheme - Index Funds") == "nifty 50 index"
     assert peer_group("Example Total Market Index Fund - Growth", "Other Scheme - Index Funds") is None  # index unknown
     assert peer_group("Example Gold Savings Fund - Direct Plan - Growth", "Other Scheme - FoF Domestic") == "gold"
+    assert peer_group("Example World Gold Mining Overseas Equity FoF - Direct Plan - Growth", "Other Scheme - FoF Overseas") == "fof overseas"
     assert peer_group("Example Fund", None) is None
     assert (plan(flexi), plan("Example Fund - Regular Plan - Growth")) == ("direct", "regular")
     assert is_growth(flexi) and not is_growth("Example Fund - Direct Plan - IDCW Growth Option")

@@ -34,6 +34,7 @@ def test_asset_class_matches_whole_words_only():
     assert asset_class(h("1", 1, kind="fund", sector="Debt Scheme - Corporate Bond Fund")) == "debt"
     assert asset_class(h("2", 1, kind="fund", sector="Debt Scheme - Liquid Fund")) == "cash"
     assert asset_class(h("G.NS", 1, sector="ETF", name="Example Gold ETF")) == "gold"
+    assert asset_class(h("3", 1, kind="fund", name="Example Gold Mining Equity Fund")) == "equity"
 
 
 def test_target_defaults_from_the_risk_profile_until_saved():

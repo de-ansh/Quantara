@@ -26,6 +26,7 @@ SHORT_HORIZON_MONTHS = 36  # money needed within 3 years can't wait out a market
 
 _CASH = re.compile(r"\b(liquid|overnight|money market|1d rate)\b", re.I)
 _GOLD = re.compile(r"\bgold\b|\bsilver\b", re.I)
+_NOT_GOLD = re.compile(r"\b(mining|equity)\b", re.I)  # a gold-mining fund owns shares
 _DEBT = re.compile(r"\b(debt|gilt|bonds?|treasury|g-sec|sdl)\b", re.I)
 
 AssetClass = Literal["equity", "debt", "cash", "gold"]
@@ -100,7 +101,7 @@ def asset_class(h: Holding) -> AssetClass:
     text = f"{h.name} {h.sector or ''}"
     if _CASH.search(text):
         return "cash"
-    if _GOLD.search(text):
+    if _GOLD.search(text) and not _NOT_GOLD.search(text):
         return "gold"
     if _DEBT.search(text):
         return "debt"
