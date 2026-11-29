@@ -7,7 +7,7 @@ of thumb, not advice.
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal, Protocol
 
@@ -134,7 +134,10 @@ Look = dict[str, list[FundLine]]  # a fund holding's ticker (its scheme code) ->
 
 def split(h: Holding, look: Look) -> dict[str, float]:
     """`h`'s value by asset class: a fund by what it owns when known (REITs and the like count as equity),
-    anything else by its name."""
+    anything else by its name. Liquid and gold funds go by name: they own T-bills or a gold ETF, not debt or equity."""
+    by_name = asset_class(h)
+    if by_name in ("cash", "gold"):
+        return {by_name: h.market_value or 0.0}
     lines = look.get(h.ticker) if h.kind == "fund" else None
     weights = sum(line.weight for line in lines or [])
     if not lines or weights <= 0:
@@ -362,14 +365,84 @@ def rebalance_plan(
                 sale.wait_until if sale else None))
 
     available = new_money + sum(t.amount for t in trades)
-    need = sum(under.values())
-    for c in CLASSES:
-        if c in under and need:
-            amount = under[c] * min(1.0, available / need)
-            # New money beyond what the gaps need goes in at the target weights
-            amount += max(0.0, available - need) * target.share(c) / 100
-        else:
-            amount = max(0.0, available - need) * target.share(c) / 100
+    for c, amount in fill(under, target, available).items():
         if amount >= 1:
             trades.append(Trade("add", c, round(amount), currency, reason="below target" if c in under else "new money"))
     return trades
+
+
+def fill(under: dict[str, float], target: Target, available: float) -> dict[str, float]:
+    """`available` rupees by class: the gaps below target first (in proportion if it can't fill them all), then
+    whatever is left at the target weights."""
+    need = sum(under.values())
+    return {c: (under.get(c, 0.0) * min(1.0, available / need) if need else 0.0)
+            + max(0.0, available - need) * target.share(c) / 100 for c in CLASSES}
+
+
+RETIREMENT_EQUITY = 30.0  # equity share to arrive at on the day you retire
+GLIDE_YEARS = 10  # start moving from equity to debt this many years out
+
+
+def glide(target: Target, years: float) -> Target:
+    """`target` with equity stepping down to RETIREMENT_EQUITY over the last GLIDE_YEARS before retiring; the
+    difference goes to debt."""
+    end = min(target.equity, RETIREMENT_EQUITY)
+    equity = target.equity if years >= GLIDE_YEARS else round(end + (target.equity - end) * max(years, 0) / GLIDE_YEARS, 1)
+    return replace(target, equity=equity, debt=target.debt + target.equity - equity)
+
+
+@dataclass
+class TrackRecord:
+    return_pct: float  # a year (stocks) or 3 years (funds, else 1), compound per year
+    peer_median: float
+    years: int
+    peers: str  # who it's compared with, e.g. "flexi cap funds" or "Banks stocks"
+
+    @property
+    def lagging(self) -> bool:
+        return self.return_pct < self.peer_median
+
+
+@dataclass
+class SipPick:
+    kind: str  # stock or fund
+    code: str  # ticker, or a fund's scheme code
+    name: str
+    amount: float
+    record: TrackRecord | None  # None: no track record to judge it by, so it isn't held back
+
+
+@dataclass
+class SipLine:
+    asset_class: str
+    target_pct: float
+    amount: float  # this month's SIP into the class
+    picks: list[SipPick]  # what you hold in the class that keeps up with its peers, and its share
+    skipped: list[SipPick]  # held but lagging its peers: no new money
+    needs_fund: bool  # no fund in the class keeping up: worth adding one
+
+
+def sip_plan(holdings: Sequence[Holding], target: Target, monthly: float, look: Look,
+             records: dict[str, TrackRecord] | None = None) -> list[SipLine]:
+    """Where a monthly SIP goes: classes below `target` first, then the target weights; each class split by value
+    across the rupee stocks and funds you hold in it, leaving out those that lag their peers."""
+    records = records or {}
+    group = [h for h in holdings if h.currency == "INR" and h.market_value]
+    current = {c: sum(split(h, look).get(c, 0.0) for h in group) for c in CLASSES}
+    total = sum(current.values()) + monthly
+    under = {c: target.share(c) / 100 * total - current[c] for c in CLASSES if target.share(c) / 100 * total > current[c]}
+    lines = []
+    for c, amount in fill(under, target, monthly).items():
+        if not target.share(c) and amount < 1:
+            continue
+        mine = [h for h in group if primary_class(h, look) == c]
+        good = [h for h in mine if not ((r := records.get(h.ticker)) and r.lagging)]
+        value = sum(h.market_value or 0.0 for h in good)
+        lines.append(SipLine(
+            c, target.share(c), round(amount),
+            [SipPick(h.kind, h.ticker, h.name, round(amount * (h.market_value or 0.0) / value), records.get(h.ticker))
+             for h in good],
+            [SipPick(h.kind, h.ticker, h.name, 0, records.get(h.ticker)) for h in mine if h not in good],
+            not any(h.kind == "fund" for h in good),
+        ))
+    return lines

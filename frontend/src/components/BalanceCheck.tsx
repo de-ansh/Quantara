@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button"
 import { usePortfolioBalance, useSaveTargetMix, type PortfolioBalance, type TargetMix } from "@/hooks/usePortfolios"
 import { apiErrorDetail } from "@/lib/api"
 import { money } from "@/lib/money"
-import { fundName, shortDay } from "@/lib/format"
+import { WHERE, fundName, shortDay } from "@/lib/format"
 
 const CLASSES = ["equity", "debt", "cash", "gold"] as const
 const BAR = { equity: "bg-primary", debt: "bg-sky-500", cash: "bg-emerald-500", gold: "bg-amber-500" }
-const WHERE = { equity: "stocks or an equity fund", debt: "a debt fund or bond ETF", cash: "a liquid fund or liquid ETF", gold: "a gold ETF or gold fund" }
 const INPUT = "w-16 bg-background border border-border rounded-sm px-2 py-1 font-mono text-right text-foreground outline-none focus:border-primary"
 
 /** Your mix against your target, what looks lopsided, and what to sell and add to get back on target.

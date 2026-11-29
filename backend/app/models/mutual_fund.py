@@ -27,6 +27,11 @@ class MutualFund(Base):
     groww_id: Mapped[str | None] = mapped_column(String(150), nullable=True)
     holdings_as_of: Mapped[date | None] = mapped_column(Date, nullable=True)
     holdings_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Compound yearly returns from the NAV history (mfapi.in); None when the fund is younger than that
+    return_1y_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    return_3y_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    return_5y_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    returns_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class FundHolding(Base):

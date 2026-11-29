@@ -16,6 +16,17 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`
 const annuityDue = (payment: number, rate: number, n: number) =>
     rate === 0 ? payment * n : payment * ((Math.pow(1 + rate, n) - 1) / rate) * (1 + rate)
 
+/** Corpus needed at retirement, the monthly SIP that builds it, and monthly expenses by then. */
+export function retirement({ age, retireAge, lifeAge, expense, inflation, preReturn, postReturn }: Record<string, number>) {
+    const expenseAtRetirement = expense * Math.pow(1 + inflation / 100, retireAge - age)
+    const months = (lifeAge - retireAge) * 12
+    const realMonthly = Math.pow((1 + postReturn / 100) / (1 + inflation / 100), 1 / 12) - 1
+    const corpus = realMonthly === 0
+        ? expenseAtRetirement * months
+        : expenseAtRetirement * ((1 - Math.pow(1 + realMonthly, -months)) / realMonthly) * (1 + realMonthly)
+    return { corpus, sip: corpus / annuityDue(1, preReturn / 1200, (retireAge - age) * 12), expenseAtRetirement }
+}
+
 export const CALCULATORS: Calculator[] = [
     {
         id: "sip", name: "SIP",
@@ -113,14 +124,8 @@ export const CALCULATORS: Calculator[] = [
             { key: "preReturn", label: "Return before retiring (% a year)", initial: 12 },
             { key: "postReturn", label: "Return after retiring (% a year)", initial: 8 },
         ],
-        compute: ({ age, retireAge, lifeAge, expense, inflation, preReturn, postReturn }) => {
-            const expenseAtRetirement = expense * Math.pow(1 + inflation / 100, retireAge - age)
-            const months = (lifeAge - retireAge) * 12
-            const realMonthly = Math.pow((1 + postReturn / 100) / (1 + inflation / 100), 1 / 12) - 1
-            const corpus = realMonthly === 0
-                ? expenseAtRetirement * months
-                : expenseAtRetirement * ((1 - Math.pow(1 + realMonthly, -months)) / realMonthly) * (1 + realMonthly)
-            const sip = corpus / annuityDue(1, preReturn / 1200, (retireAge - age) * 12)
+        compute: v => {
+            const { corpus, sip, expenseAtRetirement } = retirement(v)
             return [
                 { label: "Corpus needed at retirement", value: inr(corpus) },
                 { label: "Monthly SIP to get there", value: inr(sip) },

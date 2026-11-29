@@ -9,10 +9,15 @@ from app.core.clock import utcnow
 from app.models.stock import Stock
 from app.services import price_service, stock_lookup
 from app.services.portfolio_balance import (
+    FundLine,
     Target,
+    TrackRecord,
     asset_class,
     balance_flags,
+    glide,
     rebalance_plan,
+    sip_plan,
+    split,
     trim_to,
 )
 
@@ -187,3 +192,45 @@ async def test_balance_endpoint_flags_concentration_and_plans_against_the_target
     [sell] = [t for t in together["plan"] if t["action"] == "sell"]
     assert (sell["ticker"], sell["amount"], sorted(sell["held_in"])) == ("AAA.NS", 600, ["Main", "Side"])
     assert (await client.get("/api/v1/portfolio/999999/balance", headers=headers)).status_code == 404
+
+
+def test_near_retirement_the_target_eases_from_equity_into_debt():
+    assert (glide(MODERATE, 30).equity, glide(MODERATE, 10).equity) == (70.0, 70.0)
+    assert (glide(MODERATE, 5).equity, glide(MODERATE, 5).debt) == (50.0, 40.0)
+    assert (glide(MODERATE, 0).equity, glide(MODERATE, 0).debt) == (30.0, 60.0)
+    low = Target(25, 60, 10, 5)
+    assert glide(low, 0) == low  # already under the retirement level
+
+
+def test_a_sip_fills_the_gaps_first_and_names_your_funds_in_each_class():
+    holdings = [h("101", 7000, kind="fund", name="Example Flexi Cap Fund"), h("X.NS", 2000),
+                h("102", 1000, kind="fund", name="Example Bond Fund", sector="Debt Scheme - Corporate Bond Fund")]
+    # Of 11,000 after the SIP, debt wants 2,200 (has 1,000), cash and gold 550 each: 2,300 short, so 1,000 goes pro rata
+    lines = {line.asset_class: line for line in sip_plan(holdings, MODERATE, 1000, {})}
+    assert {c: line.amount for c, line in lines.items()} == {"equity": 0, "debt": 522, "cash": 239, "gold": 239}
+    assert [(p.code, p.amount) for p in lines["debt"].picks] == [("102", 522)]
+    assert lines["cash"].picks == [] and lines["cash"].needs_fund  # no liquid fund held yet
+    # Nothing held: straight at the target weights
+    assert [(line.asset_class, line.amount) for line in sip_plan([], MODERATE, 10000, {})] == [
+        ("equity", 7000), ("debt", 2000), ("cash", 500), ("gold", 500)]
+
+
+def test_liquid_and_gold_funds_count_by_name_not_by_what_they_own():
+    liquid = h("201", 1000, kind="fund", name="Example Liquid Fund", sector="Debt Scheme - Liquid Fund")
+    gold = h("202", 500, kind="fund", name="Example Gold Fund of Fund")
+    look = {"201": [FundLine("91 Day T-Bill", None, "debt", 100)], "202": [FundLine("Example Gold ETF", None, "other", 100)]}
+    assert (split(liquid, look), split(gold, look)) == ({"cash": 1000}, {"gold": 500})
+
+
+def test_a_sip_skips_what_lags_its_peers_and_includes_stocks():
+    holdings = [h("301", 6000, kind="fund", name="Good Fund"), h("302", 2000, kind="fund", name="Lagging Fund"),
+                h("GOOD.NS", 2000), h("NEW.NS", 1000)]
+    records = {"301": TrackRecord(15, 12, 3, "flexi cap funds"), "302": TrackRecord(9, 12, 3, "flexi cap funds"),
+               "GOOD.NS": TrackRecord(30, 10, 1, "Banks stocks")}
+    [line] = sip_plan(holdings, Target(100, 0, 0, 0), 1100, {}, records)
+    # 1,100 across the 9,000 that keeps up (NEW.NS has no record yet, so it isn't held back)
+    assert [(p.code, p.amount) for p in line.picks] == [("301", 733), ("GOOD.NS", 244), ("NEW.NS", 122)]
+    assert [p.code for p in line.skipped] == ["302"] and not line.needs_fund
+    records["301"] = TrackRecord(10, 12, 3, "flexi cap funds")
+    [line] = sip_plan(holdings, Target(100, 0, 0, 0), 1100, {}, records)
+    assert line.needs_fund and {p.code for p in line.skipped} == {"301", "302"}  # only stocks keep up: add a fund

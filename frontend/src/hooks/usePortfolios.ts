@@ -205,6 +205,37 @@ export const usePortfolioBalance = (id: number | 'all', newMoney = 0) => {
     });
 };
 
+export interface SipPlan {
+    monthly: number;
+    years: number;
+    target: TargetMix; // the mix the SIP aims at: yours, eased toward debt near retirement
+    basis: string;
+    classes: { asset_class: string; target_pct: number; amount: number; picks: SipHolding[]; skipped: SipHolding[]; suggestions: SipHolding[] }[];
+}
+
+/** A holding (or suggested fund) with its track record against its peers; return fields null without one. */
+export interface SipHolding {
+    kind: 'stock' | 'fund';
+    code: string;
+    name: string;
+    amount: number;
+    return_pct: number | null; // compound per year over `years`
+    peer_median: number | null;
+    years: number | null;
+    peers: string | null; // who it's compared with
+}
+
+/** Where a monthly retirement SIP goes across your target mix and the funds you hold (under the balance key, so a
+ * saved target mix refreshes it). */
+export const useSipPlan = (monthly: number, years: number) => {
+    return useQuery({
+        queryKey: ['portfolioBalance', 'sip', monthly, years],
+        queryFn: async () => (await apiClient.get<SipPlan>('/portfolio/sip-plan', { params: { monthly, years } })).data,
+        enabled: monthly > 0 && years >= 0,
+        placeholderData: prev => prev,
+    });
+};
+
 /** Save the target mix (null: back to the risk profile's starting point); every portfolio's check uses it. */
 export const useSaveTargetMix = () => {
     const queryClient = useQueryClient();
