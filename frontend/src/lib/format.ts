@@ -25,7 +25,7 @@ export const staleNav = (priceDate: string | null | undefined) =>
     priceDate && priceDate !== todayInIndia() ? `NAV of ${shortDay(priceDate)}` : null
 
 /** A fund's name without its plan and option: "X Fund - Direct Plan - Growth" → "X Fund". */
-export const fundName = (name: string) => name.replace(/\s+-\s+(direct|regular)\b.*$/i, "")
+export const fundName = (name: string) => name.replace(/\s*-\s*(direct|regular|growth|idcw)\b.*$/i, "")
 
 /** What to buy for each asset class when you hold nothing in it. */
 export const WHERE = { equity: "stocks or an equity fund", debt: "a debt fund or bond ETF", cash: "a liquid fund or liquid ETF", gold: "a gold ETF or gold fund" }

@@ -30,6 +30,7 @@ from app.services.portfolio_balance import (
     overlap_flags,
     overlaps,
     rebalance_plan,
+    short_fund_name,
     split,
 )
 
@@ -271,6 +272,9 @@ def test_overlap_adds_the_smaller_weight_of_each_shared_stock():
     [flag] = overlap_flags(pairs)
     assert (flag.kind, flag.title) == ("overlap", "Fund 1 and Fund 4 are 60% the same")
     assert flag.detail.startswith("Both own A Ltd, B Ltd, Other Co Ltd and more")
+    # Plan and option come in either order, with or without spaces round the dash
+    assert [short_fund_name(n) for n in ("Example Index Fund - Growth Option- Direct", "Example Midcap Fund-Direct Plan-Growth",
+                                         "Example Fund - Regular Plan - IDCW")] == ["Example Index Fund", "Example Midcap Fund", "Example Fund"]
 
 
 @pytest.mark.asyncio

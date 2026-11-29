@@ -165,7 +165,7 @@ class Overlap:
 
 def short_fund_name(name: str) -> str:
     """Without the plan and option: "Example Fund - Direct Plan - Growth" -> "Example Fund"."""
-    return re.sub(r"\s+-\s+(direct|regular)\b.*$", "", name, flags=re.I)
+    return re.sub(r"\s*-\s*(direct|regular|growth|idcw)\b.*$", "", name, flags=re.I)
 
 
 def overlap_flags(pairs: Sequence[Overlap]) -> list[BalanceFlag]:
