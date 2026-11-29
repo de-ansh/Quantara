@@ -5,13 +5,13 @@ import time
 from typing import Any
 
 import pandas as pd
-import yfinance as yf
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.core.logging import get_logger
 from app.models.stock import Stock
+from app.services.price_service import yf_download
 from app.services.risk_engine import RiskEngine
 
 logger = get_logger(__name__)
@@ -400,7 +400,7 @@ async def _get_daily_returns(tickers: tuple[str, ...]) -> pd.DataFrame | None:
         return cached[1]
 
     def _download() -> pd.DataFrame | None:
-        closes = yf.download(
+        closes = yf_download(
             list(tickers), period="1y", interval="1d", auto_adjust=True, progress=False
         )["Close"]
         if isinstance(closes, pd.Series):

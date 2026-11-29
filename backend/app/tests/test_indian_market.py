@@ -131,12 +131,10 @@ async def test_indian_peer_correlation_and_benchmark(monkeypatch):
     mock_db.execute.side_effect = [mock_res, peers_res]
     current_user = {"id": "1", "email": "analyst@quantara.com"}
 
-    from app.api.v1 import risk
-
     def offline(*args, **kwargs):
         raise ConnectionError("offline")
 
-    monkeypatch.setattr(risk.yf, "download", offline)
+    monkeypatch.setattr("yfinance.download", offline)
     corr = await get_stock_correlations(ticker="TCS.NS", current_user=current_user, db=mock_db)
     assert corr.benchmark_ticker == "NIFTY 50"
     assert len(corr.peers) > 0

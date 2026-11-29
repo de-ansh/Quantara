@@ -123,7 +123,7 @@ async def test_get_stock_correlations(monkeypatch):
         downloads.append(tickers)
         return pd.concat({"Close": closes[tickers]}, axis=1)
 
-    monkeypatch.setattr(risk.yf, "download", fake_download)
+    monkeypatch.setattr("yfinance.download", fake_download)
     monkeypatch.setattr(risk, "_returns_cache", {})
 
     db = _correlation_db(
@@ -171,7 +171,7 @@ async def test_get_stock_correlations_falls_back_when_yahoo_fails(monkeypatch):
     def boom(*args, **kwargs):
         raise ConnectionError("offline")
 
-    monkeypatch.setattr(risk.yf, "download", boom)
+    monkeypatch.setattr("yfinance.download", boom)
     monkeypatch.setattr(risk, "_returns_cache", {})
 
     db = _correlation_db(
@@ -196,7 +196,7 @@ async def test_a_partial_download_is_used_but_not_cached(monkeypatch):
     from app.api.v1 import risk
 
     idx = pd.date_range("2025-01-01", periods=5, freq="B")
-    monkeypatch.setattr(risk.yf, "download", lambda tickers, **kw: pd.concat(
+    monkeypatch.setattr("yfinance.download", lambda tickers, **kw: pd.concat(
         {"Close": pd.DataFrame({"A.NS": range(1, 6), "B.NS": [None] * 5}, index=idx, dtype=float)}, axis=1))
     monkeypatch.setattr(risk, "_returns_cache", {})
     returns = await risk._get_daily_returns(("A.NS", "B.NS"))

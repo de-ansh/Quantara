@@ -201,3 +201,26 @@ async def test_a_stock_without_a_price_for_a_week_is_only_asked_about_on_sundays
     monkeypatch.setattr(price_service, "utcnow", lambda: sunday)
     await price_service.refresh_prices(db_session)
     assert asked == [["LIVE", "NEW"], ["DEAD"], ["DEAD", "LIVE", "NEVER", "NEW"]]
+
+
+def test_yahoo_downloads_run_one_at_a_time(monkeypatch):
+    """yf.download clears a module-wide results dict on each call, so overlapping calls lose each other's data."""
+    import threading
+    import time
+
+    running, overlapped = [0], []
+
+    def download(tickers, **kwargs):
+        running[0] += 1
+        overlapped.append(running[0] > 1)
+        time.sleep(0.05)
+        running[0] -= 1
+        return tickers
+
+    monkeypatch.setattr(price_service.yf, "download", download)
+    threads = [threading.Thread(target=price_service.yf_download, args=([f"T{i}.NS"],)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert overlapped == [False] * 4

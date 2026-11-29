@@ -1,6 +1,7 @@
 """Keep stock market data current: 15-minute quotes, daily fundamentals, and the background loop."""
 
 import asyncio
+import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any, TypeVar
@@ -51,11 +52,25 @@ async def _yahoo(fn: Callable[..., _T], *args: Any) -> _T:
     return await asyncio.wait_for(asyncio.to_thread(fn, *args), YAHOO_CALL_TIMEOUT_SECONDS)
 
 
+# yf.download keeps its results in a module-wide dict it clears on every call, so two at once wipe each other's
+_download_lock = threading.Lock()
+
+
+def yf_download(*args: Any, **kwargs: Any) -> Any:
+    """yf.download, one at a time across the app (a simulation and the price job otherwise clash)."""
+    if not _download_lock.acquire(timeout=YAHOO_CALL_TIMEOUT_SECONDS):
+        raise TimeoutError("another Yahoo download is still running")
+    try:
+        return yf.download(*args, **kwargs)
+    finally:
+        _download_lock.release()
+
+
 def fetch_quotes(tickers: list[str]) -> dict[str, tuple[float, float | None]]:
     """{ticker: (last close, previous close)} from one batched Yahoo download; missing tickers omitted."""
     if not tickers:
         return {}
-    closes = yf.download(tickers, period="5d", interval="1d", auto_adjust=False, progress=False)[
+    closes = yf_download(tickers, period="5d", interval="1d", auto_adjust=False, progress=False)[
         "Close"
     ]
     if isinstance(closes, pd.Series):
@@ -256,7 +271,7 @@ TECHNICALS_MAX_AGE = timedelta(hours=20)  # once a day, after the previous sessi
 
 def fetch_year_history(tickers: list[str]) -> dict[str, tuple[list[float], list[float]]]:
     """{ticker: (closes, volumes)} over a year from one batched Yahoo download; missing tickers omitted."""
-    frame = yf.download(tickers, period="1y", interval="1d", auto_adjust=False, progress=False)
+    frame = yf_download(tickers, period="1y", interval="1d", auto_adjust=False, progress=False)
     out: dict[str, tuple[list[float], list[float]]] = {}
     for t in tickers:
         if ("Close", t) not in frame or ("Volume", t) not in frame:
