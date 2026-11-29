@@ -7,7 +7,7 @@ of thumb, not advice.
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal, Protocol
 
@@ -362,14 +362,53 @@ def rebalance_plan(
                 sale.wait_until if sale else None))
 
     available = new_money + sum(t.amount for t in trades)
-    need = sum(under.values())
-    for c in CLASSES:
-        if c in under and need:
-            amount = under[c] * min(1.0, available / need)
-            # New money beyond what the gaps need goes in at the target weights
-            amount += max(0.0, available - need) * target.share(c) / 100
-        else:
-            amount = max(0.0, available - need) * target.share(c) / 100
+    for c, amount in fill(under, target, available).items():
         if amount >= 1:
             trades.append(Trade("add", c, round(amount), currency, reason="below target" if c in under else "new money"))
     return trades
+
+
+def fill(under: dict[str, float], target: Target, available: float) -> dict[str, float]:
+    """`available` rupees by class: the gaps below target first (in proportion if it can't fill them all), then
+    whatever is left at the target weights."""
+    need = sum(under.values())
+    return {c: (under.get(c, 0.0) * min(1.0, available / need) if need else 0.0)
+            + max(0.0, available - need) * target.share(c) / 100 for c in CLASSES}
+
+
+RETIREMENT_EQUITY = 30.0  # equity share to arrive at on the day you retire
+GLIDE_YEARS = 10  # start moving from equity to debt this many years out
+
+
+def glide(target: Target, years: float) -> Target:
+    """`target` with equity stepping down to RETIREMENT_EQUITY over the last GLIDE_YEARS before retiring; the
+    difference goes to debt."""
+    end = min(target.equity, RETIREMENT_EQUITY)
+    equity = target.equity if years >= GLIDE_YEARS else round(end + (target.equity - end) * max(years, 0) / GLIDE_YEARS, 1)
+    return replace(target, equity=equity, debt=target.debt + target.equity - equity)
+
+
+@dataclass
+class SipLine:
+    asset_class: str
+    target_pct: float
+    amount: float  # this month's SIP into the class
+    funds: list[tuple[str, str, float]]  # (scheme code, name, amount) for your funds in this class
+
+
+def sip_plan(holdings: Sequence[Holding], target: Target, monthly: float, look: Look) -> list[SipLine]:
+    """Where a monthly SIP goes: classes below `target` first, then the target weights; each class split across the
+    rupee funds you already hold in it, by their value."""
+    group = [h for h in holdings if h.currency == "INR" and h.market_value]
+    current = {c: sum(split(h, look).get(c, 0.0) for h in group) for c in CLASSES}
+    total = sum(current.values()) + monthly
+    under = {c: target.share(c) / 100 * total - current[c] for c in CLASSES if target.share(c) / 100 * total > current[c]}
+    lines = []
+    for c, amount in fill(under, target, monthly).items():
+        if not target.share(c) and amount < 1:
+            continue
+        funds = [h for h in group if h.kind == "fund" and primary_class(h, look) == c]
+        value = sum(h.market_value or 0.0 for h in funds)
+        lines.append(SipLine(c, target.share(c), round(amount),
+                             [(h.ticker, h.name, round(amount * (h.market_value or 0.0) / value)) for h in funds]))
+    return lines

@@ -1,7 +1,8 @@
 import { useState } from "react"
 import PageHeader from "@/components/PageHeader"
 import Panel from "@/components/Panel"
-import { CALCULATORS, calculate } from "@/lib/calculators"
+import RetirementSip from "@/components/RetirementSip"
+import { CALCULATORS, calculate, retirement } from "@/lib/calculators"
 import { chipClass, cn } from "@/lib/utils"
 
 export default function Calculators() {
@@ -60,6 +61,11 @@ export default function Calculators() {
                     </div>
                 </Panel>
             </div>
+            {calc.id === "retirement" && results && (
+                <div className="max-w-4xl">
+                    <RetirementSip monthly={Math.round(retirement(values).sip)} years={values.retireAge - values.age} />
+                </div>
+            )}
         </div>
     )
 }

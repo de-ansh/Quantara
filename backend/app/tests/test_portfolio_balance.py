@@ -12,7 +12,9 @@ from app.services.portfolio_balance import (
     Target,
     asset_class,
     balance_flags,
+    glide,
     rebalance_plan,
+    sip_plan,
     trim_to,
 )
 
@@ -187,3 +189,24 @@ async def test_balance_endpoint_flags_concentration_and_plans_against_the_target
     [sell] = [t for t in together["plan"] if t["action"] == "sell"]
     assert (sell["ticker"], sell["amount"], sorted(sell["held_in"])) == ("AAA.NS", 600, ["Main", "Side"])
     assert (await client.get("/api/v1/portfolio/999999/balance", headers=headers)).status_code == 404
+
+
+def test_near_retirement_the_target_eases_from_equity_into_debt():
+    assert (glide(MODERATE, 30).equity, glide(MODERATE, 10).equity) == (70.0, 70.0)
+    assert (glide(MODERATE, 5).equity, glide(MODERATE, 5).debt) == (50.0, 40.0)
+    assert (glide(MODERATE, 0).equity, glide(MODERATE, 0).debt) == (30.0, 60.0)
+    low = Target(25, 60, 10, 5)
+    assert glide(low, 0) == low  # already under the retirement level
+
+
+def test_a_sip_fills_the_gaps_first_and_names_your_funds_in_each_class():
+    holdings = [h("101", 7000, kind="fund", name="Example Flexi Cap Fund"), h("X.NS", 2000),
+                h("102", 1000, kind="fund", name="Example Bond Fund", sector="Debt Scheme - Corporate Bond Fund")]
+    # Of 11,000 after the SIP, debt wants 2,200 (has 1,000), cash and gold 550 each: 2,300 short, so 1,000 goes pro rata
+    lines = {line.asset_class: line for line in sip_plan(holdings, MODERATE, 1000, {})}
+    assert {c: line.amount for c, line in lines.items()} == {"equity": 0, "debt": 522, "cash": 239, "gold": 239}
+    assert lines["debt"].funds == [("102", "Example Bond Fund", 522)]
+    assert lines["cash"].funds == []  # no liquid fund held yet
+    # Nothing held: straight at the target weights
+    assert [(line.asset_class, line.amount) for line in sip_plan([], MODERATE, 10000, {})] == [
+        ("equity", 7000), ("debt", 2000), ("cash", 500), ("gold", 500)]

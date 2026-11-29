@@ -1,5 +1,6 @@
 """Portfolio simulation and management API endpoints."""
 
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -19,12 +20,16 @@ from app.models.user import User
 from app.services.mutual_funds import match_funds
 from app.services.portfolio_analytics import PortfolioAnalyticsEngine
 from app.services.portfolio_balance import (
+    GLIDE_YEARS,
+    RETIREMENT_EQUITY,
     FundLine,
     Look,
     Target,
     balance_flags,
     exposures,
+    glide,
     rebalance_plan,
+    sip_plan,
 )
 from app.services.stock_lookup import get_or_track_stock
 from app.services.tax_harvest import LTCG_EXEMPTION, Book, Lot, build_book, tax_on, xirr
@@ -493,9 +498,15 @@ async def get_portfolio_balance(
 async def get_all_balance(current_user: CurrentUser, db: DBSession, new_money: float = NewMoney) -> PortfolioBalance:
     """Every portfolio as one: a stock held in several counts once, at its combined size."""
     portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
+    books = [b for p in portfolios if (b := await _book(db, p))]
+    holdings, held_in = await _merged(db, portfolios)
+    return await _balance(db, current_user, None, holdings, {}, held_in, new_money, books)
+
+
+async def _merged(db: DBSession, portfolios: Sequence[Portfolio]) -> tuple[list[HoldingPerformance], dict[str, list[str]]]:
+    """Every portfolio's holdings as one list (a stock held in several summed), and which portfolios hold each."""
     merged: dict[tuple[str, str], HoldingPerformance] = {}
     held_in: dict[str, list[str]] = {}
-    books = [b for p in portfolios if (b := await _book(db, p))]
     for portfolio in portfolios:
         for h in (await _valuation(db, portfolio)).holdings:
             held_in.setdefault(h.ticker, []).append(portfolio.name)
@@ -510,7 +521,51 @@ async def get_all_balance(current_user: CurrentUser, db: DBSession, new_money: f
                 m.market_value = (m.market_value or 0) + h.market_value
             if h.unrealized_pnl is not None:
                 m.unrealized_pnl = (m.unrealized_pnl or 0) + h.unrealized_pnl
-    return await _balance(db, current_user, None, list(merged.values()), {}, held_in, new_money, books)
+    return list(merged.values()), held_in
+
+
+class SipFund(BaseModel):
+    scheme_code: str
+    name: str
+    amount: float
+
+
+class SipClass(BaseModel):
+    asset_class: str
+    target_pct: float
+    amount: float = Field(..., description="this month's SIP into the class")
+    funds: list[SipFund] = Field(..., description="your funds in this class and their share; empty: none held yet")
+
+
+class SipPlan(BaseModel):
+    monthly: float
+    years: float
+    target: TargetMix = Field(..., description="the mix the SIP aims at: yours, eased toward debt near retirement")
+    basis: str
+    classes: list[SipClass]
+
+
+@router.get("/sip-plan", response_model=SipPlan)
+async def get_sip_plan(
+    current_user: CurrentUser, db: DBSession,
+    monthly: float = Query(..., gt=0, le=1e8), years: float = Query(..., ge=0, le=80, description="to retirement"),
+) -> SipPlan:
+    """Where a monthly retirement SIP goes: your target mix, gaps first, into the funds you already hold."""
+    portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
+    holdings, _ = await _merged(db, portfolios)
+    mine = await _target(db, int(current_user["id"]), current_user.get("risk_level"))
+    target = glide(mine, years)
+    look, _ = await _look(db, [int(h.ticker) for h in holdings if h.kind == "fund"])
+    basis = "your saved target mix" if not mine.is_default else (mine.basis or "the starting point for your risk profile")
+    if target.equity < mine.equity:
+        basis += (f", with equity eased from {mine.equity:g}% toward {RETIREMENT_EQUITY:g}% over the last "
+                  f"{GLIDE_YEARS} years before you retire")
+    return SipPlan(
+        monthly=monthly, years=years, target=TargetMix(**vars(target)), basis=basis,
+        classes=[SipClass(asset_class=line.asset_class, target_pct=line.target_pct, amount=line.amount,
+                          funds=[SipFund(scheme_code=code, name=name, amount=amount) for code, name, amount in line.funds])
+                 for line in sip_plan(holdings, target, monthly, look)],
+    )
 
 
 class FundStake(BaseModel):

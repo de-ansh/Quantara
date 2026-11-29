@@ -68,6 +68,34 @@ test('calculators compute known values and reject bad input', async ({ page }) =
   await expect(page.getByText('20.11%')).toBeVisible();
 });
 
+test('the retirement calculator says where its SIP goes', async ({ page }) => {
+  await signedIn(page);
+  const asked: URLSearchParams[] = [];
+  await page.route('**/api/v1/portfolio/sip-plan**', route => {
+    asked.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: {
+      monthly: 1000, years: 30, basis: 'your saved target mix',
+      target: { equity: 70, debt: 20, cash: 5, gold: 5, max_stock: 20, max_sector: 35, is_default: false, basis: null },
+      classes: [
+        { asset_class: 'equity', target_pct: 70, amount: 0, funds: [] },
+        { asset_class: 'debt', target_pct: 20, amount: 600, funds: [{ scheme_code: '1', name: 'Example Bond Fund - Direct Plan - Growth', amount: 600 }] },
+        { asset_class: 'gold', target_pct: 5, amount: 400, funds: [] },
+      ],
+    } });
+  });
+  await page.goto('/calculators');
+  await expect(page.getByRole('region', { name: 'Where to put the SIP' })).toHaveCount(0);  // only under the Retirement calculator
+  await page.getByRole('button', { name: 'Retirement' }).click();
+  const panel = page.getByRole('region', { name: 'Where to put the SIP' });
+  await expect(panel).toContainText('Example Bond Fund: ₹600.00');
+  await expect(panel.getByText('Nothing this month: you already hold enough equity.')).toBeVisible();
+  await expect(panel.getByText('None of your funds is in gold yet: a gold ETF or gold fund.')).toBeVisible();
+  expect(asked[0].get('years')).toBe('30');
+  expect(Number(asked[0].get('monthly'))).toBeGreaterThan(0);
+  await page.getByLabel('Retirement age').fill('25');  // before your current age: no plan asked for
+  await expect(panel).toHaveCount(0);
+});
+
 test('every chat is saved privately, and shared with signed-in users only on request', async ({ page }) => {
   await signedIn(page);
   await page.route('**/api/v1/chat/stream', route => route.fulfill({ body: 'Moderate risk.', contentType: 'text/plain' }));
