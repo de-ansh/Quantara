@@ -227,13 +227,23 @@ async def test_sip_plan_eases_the_mix_near_retirement_and_names_held_funds(clien
     await client.put("/api/v1/portfolio/target-mix", headers=headers,
                      json={"equity": 50, "debt": 50, "cash": 0, "gold": 0, "max_stock": 20, "max_sector": 35})
 
+    # Six flexi cap funds with track records: the equity class holds no fund, so the best three are suggested
+    db_session.add_all([MutualFund(scheme_code=510000 + i, name=f"Flexi {i} Fund - Direct Plan - Growth",
+                                   category="Equity Scheme - Flexi Cap Fund", nav=10, nav_date=date.today(),
+                                   return_3y_pct=9.0 + i, returns_checked_at=utcnow()) for i in range(1, 7)])
+    await db_session.commit()
+
     # 5 years out, 50% equity eases to 40%. Of 3,000 after the SIP: equity wants 1,200 (has 1,000), debt 1,800 (has 1,000)
     body = (await client.get("/api/v1/portfolio/sip-plan?monthly=1000&years=5", headers=headers)).json()
     assert (body["target"]["equity"], body["target"]["debt"]) == (40, 60)
     assert "eased from 50% toward 30%" in body["basis"]
     classes = {c["asset_class"]: c for c in body["classes"]}
-    assert (classes["equity"]["amount"], classes["equity"]["funds"]) == (200, [])
-    assert classes["debt"]["funds"] == [{"scheme_code": "500001", "name": "Example Short Term Fund - Direct Plan - Growth", "amount": 800}]
     assert set(classes) == {"equity", "debt"}  # no cash or gold in the target
+    equity, debt = classes["equity"], classes["debt"]
+    assert [(p["kind"], p["code"], p["amount"], p["return_pct"]) for p in equity["picks"]] == [("stock", "EXBANK.NS", 200, None)]
+    assert [(s["code"], s["return_pct"], s["peer_median"], s["peers"]) for s in equity["suggestions"]] == [
+        ("510006", 15.0, 12.5, "flexi cap funds"), ("510005", 14.0, 12.5, "flexi cap funds"), ("510004", 13.0, 12.5, "flexi cap funds")]
+    assert [(p["code"], p["amount"]) for p in debt["picks"]] == [("500001", 800)]
+    assert debt["suggestions"] == [] and debt["skipped"] == []
     assert (await client.get("/api/v1/portfolio/sip-plan?monthly=0&years=5", headers=headers)).status_code == 422
     assert (await client.get("/api/v1/portfolio/sip-plan?monthly=1000&years=5")).status_code in (401, 403)

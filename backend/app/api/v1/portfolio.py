@@ -1,5 +1,6 @@
 """Portfolio simulation and management API endpoints."""
 
+import statistics
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
@@ -17,6 +18,15 @@ from app.models.mutual_fund import FundHolding, MutualFund
 from app.models.portfolio import Portfolio, PortfolioFund, PortfolioPosition, PortfolioTrade
 from app.models.stock import Stock
 from app.models.user import User
+from app.services.fund_returns import (
+    LIVE_NAV_DAYS,
+    MIN_PEERS,
+    SUGGEST,
+    by_group,
+    peer_group,
+    peer_median,
+    plan,
+)
 from app.services.mutual_funds import match_funds
 from app.services.portfolio_analytics import PortfolioAnalyticsEngine
 from app.services.portfolio_balance import (
@@ -24,7 +34,9 @@ from app.services.portfolio_balance import (
     RETIREMENT_EQUITY,
     FundLine,
     Look,
+    SipLine,
     Target,
+    TrackRecord,
     balance_flags,
     exposures,
     glide,
@@ -524,17 +536,25 @@ async def _merged(db: DBSession, portfolios: Sequence[Portfolio]) -> tuple[list[
     return list(merged.values()), held_in
 
 
-class SipFund(BaseModel):
-    scheme_code: str
+class SipHolding(BaseModel):
+    kind: str = Field(..., description="stock or fund")
+    code: str = Field(..., description="ticker, or a fund's scheme code")
     name: str
     amount: float
+    return_pct: float | None = Field(None, description="compound per year over `years`; null: no track record")
+    peer_median: float | None = None
+    years: int | None = None
+    peers: str | None = Field(None, description="who it's compared with")
 
 
 class SipClass(BaseModel):
     asset_class: str
     target_pct: float
     amount: float = Field(..., description="this month's SIP into the class")
-    funds: list[SipFund] = Field(..., description="your funds in this class and their share; empty: none held yet")
+    picks: list[SipHolding] = Field(..., description="what you hold here that keeps up with its peers, and its share")
+    skipped: list[SipHolding] = Field(..., description="held here but lagging its peers: no new money")
+    suggestions: list[SipHolding] = Field(..., description="no fund here keeps up: the best Direct Growth funds "
+                                          "in the group (amount 0)")
 
 
 class SipPlan(BaseModel):
@@ -545,26 +565,83 @@ class SipPlan(BaseModel):
     classes: list[SipClass]
 
 
+SUGGESTIONS = 3
+
+
+def _sip_holding(code: str, kind: str, name: str, amount: float, record: TrackRecord | None) -> SipHolding:
+    return SipHolding(kind=kind, code=code, name=name, amount=amount, **({
+        "return_pct": record.return_pct, "peer_median": round(record.peer_median, 2),
+        "years": record.years, "peers": record.peers} if record else {}))
+
+
+async def _track_records(
+    db: DBSession, holdings: Sequence[HoldingPerformance],
+) -> tuple[dict[str, TrackRecord], dict[tuple[str, str], list[MutualFund]]]:
+    """Each held fund's return against its peer group's median, and each held stock's year against its sector's;
+    with the peer groups (for suggestions)."""
+    known = (await db.execute(select(MutualFund).where(
+        MutualFund.returns_checked_at.is_not(None),
+        MutualFund.nav_date >= date.today() - timedelta(days=LIVE_NAV_DAYS)))).scalars().all()
+    groups = by_group(known)
+    records: dict[str, TrackRecord] = {}
+    for fund in known:
+        if fund.scheme_code in {int(h.ticker) for h in holdings if h.kind == "fund"} and (g := peer_group(fund.name, fund.category)):
+            if found := peer_median(fund, groups.get((g, plan(fund.name)), [])):
+                years, median, _ = found
+                records[str(fund.scheme_code)] = TrackRecord(getattr(fund, f"return_{years}y_pct"), median, years, f"{g} funds")
+    stocks = (await db.execute(select(Stock).where(Stock.ticker.in_([h.ticker for h in holdings if h.kind == "stock"])))).scalars().all()
+    sectors: dict[str, list[float]] = {}
+    for sector, ret in (await db.execute(select(Stock.sector, Stock.return_1y_pct).where(
+            Stock.sector.in_({s.sector for s in stocks if s.sector}), Stock.return_1y_pct.is_not(None)))).tuples():
+        if sector and ret is not None:
+            sectors.setdefault(sector, []).append(ret)
+    for s in stocks:
+        peers = sectors.get(s.sector or "", [])
+        if s.return_1y_pct is not None and len(peers) >= MIN_PEERS:
+            records[s.ticker] = TrackRecord(s.return_1y_pct, statistics.median(peers), 1, f"{s.sector} stocks")
+    return records, groups
+
+
 @router.get("/sip-plan", response_model=SipPlan)
 async def get_sip_plan(
     current_user: CurrentUser, db: DBSession,
     monthly: float = Query(..., gt=0, le=1e8), years: float = Query(..., ge=0, le=80, description="to retirement"),
 ) -> SipPlan:
-    """Where a monthly retirement SIP goes: your target mix, gaps first, into the funds you already hold."""
+    """Where a monthly retirement SIP goes: your target mix, gaps first, into what you hold that keeps up with its
+    peers; where no fund in a class does, the best funds to consider adding."""
     portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
     holdings, _ = await _merged(db, portfolios)
     mine = await _target(db, int(current_user["id"]), current_user.get("risk_level"))
     target = glide(mine, years)
     look, _ = await _look(db, [int(h.ticker) for h in holdings if h.kind == "fund"])
+    records, groups = await _track_records(db, holdings)
+    held_funds = {h.ticker for h in holdings if h.kind == "fund"}
     basis = "your saved target mix" if not mine.is_default else (mine.basis or "the starting point for your risk profile")
     if target.equity < mine.equity:
         basis += (f", with equity eased from {mine.equity:g}% toward {RETIREMENT_EQUITY:g}% over the last "
                   f"{GLIDE_YEARS} years before you retire")
+
+    def suggestions(line: SipLine) -> list[SipHolding]:
+        if not line.needs_fund:
+            return []
+        # A lagging fund is replaced from its own group; otherwise the class's usual group
+        group = next((r.peers.removesuffix(" funds") for p in line.skipped if p.kind == "fund" and (r := p.record)),
+                     SUGGEST[line.asset_class])
+        peers = groups.get((group, "direct"), [])
+        best = sorted((f for f in peers if f.return_3y_pct is not None and str(f.scheme_code) not in held_funds),
+                      key=lambda f: -(f.return_3y_pct or 0))[:SUGGESTIONS]
+        found = peer_median(best[0], peers) if best else None
+        return [_sip_holding(str(f.scheme_code), "fund", f.name, 0,
+                             TrackRecord(f.return_3y_pct or 0, found[1], 3, f"{group} funds") if found else None)
+                for f in best]
+
     return SipPlan(
         monthly=monthly, years=years, target=TargetMix(**vars(target)), basis=basis,
         classes=[SipClass(asset_class=line.asset_class, target_pct=line.target_pct, amount=line.amount,
-                          funds=[SipFund(scheme_code=code, name=name, amount=amount) for code, name, amount in line.funds])
-                 for line in sip_plan(holdings, target, monthly, look)],
+                          picks=[_sip_holding(p.code, p.kind, p.name, p.amount, p.record) for p in line.picks],
+                          skipped=[_sip_holding(p.code, p.kind, p.name, 0, p.record) for p in line.skipped],
+                          suggestions=suggestions(line))
+                 for line in sip_plan(holdings, target, monthly, look, records)],
     )
 
 

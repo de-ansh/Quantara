@@ -134,7 +134,10 @@ Look = dict[str, list[FundLine]]  # a fund holding's ticker (its scheme code) ->
 
 def split(h: Holding, look: Look) -> dict[str, float]:
     """`h`'s value by asset class: a fund by what it owns when known (REITs and the like count as equity),
-    anything else by its name."""
+    anything else by its name. Liquid and gold funds go by name: they own T-bills or a gold ETF, not debt or equity."""
+    by_name = asset_class(h)
+    if by_name in ("cash", "gold"):
+        return {by_name: h.market_value or 0.0}
     lines = look.get(h.ticker) if h.kind == "fund" else None
     weights = sum(line.weight for line in lines or [])
     if not lines or weights <= 0:
@@ -389,16 +392,41 @@ def glide(target: Target, years: float) -> Target:
 
 
 @dataclass
+class TrackRecord:
+    return_pct: float  # a year (stocks) or 3 years (funds, else 1), compound per year
+    peer_median: float
+    years: int
+    peers: str  # who it's compared with, e.g. "flexi cap funds" or "Banks stocks"
+
+    @property
+    def lagging(self) -> bool:
+        return self.return_pct < self.peer_median
+
+
+@dataclass
+class SipPick:
+    kind: str  # stock or fund
+    code: str  # ticker, or a fund's scheme code
+    name: str
+    amount: float
+    record: TrackRecord | None  # None: no track record to judge it by, so it isn't held back
+
+
+@dataclass
 class SipLine:
     asset_class: str
     target_pct: float
     amount: float  # this month's SIP into the class
-    funds: list[tuple[str, str, float]]  # (scheme code, name, amount) for your funds in this class
+    picks: list[SipPick]  # what you hold in the class that keeps up with its peers, and its share
+    skipped: list[SipPick]  # held but lagging its peers: no new money
+    needs_fund: bool  # no fund in the class keeping up: worth adding one
 
 
-def sip_plan(holdings: Sequence[Holding], target: Target, monthly: float, look: Look) -> list[SipLine]:
-    """Where a monthly SIP goes: classes below `target` first, then the target weights; each class split across the
-    rupee funds you already hold in it, by their value."""
+def sip_plan(holdings: Sequence[Holding], target: Target, monthly: float, look: Look,
+             records: dict[str, TrackRecord] | None = None) -> list[SipLine]:
+    """Where a monthly SIP goes: classes below `target` first, then the target weights; each class split by value
+    across the rupee stocks and funds you hold in it, leaving out those that lag their peers."""
+    records = records or {}
     group = [h for h in holdings if h.currency == "INR" and h.market_value]
     current = {c: sum(split(h, look).get(c, 0.0) for h in group) for c in CLASSES}
     total = sum(current.values()) + monthly
@@ -407,8 +435,14 @@ def sip_plan(holdings: Sequence[Holding], target: Target, monthly: float, look: 
     for c, amount in fill(under, target, monthly).items():
         if not target.share(c) and amount < 1:
             continue
-        funds = [h for h in group if h.kind == "fund" and primary_class(h, look) == c]
-        value = sum(h.market_value or 0.0 for h in funds)
-        lines.append(SipLine(c, target.share(c), round(amount),
-                             [(h.ticker, h.name, round(amount * (h.market_value or 0.0) / value)) for h in funds]))
+        mine = [h for h in group if primary_class(h, look) == c]
+        good = [h for h in mine if not ((r := records.get(h.ticker)) and r.lagging)]
+        value = sum(h.market_value or 0.0 for h in good)
+        lines.append(SipLine(
+            c, target.share(c), round(amount),
+            [SipPick(h.kind, h.ticker, h.name, round(amount * (h.market_value or 0.0) / value), records.get(h.ticker))
+             for h in good],
+            [SipPick(h.kind, h.ticker, h.name, 0, records.get(h.ticker)) for h in mine if h not in good],
+            not any(h.kind == "fund" for h in good),
+        ))
     return lines

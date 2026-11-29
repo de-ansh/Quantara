@@ -210,7 +210,19 @@ export interface SipPlan {
     years: number;
     target: TargetMix; // the mix the SIP aims at: yours, eased toward debt near retirement
     basis: string;
-    classes: { asset_class: string; target_pct: number; amount: number; funds: { scheme_code: string; name: string; amount: number }[] }[];
+    classes: { asset_class: string; target_pct: number; amount: number; picks: SipHolding[]; skipped: SipHolding[]; suggestions: SipHolding[] }[];
+}
+
+/** A holding (or suggested fund) with its track record against its peers; return fields null without one. */
+export interface SipHolding {
+    kind: 'stock' | 'fund';
+    code: string;
+    name: string;
+    amount: number;
+    return_pct: number | null; // compound per year over `years`
+    peer_median: number | null;
+    years: number | null;
+    peers: string | null; // who it's compared with
 }
 
 /** Where a monthly retirement SIP goes across your target mix and the funds you hold (under the balance key, so a
