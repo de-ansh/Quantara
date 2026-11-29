@@ -31,13 +31,14 @@ LIVE_NAV_DAYS = 10  # a fund without a NAV this recent has closed or merged
 SUGGEST = {"equity": "flexi cap", "debt": "corporate bond", "cash": "liquid", "gold": "gold"}
 
 _METAL = re.compile(r"\b(gold|silver)\b", re.I)
+_NOT_METAL = re.compile(r"\b(mining|equity)\b", re.I)  # gold-mining shares are equity, not gold
 _INDEX = re.compile(r"\b((?:nifty|sensex|bse)\b.*?)\s+(?:index|etf)\b", re.I)
 
 
 def peer_group(name: str, category: str | None) -> str | None:
     """Funds fair to compare: the AMFI category without its scheme-type prefix ("Equity Scheme - " and "Equity
     Schemes - " alike), index funds by the index they track, gold and silver funds together."""
-    if metal := _METAL.search(name):
+    if (metal := _METAL.search(name)) and not _NOT_METAL.search(name):
         return metal.group(1).lower()
     if not category:
         return None
