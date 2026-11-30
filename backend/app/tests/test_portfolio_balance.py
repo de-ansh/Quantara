@@ -1,12 +1,15 @@
 """Balance check and rebalancing plan against the user's target mix."""
 
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from app.core.clock import utcnow
 from app.models.stock import Stock
+from app.models.user import User
 from app.services import price_service, stock_lookup
 from app.services.portfolio_balance import (
     FundLine,
@@ -264,3 +267,37 @@ async def test_laggards_lists_holdings_behind_their_sector_furthest_first(client
     assert got == [("LAG.NS", 14.0, "Banks stocks", -200.0, ["Main"]), ("SLOW.NS", 1.0, "Banks stocks", 0.0, ["Side"])]
     assert body["keeping_up"] == 1 and body["unchecked"] == ["Example Lone"]  # too few peers in its sector
     assert (await client.get("/api/v1/portfolio/laggards")).status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_retirement_goal_saves_ages_and_counts_what_you_hold(client: AsyncClient, db_session, monkeypatch):
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    monkeypatch.setattr(stock_lookup, "last_close", lambda t: None)
+    db_session.add(Stock(ticker="AAA.NS", name="Example A", sector="Banks", price=100.0, price_updated_at=utcnow()))
+    await db_session.commit()
+    login = await client.post("/api/v1/auth/login", json={"email": "test@quantara.com", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    url = "/api/v1/portfolio/retirement-goal"
+    assert (await client.get(url, headers=headers)).json() == {"goal": None, "invested": 0}
+
+    for name in ("One", "Two"):  # every portfolio counts
+        await client.post("/api/v1/portfolio/", headers=headers, json={
+            "name": name, "positions": [{"ticker": "AAA.NS", "weight": 1, "shares": 10, "cost_basis": 90}]})
+    goal = {"age": 30, "retire_age": 60, "life_age": 85, "expense": 50000, "inflation": 6,
+            "pre_return": 12, "post_return": 8, "monthly_now": 20000}
+    saved = await client.put(url, headers=headers, json=goal)
+    assert saved.status_code == 200 and saved.json()["saved_on"] == date.today().isoformat()
+    body = (await client.get(url, headers=headers)).json()
+    assert body["invested"] == 2000 and body["goal"]["age"] == 30
+
+    user = (await db_session.execute(select(User).where(User.email == "test@quantara.com"))).scalar_one()
+    await db_session.refresh(user)
+    user.retirement_goal = {**user.retirement_goal, "saved_on": (date.today() - timedelta(days=731)).isoformat()}
+    await db_session.commit()
+    assert (await client.get(url, headers=headers)).json()["goal"]["age"] == 32  # two years on
+
+    bad = await client.put(url, headers=headers, json={**goal, "retire_age": 25})
+    assert bad.status_code == 422 and "Ages must run" in bad.text
+    assert (await client.delete(url, headers=headers)).status_code == 204
+    assert (await client.get(url, headers=headers)).json()["goal"] is None
+    assert (await client.get(url)).status_code in (401, 403)

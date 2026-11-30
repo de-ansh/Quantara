@@ -100,6 +100,38 @@ test('the retirement calculator says where its SIP goes', async ({ page }) => {
   await expect(panel).toHaveCount(0);
 });
 
+test('a saved retirement goal fills the calculator and says whether you are on track', async ({ page }) => {
+  await signedIn(page);
+  const goal = { age: 40, retire_age: 60, life_age: 85, expense: 50000, inflation: 6, pre_return: 12, post_return: 8,
+                 monthly_now: 10000, saved_on: '2026-01-01' };
+  const saved: unknown[] = [];
+  const asked: URLSearchParams[] = [];
+  await page.route('**/api/v1/portfolio/retirement-goal', route => {
+    if (route.request().method() === 'PUT') saved.push(route.request().postDataJSON());
+    return route.fulfill({ json: { goal, invested: 1000000 } });
+  });
+  await page.route('**/api/v1/portfolio/sip-plan**', route => {
+    asked.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { monthly: 1, years: 20, basis: 'x', target: {}, classes: [] } });
+  });
+  await page.goto('/calculators');
+  await page.getByRole('button', { name: 'Retirement' }).click();
+  await expect(page.getByLabel('Current age')).toHaveValue('40');
+  await expect(page.getByLabel('You invest each month now (₹)')).toHaveValue('10000');
+  const panel = page.getByRole('region', { name: 'Your progress' });
+  await expect(panel).toContainText('Counting ₹10,00,000 you hold across your portfolios today');
+  await expect(panel).toContainText('Behind');
+  await expect(panel).toContainText("At ₹10,000 a month you'd have about ₹2,08,84,033 at 60, ₹1,75,76,700 short of ₹3,84,60,733. "
+    + 'Investing ₹27,592 a month gets you there, ₹17,592 more than now.');
+  await expect.poll(() => asked.at(-1)?.get('monthly')).toBe('27592');  // the SIP plan places what closes the gap
+
+  await page.getByLabel('You invest each month now (₹)').fill('30000');
+  await expect(panel).toContainText('On track');
+  await panel.getByRole('button', { name: 'Update my goal' }).click();
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0]).toMatchObject({ age: 40, retire_age: 60, monthly_now: 30000 });
+});
+
 test('every chat is saved privately, and shared with signed-in users only on request', async ({ page }) => {
   await signedIn(page);
   await page.route('**/api/v1/chat/stream', route => route.fulfill({ body: 'Moderate risk.', contentType: 'text/plain' }));

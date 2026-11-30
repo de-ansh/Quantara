@@ -437,6 +437,64 @@ async def reset_target_mix(current_user: CurrentUser, db: DBSession) -> TargetMi
     return TargetMix(**vars(await _target(db, int(current_user["id"]), current_user.get("risk_level"))))
 
 
+class RetirementGoal(BaseModel):
+    """The Retirement calculator's inputs, plus what you invest each month now."""
+    age: int = Field(..., ge=15, le=100, description="as of saved_on; read back a year older for each year since")
+    retire_age: int = Field(..., ge=15, le=100)
+    life_age: int = Field(..., ge=15, le=120, description="plan until this age")
+    expense: float = Field(..., ge=0, le=1e9, description="monthly expenses today")
+    inflation: float = Field(..., ge=0, le=30)
+    pre_return: float = Field(..., ge=0, le=50, description="% a year before retiring")
+    post_return: float = Field(..., ge=0, le=50, description="% a year after retiring")
+    monthly_now: float = Field(0, ge=0, le=1e8, description="what you invest each month now")
+    saved_on: date | None = None
+
+    @model_validator(mode="after")
+    def _ages_in_order(self) -> "RetirementGoal":
+        if not self.age <= self.retire_age < self.life_age:
+            raise ValueError("Ages must run current, then retirement, then plan-until")
+        return self
+
+
+class RetirementProgress(BaseModel):
+    goal: RetirementGoal | None = Field(None, description="null until saved")
+    invested: float = Field(..., description="today's value of every rupee holding across your portfolios")
+
+
+@router.get("/retirement-goal", response_model=RetirementProgress)
+async def get_retirement_goal(current_user: CurrentUser, db: DBSession) -> RetirementProgress:
+    user_id = int(current_user["id"])
+    user = await db.get(User, user_id)
+    portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == user_id))).scalars().all()
+    holdings, _ = await _merged(db, portfolios)
+    invested = sum(h.market_value if h.market_value is not None else h.cost_value
+                   for h in holdings if h.currency == "INR")
+    goal = RetirementGoal(**user.retirement_goal) if user and user.retirement_goal else None
+    if goal and goal.saved_on:
+        years = (date.today() - goal.saved_on).days * 4 // 1461  # whole years, leap days included
+        goal.age = min(goal.age + years, goal.retire_age)
+    return RetirementProgress(goal=goal, invested=round(invested, 2))
+
+
+@router.put("/retirement-goal", response_model=RetirementGoal)
+async def save_retirement_goal(body: RetirementGoal, current_user: CurrentUser, db: DBSession) -> RetirementGoal:
+    user = await db.get(User, int(current_user["id"]))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    goal = body.model_copy(update={"saved_on": date.today()})
+    user.retirement_goal = goal.model_dump(mode="json")
+    await db.commit()
+    return goal
+
+
+@router.delete("/retirement-goal", status_code=status.HTTP_204_NO_CONTENT)
+async def forget_retirement_goal(current_user: CurrentUser, db: DBSession) -> None:
+    user = await db.get(User, int(current_user["id"]))
+    if user is not None:
+        user.retirement_goal = None
+        await db.commit()
+
+
 class BalanceFlagOut(BaseModel):
     kind: str = Field(..., description="stock, sector, mix, verdict or elsewhere")
     title: str

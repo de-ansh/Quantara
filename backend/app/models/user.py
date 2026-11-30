@@ -33,6 +33,8 @@ class User(Base):
     )
     # Asset mix to rebalance towards: equity/debt/cash/gold % plus max_stock/max_sector limits; None: risk profile default
     target_mix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # The Retirement calculator's inputs, saved to track progress against
+    retirement_goal: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # External Credentials & Overrides
     openai_api_key: Mapped[str | None] = mapped_column(

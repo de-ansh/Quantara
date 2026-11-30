@@ -1,18 +1,28 @@
 import { useState } from "react"
 import PageHeader from "@/components/PageHeader"
 import Panel from "@/components/Panel"
+import RetirementGoal from "@/components/RetirementGoal"
 import RetirementSip from "@/components/RetirementSip"
-import { CALCULATORS, calculate, retirement } from "@/lib/calculators"
+import { useRetirementGoal } from "@/hooks/usePortfolios"
+import { CALCULATORS, calculate, fromGoal, goalProgress, retirement } from "@/lib/calculators"
 import { chipClass, cn } from "@/lib/utils"
 
 export default function Calculators() {
     const [activeId, setActiveId] = useState(CALCULATORS[0].id)
     const [drafts, setDrafts] = useState<Record<string, string>>({})
     const calc = CALCULATORS.find(c => c.id === activeId) ?? CALCULATORS[0]
+    const progress = useRetirementGoal()
+    const saved = progress.data?.goal ?? null
+    const goalValues: Record<string, number> = calc.id === "retirement" && saved ? fromGoal(saved) : {}
 
-    const text = (key: string, initial: number) => drafts[`${calc.id}.${key}`] ?? String(initial)
+    // a saved goal fills the Retirement fields until you edit them
+    const text = (key: string, initial: number) => drafts[`${calc.id}.${key}`] ?? String(goalValues[key] ?? initial)
     const values = Object.fromEntries(calc.fields.map(f => [f.key, text(f.key, f.initial).trim() === "" ? NaN : Number(text(f.key, f.initial))]))
     const results = calculate(calc, values)
+    const invested = progress.data?.invested
+    // With your holdings known, the SIP to place is what still closes the gap (or what you already invest, if more)
+    const sip = calc.id !== "retirement" || !results ? 0
+        : invested === undefined ? retirement(values).sip : Math.max(goalProgress(values, invested).needed, values.monthlyNow)
 
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
@@ -62,8 +72,9 @@ export default function Calculators() {
                 </Panel>
             </div>
             {calc.id === "retirement" && results && (
-                <div className="max-w-4xl">
-                    <RetirementSip monthly={Math.round(retirement(values).sip)} years={values.retireAge - values.age} />
+                <div className="max-w-4xl space-y-6">
+                    {invested !== undefined && <RetirementGoal values={values} invested={invested} saved={saved} />}
+                    {Math.round(sip) > 0 && <RetirementSip monthly={Math.round(sip)} years={values.retireAge - values.age} />}
                 </div>
             )}
         </div>

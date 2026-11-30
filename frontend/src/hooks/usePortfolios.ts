@@ -290,6 +290,38 @@ export const useLaggards = () => {
     });
 };
 
+export interface RetirementGoal {
+    age: number; // a year older for each year since saved_on
+    retire_age: number;
+    life_age: number;
+    expense: number;
+    inflation: number;
+    pre_return: number;
+    post_return: number;
+    monthly_now: number;
+    saved_on?: string | null;
+}
+
+/** Your saved retirement goal (null until saved) and today's value of every rupee holding across your portfolios. */
+export const useRetirementGoal = () => {
+    return useQuery({
+        queryKey: ['retirementGoal'],
+        queryFn: async () => (await apiClient.get<{ goal: RetirementGoal | null; invested: number }>('/portfolio/retirement-goal')).data,
+    });
+};
+
+/** Save the retirement goal, or forget it (null). */
+export const useSaveRetirementGoal = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (goal: RetirementGoal | null) => {
+            if (goal) await apiClient.put('/portfolio/retirement-goal', goal);
+            else await apiClient.delete('/portfolio/retirement-goal');
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['retirementGoal'] }),
+    });
+};
+
 /** Save the target mix (null: back to the risk profile's starting point); every portfolio's check uses it. */
 export const useSaveTargetMix = () => {
     const queryClient = useQueryClient();
