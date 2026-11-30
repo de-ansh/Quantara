@@ -235,3 +235,32 @@ def test_a_sip_skips_what_lags_its_peers_and_includes_stocks():
     records["301"] = TrackRecord(10, 12, 3, "flexi cap funds")
     [line] = sip_plan(holdings, Target(100, 0, 0, 0), 1100, {}, records)
     assert line.needs_fund and {p.code for p in line.skipped} == {"301", "302"}  # only stocks keep up: add a fund
+
+
+@pytest.mark.asyncio
+async def test_laggards_lists_holdings_behind_their_sector_furthest_first(client: AsyncClient, db_session, monkeypatch):
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    monkeypatch.setattr(stock_lookup, "last_close", lambda t: None)
+    now = utcnow()
+    # Banks return 0..20% plus the three held ones: median 9, so -5% lags by 14, 8% by 1, 12% keeps up
+    peers = [Stock(ticker=f"P{i}.NS", name=f"Peer {i}", sector="Banks", price=10.0, price_updated_at=now,
+                   return_1y_pct=float(r)) for i, r in enumerate((0, 5, 10, 15, 20))]
+    db_session.add_all([*peers,
+        Stock(ticker="LAG.NS", name="Example Lagger", sector="Banks", price=80.0, price_updated_at=now, return_1y_pct=-5.0),
+        Stock(ticker="LEAD.NS", name="Example Leader", sector="Banks", price=100.0, price_updated_at=now, return_1y_pct=12.0),
+        Stock(ticker="SLOW.NS", name="Example Slow", sector="Banks", price=100.0, price_updated_at=now, return_1y_pct=8.0),
+        Stock(ticker="LONE.NS", name="Example Lone", sector="Rare", price=100.0, price_updated_at=now, return_1y_pct=1.0),
+    ])
+    await db_session.commit()
+    login = await client.post("/api/v1/auth/login", json={"email": "test@quantara.com", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    def pos(t):
+        return {"ticker": t, "weight": 0.25, "shares": 10, "cost_basis": 100}
+    await client.post("/api/v1/portfolio/", headers=headers, json={"name": "Main", "positions": [pos("LAG.NS"), pos("LEAD.NS")]})
+    await client.post("/api/v1/portfolio/", headers=headers, json={"name": "Side", "positions": [pos("SLOW.NS"), pos("LONE.NS")]})
+    body = (await client.get("/api/v1/portfolio/laggards", headers=headers)).json()
+    got = [(g["code"], g["behind"], g["peers"], g["gain"], g["held_in"]) for g in body["laggards"]]
+    assert got == [("LAG.NS", 14.0, "Banks stocks", -200.0, ["Main"]), ("SLOW.NS", 1.0, "Banks stocks", 0.0, ["Side"])]
+    assert body["keeping_up"] == 1 and body["unchecked"] == ["Example Lone"]  # too few peers in its sector
+    assert (await client.get("/api/v1/portfolio/laggards")).status_code in (401, 403)

@@ -11,6 +11,7 @@ import { fileAsCsv, parseHoldingsCsv } from "@/lib/holdingsCsv"
 import PortfolioTotals from "@/components/PortfolioTotals"
 import BalanceCheck from "@/components/BalanceCheck"
 import DividendIncome from "@/components/DividendIncome"
+import LaggardReview from "@/components/LaggardReview"
 import { sumTotals } from "@/lib/money"
 import {
     matchFunds,
@@ -428,6 +429,7 @@ export default function Portfolios() {
 
             {valued.length > 1 && <BalanceCheck id="all" />}
             {valued.length > 0 && <DividendIncome />}
+            {valued.length > 0 && <LaggardReview />}
         </div>
     )
 }

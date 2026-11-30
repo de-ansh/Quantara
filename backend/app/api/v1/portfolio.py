@@ -617,6 +617,49 @@ async def _track_records(
     return records, groups
 
 
+class Laggard(BaseModel):
+    kind: str = Field(..., description="stock or fund")
+    code: str = Field(..., description="ticker, or a fund's scheme code")
+    name: str
+    value: float | None
+    gain: float | None = Field(None, description="unrealised gain (negative: a loss you'd book by selling)")
+    gain_pct: float | None
+    return_pct: float = Field(..., description="compound a year over `years`")
+    peer_median: float
+    years: int
+    peers: str
+    behind: float = Field(..., description="percentage points a year behind the peer median")
+    held_in: list[str]
+
+
+class LaggardReview(BaseModel):
+    laggards: list[Laggard] = Field(..., description="furthest behind first")
+    keeping_up: int
+    unchecked: list[str] = Field(..., description="holdings with too few peers or too short a history to judge")
+
+
+@router.get("/laggards", response_model=LaggardReview)
+async def get_laggards(current_user: CurrentUser, db: DBSession) -> LaggardReview:
+    """Rupee holdings, across every portfolio, that trail their peers: stocks over a year against their sector's
+    median, funds over 3 years (else 1) against their category's."""
+    portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
+    holdings, held_in = await _merged(db, portfolios)
+    rupees = [h for h in holdings if h.currency == "INR" and h.shares > 0]
+    records, _ = await _track_records(db, rupees)
+    laggards = [
+        Laggard(kind=h.kind, code=h.ticker, name=h.name, value=h.market_value, gain=h.unrealized_pnl,
+                gain_pct=h.unrealized_pnl_pct, return_pct=r.return_pct, peer_median=round(r.peer_median, 2),
+                years=r.years, peers=r.peers, behind=round(r.peer_median - r.return_pct, 2),
+                held_in=held_in.get(h.ticker, []))
+        for h in rupees if (r := records.get(h.ticker)) and r.lagging
+    ]
+    return LaggardReview(
+        laggards=sorted(laggards, key=lambda g: -g.behind),
+        keeping_up=sum(1 for h in rupees if (r := records.get(h.ticker)) and not r.lagging),
+        unchecked=sorted(h.name for h in rupees if h.ticker not in records),
+    )
+
+
 @router.get("/sip-plan", response_model=SipPlan)
 async def get_sip_plan(
     current_user: CurrentUser, db: DBSession,

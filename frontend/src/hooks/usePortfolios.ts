@@ -267,6 +267,29 @@ export const useDividends = () => {
     });
 };
 
+export interface Laggard {
+    kind: 'stock' | 'fund';
+    code: string; // ticker, or a fund's scheme code
+    name: string;
+    value: number | null;
+    gain: number | null; // negative: a loss you'd book by selling
+    gain_pct: number | null;
+    return_pct: number; // compound a year over `years`
+    peer_median: number;
+    years: number;
+    peers: string;
+    behind: number; // points a year behind the peer median
+    held_in: string[];
+}
+
+/** Rupee holdings across every portfolio that trail their peers, furthest behind first. */
+export const useLaggards = () => {
+    return useQuery({
+        queryKey: ['laggards'],
+        queryFn: async () => (await apiClient.get<{ laggards: Laggard[]; keeping_up: number; unchecked: string[] }>('/portfolio/laggards')).data,
+    });
+};
+
 /** Save the target mix (null: back to the risk profile's starting point); every portfolio's check uses it. */
 export const useSaveTargetMix = () => {
     const queryClient = useQueryClient();

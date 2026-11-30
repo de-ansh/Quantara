@@ -119,6 +119,34 @@ test('the portfolios page shows dividend income, what is coming and what pays no
   await expect(panel).toContainText("Your 3 funds aren't counted");
 });
 
+test('the portfolios page lists what trails its peers, furthest behind first', async ({ page }) => {
+  await signedIn(page);
+  const now = new Date().toISOString();
+  await page.route('**/api/v1/portfolio/', route => route.fulfill({ json: { portfolios: [
+    { id: 1, name: 'Stocks', description: null, initial_investment: 0, positions: [], funds: [], created_at: now, updated_at: now }], total_count: 1 } }));
+  await page.route('**/api/v1/portfolio/updates', route => route.fulfill({ json: { portfolios: [{ portfolio_id: 1, name: 'Stocks', updates: {},
+    performance: { portfolio_id: 1, prices_as_of: now, weight_only_tickers: [], holdings: [], totals: [{ currency: 'INR', market_value: 3000,
+      cost_value: 2200, unrealized_pnl: 800, unrealized_pnl_pct: 36, day_change: 0, sector_allocation: {} }] } }] } }));
+  await page.route('**/api/v1/portfolio/laggards', route => route.fulfill({ json: {
+    laggards: [
+      { kind: 'stock', code: 'LAG.NS', name: 'Example Lagger', value: 800, gain: -200, gain_pct: -20, return_pct: -5, peer_median: 9, years: 1, peers: 'Banks stocks', behind: 14, held_in: ['Stocks'] },
+      { kind: 'fund', code: '9', name: 'Example Flexi Fund - Direct Plan - Growth', value: 5000, gain: 400, gain_pct: 8.7, return_pct: 12, peer_median: 13.5, years: 3, peers: 'flexi cap funds', behind: 1.5, held_in: [] },
+    ],
+    keeping_up: 5, unchecked: ['Example Lone'],
+  } }));
+
+  await page.goto('/portfolios');
+  const panel = page.getByRole('region', { name: 'Lagging their peers' });
+  await expect(panel).toContainText('2 of 7 holdings checked trail their peers.');
+  const lagger = panel.getByRole('row', { name: /Example Lagger/ });
+  await expect(lagger).toContainText('1 year: -5.0% a year vs 9.0% for Banks stocks · in Stocks');
+  await expect(lagger).toContainText('14.0 pts');
+  await expect(lagger).toContainText('-₹200.00');
+  await expect(panel.getByRole('row', { name: /Example Flexi Fund/ })).toContainText('3 years: 12.0% a year vs 13.5% for flexi cap funds');
+  await expect(panel).toContainText('Not judged (too few peers or too short a history): Example Lone.');
+  await expect(panel.getByRole('link', { name: 'Tax harvesting' })).toHaveAttribute('href', '/tax');
+});
+
 test('the portfolios page checks the balance of all portfolios together and says where to sell', async ({ page }) => {
   await signedIn(page);
   const now = new Date().toISOString();
