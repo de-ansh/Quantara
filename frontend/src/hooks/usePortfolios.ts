@@ -238,6 +238,35 @@ export const useSipPlan = (monthly: number, years: number) => {
     });
 };
 
+export interface DividendHolding {
+    ticker: string;
+    name: string;
+    currency: 'INR' | 'USD';
+    shares: number;
+    per_share: number; // paid over the last 12 months
+    income: number; // per_share × the shares held now
+    yield_pct: number | null;
+    payments: number;
+    last_ex_date: string;
+}
+
+export interface DividendIncome {
+    totals: { currency: 'INR' | 'USD'; income: number; yield_pct: number | null; yield_on_cost: number | null }[];
+    payers: DividendHolding[]; // biggest income first
+    non_payers: string[];
+    upcoming: { ticker: string; name: string; ex_date: string; per_share: number; amount: number; subject: string }[];
+    funds: number; // growth plans, left out
+}
+
+/** What your stocks paid over the last 12 months across every portfolio, and dividends declared but not yet ex. */
+export const useDividends = () => {
+    return useQuery({
+        queryKey: ['dividends'],
+        queryFn: async () => (await apiClient.get<DividendIncome>('/portfolio/dividends')).data,
+        staleTime: 60 * 60 * 1000,
+    });
+};
+
 /** Save the target mix (null: back to the risk profile's starting point); every portfolio's check uses it. */
 export const useSaveTargetMix = () => {
     const queryClient = useQueryClient();

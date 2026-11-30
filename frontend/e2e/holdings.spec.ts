@@ -93,6 +93,32 @@ test('portfolios page totals every portfolio and shows each one\'s value, today 
   await expect(page.getByRole('region', { name: 'Ideas' })).toContainText(/5,000\s*invested/);  // no share counts: what was put in
 });
 
+test('the portfolios page shows dividend income, what is coming and what pays nothing', async ({ page }) => {
+  await signedIn(page);
+  const now = new Date().toISOString();
+  await page.route('**/api/v1/portfolio/', route => route.fulfill({ json: { portfolios: [
+    { id: 1, name: 'Stocks', description: null, initial_investment: 0, positions: [], funds: [], created_at: now, updated_at: now }], total_count: 1 } }));
+  await page.route('**/api/v1/portfolio/updates', route => route.fulfill({ json: { portfolios: [{ portfolio_id: 1, name: 'Stocks', updates: {},
+    performance: { portfolio_id: 1, prices_as_of: now, weight_only_tickers: [], holdings: [], totals: [{ currency: 'INR', market_value: 3000,
+      cost_value: 2200, unrealized_pnl: 800, unrealized_pnl_pct: 36, day_change: 0, sector_allocation: {} }] } }] } }));
+  await page.route('**/api/v1/portfolio/dividends', route => route.fulfill({ json: {
+    totals: [{ currency: 'INR', income: 60, yield_pct: 2, yield_on_cost: 2.73 }],
+    payers: [{ ticker: 'AAA.NS', name: 'Example A', currency: 'INR', shares: 20, per_share: 3, income: 60, yield_pct: 3, payments: 2, last_ex_date: '2026-08-10' }],
+    non_payers: ['Example B'],
+    upcoming: [{ ticker: 'AAA.NS', name: 'Example A', ex_date: '2026-12-05', per_share: 2, amount: 40, subject: 'Interim Dividend - Rs 2 Per Share' }],
+    funds: 3,
+  } }));
+
+  await page.goto('/portfolios');
+  const panel = page.getByRole('region', { name: 'Dividend income' });
+  await expect(panel).toContainText('₹60.00');
+  await expect(panel).toContainText("2.00% of today's value · 2.73% of what you paid");
+  await expect(panel).toContainText('Example A · goes ex 5 Dec · ₹2.00 a share₹40.00');
+  await expect(panel.getByRole('row', { name: /Example A/ })).toContainText('2 payments, last ex 10 Aug');
+  await expect(panel).toContainText('Paid nothing in the last 12 months: Example B.');
+  await expect(panel).toContainText("Your 3 funds aren't counted");
+});
+
 test('the portfolios page checks the balance of all portfolios together and says where to sell', async ({ page }) => {
   await signedIn(page);
   const now = new Date().toISOString();

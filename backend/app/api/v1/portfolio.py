@@ -18,6 +18,7 @@ from app.models.mutual_fund import FundHolding, MutualFund
 from app.models.portfolio import Portfolio, PortfolioFund, PortfolioPosition, PortfolioTrade
 from app.models.stock import Stock
 from app.models.user import User
+from app.services.dividends import dividend_history, trailing, upcoming_dividends
 from app.services.fund_returns import (
     LIVE_NAV_DAYS,
     MIN_PEERS,
@@ -676,6 +677,78 @@ class StockExposure(BaseModel):
     via_funds: float
     funds: list[FundStake]
     holdings_as_of: date | None = Field(None, description="oldest fund portfolio date among those counted")
+
+
+class DividendHolding(BaseModel):
+    ticker: str
+    name: str
+    currency: str
+    shares: float
+    per_share: float = Field(..., description="paid per share over the last 12 months")
+    income: float = Field(..., description="per_share times the shares you hold now")
+    yield_pct: float | None = Field(None, description="per_share against today's price")
+    payments: int
+    last_ex_date: date
+
+
+class UpcomingDividend(BaseModel):
+    ticker: str
+    name: str
+    ex_date: date
+    per_share: float
+    amount: float = Field(..., description="per_share times the shares you hold now")
+    subject: str
+
+
+class DividendTotal(BaseModel):
+    currency: str
+    income: float
+    yield_pct: float | None = Field(None, description="income against today's value of your stocks in this currency")
+    yield_on_cost: float | None = Field(None, description="income against what those stocks cost you")
+
+
+class DividendIncome(BaseModel):
+    totals: list[DividendTotal]
+    payers: list[DividendHolding] = Field(..., description="biggest income first")
+    non_payers: list[str] = Field(..., description="stocks that paid nothing in the last 12 months")
+    upcoming: list[UpcomingDividend] = Field(..., description="declared, not yet ex, soonest first (NSE stocks)")
+    funds: int = Field(..., description="funds left out: growth plans reinvest rather than pay out")
+
+
+@router.get("/dividends", response_model=DividendIncome)
+async def get_dividends(current_user: CurrentUser, db: DBSession) -> DividendIncome:
+    """What your stocks paid over the last 12 months at the shares you hold now, and dividends declared but not yet
+    ex. Every portfolio counts."""
+    portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
+    holdings, _ = await _merged(db, portfolios)
+    stocks = [h for h in holdings if h.kind == "stock" and h.shares > 0]
+    today = date.today()
+    history = await dividend_history([h.ticker for h in stocks])
+    payers: list[DividendHolding] = []
+    for h in stocks:
+        if paid := trailing(history.get(h.ticker, []), today):
+            per_share = sum(v for _, v in paid)
+            payers.append(DividendHolding(
+                ticker=h.ticker, name=h.name, currency=h.currency, shares=h.shares, per_share=round(per_share, 4),
+                income=round(per_share * h.shares, 2), yield_pct=round(per_share / h.price * 100, 2) if h.price else None,
+                payments=len(paid), last_ex_date=max(d for d, _ in paid)))
+    totals = []
+    for currency in sorted({h.currency for h in stocks}):
+        income = sum(p.income for p in payers if p.currency == currency)
+        value = sum(h.market_value or 0 for h in stocks if h.currency == currency)
+        cost = sum(h.cost_value for h in stocks if h.currency == currency)
+        totals.append(DividendTotal(currency=currency, income=round(income, 2),
+                                    yield_pct=round(income / value * 100, 2) if value else None,
+                                    yield_on_cost=round(income / cost * 100, 2) if cost else None))
+    by_ticker = {h.ticker: h for h in stocks}
+    upcoming = [UpcomingDividend(ticker=t, name=by_ticker[t].name, ex_date=ex, per_share=v,
+                                 amount=round(v * by_ticker[t].shares, 2), subject=subject)
+                for t, ex, v, subject in await upcoming_dividends(set(by_ticker), today)]
+    paying = {p.ticker for p in payers}
+    return DividendIncome(
+        totals=totals, payers=sorted(payers, key=lambda p: -p.income),
+        non_payers=sorted(h.name for h in stocks if h.ticker not in paying and h.ticker in history),
+        upcoming=upcoming, funds=sum(1 for h in holdings if h.kind == "fund"))
 
 
 @router.get("/exposure/{ticker}", response_model=StockExposure)
