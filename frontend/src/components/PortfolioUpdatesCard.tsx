@@ -3,9 +3,8 @@ import { Link } from "react-router-dom"
 import { CalendarClock } from "lucide-react"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { cn } from "@/lib/utils"
-import { dayPct as movePct, money, pct, sumTotals, tone } from "@/lib/money"
+import { dayPct as movePct, money, pct, tone } from "@/lib/money"
 import DayChange from "@/components/DayChange"
-import PortfolioTotals from "@/components/PortfolioTotals"
 import { fundName, shortDay, staleNav } from "@/lib/format"
 import { usePortfolioUpdates, type HoldingPerformance, type HoldingUpdate, type PortfolioUpdates } from "@/hooks/usePortfolios"
 import { cleanTickerDisplay } from "@/lib/currency"
@@ -116,16 +115,10 @@ export default function PortfolioUpdatesCard() {
     if (!isLoading && !isError && portfolios?.length === 0) return null  // nothing saved yet: keep the dashboard as it was
 
     return (
-        <Panel id="portfolio-updates" title="Your portfolios" description="Value today, and news on each holding: the last 7 days and what's due in the next 14"
+        <Panel id="portfolio-updates" title="Your holdings" description="Each portfolio's holdings with news from the last 7 days and what's due in the next 14"
             action={<Link to="/portfolios" className="text-xs font-medium text-primary hover:underline">Manage portfolios</Link>}>
             {isLoading ? <PanelSkeleton /> : isError ? <PanelMessage alert>Couldn't load portfolio updates.</PanelMessage> : (
                 <>
-                    {portfolios && portfolios.length > 1 && (
-                        <section aria-label="All portfolios" className="px-4 py-3 border-b border-border">
-                            <h3 className="mb-2 text-xs font-medium text-muted-foreground">All {portfolios.length} portfolios together</h3>
-                            <PortfolioTotals totals={sumTotals(portfolios.map(p => p.performance.totals))} size="lg" />
-                        </section>
-                    )}
                     {portfolios?.map(p => <PortfolioBlock key={p.portfolio_id} p={p} />)}
                 </>
             )}

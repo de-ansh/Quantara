@@ -142,6 +142,12 @@ test('dashboard shows each portfolio with its holdings and their news', async ({
   }] } }));
 
   await page.goto('/');
+  const money = page.getByRole('region', { name: 'Your money' });  // the headline: every portfolio together
+  await expect(money).toContainText('₹9,100.00');
+  await expect(money).toContainText('+₹90.00 (+1.00%)');
+  await expect(money).toContainText('+₹1,100.00 (+13.75%)');
+  await expect(money).toContainText('₹8,000.00');
+  await expect(money.getByRole('list', { name: 'Split across portfolios' })).toHaveCount(0);  // one portfolio: no split
   const core = page.getByRole('article', { name: 'Core' });
   await expect(core).toContainText('₹9,100.00');
   await expect(core).toContainText('Today +₹90.00');
