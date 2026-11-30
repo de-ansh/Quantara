@@ -10,6 +10,7 @@ import { useQuickTickers } from "@/hooks/useStockUniverse"
 import { cn } from "@/lib/utils"
 import apiClient, { resolveTicker } from "@/lib/api"
 import type { RiskAnalysis } from "@/types/api"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 const MAX_TICKERS = 4
 
@@ -106,7 +107,7 @@ export default function Compare() {
                         {quickTickers.filter(t => !tickers.includes(t)).slice(0, 16).map(t => (
                             <button key={t} type="button" onClick={() => void addTicker(t)} aria-label={`Add ${t}`}
                                 className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                                + {t}
+                                + {cleanTickerDisplay(t)}
                             </button>
                         ))}
                     </div>

@@ -1,28 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import apiClient from '@/lib/api';
 import { useWatchlist } from '@/hooks/useWatchlist';
+import { usePortfolios } from '@/hooks/usePortfolios';
 
-/**
- * Tickers tracked in the stocks table, for quick-pick chips and selectors.
- */
-export const useStockUniverse = () => {
-    return useQuery({
-        queryKey: ['stocks', 'universe'],
-        queryFn: async () => {
-            const { data } = await apiClient.get<{ stocks: Array<{ ticker: string; tracked?: boolean }> }>('/stocks/search', {
-                params: { limit: 200 },
-            });
-            // Search continues into every listed security after the tracked ones; keep only tracked
-            return data.stocks.filter(s => s.tracked !== false).map(s => s.ticker);
-        },
-        staleTime: 5 * 60 * 1000,
-    });
-};
+// India's largest listed companies, for quick picks before you hold or watch anything
+export const LARGE_CAPS = ['RELIANCE.NS', 'HDFCBANK.NS', 'BHARTIARTL.NS', 'TCS.NS', 'ICICIBANK.NS', 'SBIN.NS', 'INFY.NS',
+    'LT.NS', 'ITC.NS', 'HINDUNILVR.NS', 'BAJFINANCE.NS', 'MARUTI.NS'];
 
-/** Quick-pick tickers: the user's watchlist first, then the rest of the universe. */
+/** Quick-pick tickers: your watchlist, then what you hold (biggest positions first), then India's largest companies. */
 export const useQuickTickers = (): string[] => {
-    const { data: universe = [] } = useStockUniverse();
     const { data: watchlist = [] } = useWatchlist();
-    const watched = watchlist.map(w => w.ticker);
-    return [...watched, ...universe.filter(t => !watched.includes(t))];
+    const { data: portfolios = [] } = usePortfolios();
+    const size = (p: { shares?: number; cost_basis?: number }) => (p.shares ?? 0) * (p.cost_basis ?? 0);
+    const held = portfolios.flatMap(p => p.positions ?? []).filter(p => (p.shares ?? 0) > 0)
+        .sort((a, b) => size(b) - size(a)).map(p => p.ticker);
+    return [...new Set([...watchlist.map(w => w.ticker), ...held, ...LARGE_CAPS])];
 };

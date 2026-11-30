@@ -51,7 +51,7 @@ export default function Risk() {
     const { ticker: urlTicker } = useParams()
     const navigate = useNavigate()
     const [tickerInput, setTickerInput] = useState("")
-    const activeTicker = (urlTicker || "NVDA").toUpperCase()
+    const activeTicker = (urlTicker || universe[0] || "RELIANCE.NS").toUpperCase()
 
     const { data: riskData, isLoading, isFetching, isError, refetch: refetchRisk } = useQuery({
         queryKey: ["stockRisk", activeTicker],
@@ -145,14 +145,14 @@ export default function Risk() {
                     {universe.slice(0, QUICK_TICKER_LIMIT).map(t => (
                         <button key={t} type="button" aria-pressed={activeTicker === t} onClick={() => select(t)}
                             className={cn("rounded-full border px-3 py-1 text-xs", activeTicker === t ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-                            {t}
+                            {cleanTickerDisplay(t)}
                         </button>
                     ))}
                 </div>
             </div>
 
-            {isLoading ? <Panel id="risk-summary" title={activeTicker}><PanelSkeleton rows={4} /></Panel> : isError && !riskData ? (
-                <Panel id="risk-summary" title={activeTicker}>
+            {isLoading ? <Panel id="risk-summary" title={cleanTickerDisplay(activeTicker)}><PanelSkeleton rows={4} /></Panel> : isError && !riskData ? (
+                <Panel id="risk-summary" title={cleanTickerDisplay(activeTicker)}>
                     <div role="alert" className="p-4 space-y-3 text-sm">
                         <p className="text-q-risk-high">Could not load risk data for {activeTicker}.</p>
                         <Button variant="outline" size="sm" onClick={refresh}>Try again</Button>
@@ -160,7 +160,7 @@ export default function Risk() {
                 </Panel>
             ) : (
                 <>
-                    <Panel id="risk-summary" title={`${activeTicker}: ${riskLevel} risk`}
+                    <Panel id="risk-summary" title={`${cleanTickerDisplay(activeTicker)}: ${riskLevel} risk`}
                         description={riskData?.explanation}
                         action={<Link to={`/research/${activeTicker}`} className="text-sm text-primary hover:underline">Stock page</Link>}>
                         {assumed.length > 0 && (
