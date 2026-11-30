@@ -222,15 +222,18 @@ async def send_daily_digest_if_due(now: datetime | None = None) -> bool:
 
 
 async def run_periodic_daily_digest(interval_seconds: int = DIGEST_CHECK_SECONDS) -> None:
-    """Background loop: checks every few minutes whether today's digest is due."""
+    """Background loop: checks every few minutes whether today's digest, or Monday's weekly one, is due."""
     import sentry_sdk
 
+    from app.services.weekly_digest import send_weekly_digest_if_due
+
     while True:
-        try:
-            await send_daily_digest_if_due()
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            logger.error(f"Error sending daily digest: {e}", exc_info=True)
-            sentry_sdk.capture_exception(e)
+        for send in (send_daily_digest_if_due, send_weekly_digest_if_due):  # one failing doesn't hold up the other
+            try:
+                await send()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                logger.error(f"Error in {send.__name__}: {e}", exc_info=True)
+                sentry_sdk.capture_exception(e)
         await sleep_wall(interval_seconds)
