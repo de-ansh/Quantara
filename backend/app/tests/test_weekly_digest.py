@@ -1,0 +1,104 @@
+from datetime import date, datetime
+
+import pandas as pd
+import pytest
+from redis.asyncio import Redis
+from sqlalchemy import select
+
+from app.core.clock import utcnow
+from app.core.config import settings
+from app.models.portfolio import Portfolio, PortfolioPosition
+from app.models.stock import Stock
+from app.models.user import User
+from app.services import price_service, weekly_digest
+from app.services.event_alerts import IST
+
+MONDAY = date(2030, 1, 7)
+
+
+def test_weekly_text_sums_the_week_and_names_movers_laggards_and_whats_coming():
+    rows = [("Example A", 1100.0, 1000.0), ("Example B", 450.0, 500.0), ("Example C", 300.0, 300.0)]
+    text = weekly_digest.weekly_text(rows, 0.8, [("Example B", 12.4), ("Example D", 3.0), ("Example E", 2.0), ("Example F", 1.0)],
+                                     4, ["Example A results Wed"], MONDAY)
+    assert "Your week>, to Fri 04 Jan*" in text
+    assert "Portfolio ₹1,850: +₹50 (+2.78%) on the week · NIFTY 50 +0.80%" in text
+    assert "Up most: Example A +10.0%" in text and "Down most: Example B -10.0%" in text
+    assert "Example C" not in text  # flat: not a mover
+    assert "Trailing their peers (4): Example B 12 pts behind, Example D 3 pts behind, Example E 2 pts behind and more" in text
+    assert text.endswith("This week: Example A results Wed")
+
+
+def test_money_uses_indian_grouping():
+    assert [weekly_digest._money(v) for v in (0, 999, 1000, 147082, 12345678.4)] == ["₹0", "₹999", "₹1,000", "₹1,47,082", "₹1,23,45,678"]
+    assert (weekly_digest._money(-1589, True), weekly_digest._money(50, True), weekly_digest._money(-0.3, True)) == ("-₹1,589", "+₹50", "₹0")
+
+
+def test_close_is_the_last_on_or_before_the_day(monkeypatch):
+    days = pd.to_datetime(["2029-12-27", "2029-12-28", "2030-01-03"])
+    frame = pd.DataFrame({("Close", "AAA.NS"): [10.0, 11.0, 12.0], ("Close", "^NSEI"): [100.0, None, 102.0]}, index=days)
+    monkeypatch.setattr("yfinance.download", lambda *a, **k: frame)
+    assert weekly_digest.fetch_closes(["AAA.NS", "^NSEI", "GONE.NS"], date(2029, 12, 30)) == {"AAA.NS": 11.0, "^NSEI": 100.0}
+
+
+@pytest.mark.asyncio
+async def test_build_weekly_values_last_week_at_todays_shares(db_session, monkeypatch):
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    user = (await db_session.execute(select(User))).scalars().first()
+    db_session.add_all([Stock(ticker="AAA.NS", name="Example A", sector="Banks", price=110.0, price_updated_at=utcnow()),
+                        Stock(ticker="BBB.NS", name="Example B", sector="Energy", price=90.0, price_updated_at=utcnow())])
+    await db_session.flush()
+    pf = Portfolio(user_id=user.id, name="Main")
+    pf.positions = [PortfolioPosition(ticker="AAA.NS", shares=10, cost_basis=90, weight=0.5),
+                    PortfolioPosition(ticker="BBB.NS", shares=10, cost_basis=90, weight=0.5)]
+    db_session.add(pf)
+    await db_session.commit()
+
+    async def prices(stocks, funds, day):
+        assert day == date(2029, 12, 30)
+        return {"AAA.NS": 100.0, "BBB.NS": 100.0}
+
+    async def events(today):
+        return {"earnings": [{"ticker": "AAA.NS", "date": "2030-01-09"}, {"ticker": "AAA.NS", "date": "2030-02-01"}]}
+
+    async def dividends(held, today):
+        return [("BBB.NS", date(2030, 1, 10), 2.0, "Dividend - Rs 2 Per Share")]
+    monkeypatch.setattr(weekly_digest, "prices_on", prices)
+    monkeypatch.setattr(weekly_digest, "event_feeds", events)
+    monkeypatch.setattr("app.services.dividends.upcoming_dividends", dividends)
+
+    text = await weekly_digest.build_weekly(db_session, user.id, MONDAY)
+    assert "Portfolio ₹2,000: ₹0 (+0.00%) on the week" in text  # 1,100 + 900 against 1,000 + 1,000
+    assert "Up most: Example A +10.0%" in text and "Down most: Example B -10.0%" in text
+    assert "This week: Example A results Wed; Example B goes ex Thu (₹20 dividend)" in text  # February's too far off
+    assert await weekly_digest.build_weekly(db_session, 999999, MONDAY) is None
+
+
+@pytest.mark.asyncio
+async def test_weekly_goes_once_on_monday_morning_and_retries_a_failed_send(monkeypatch):
+    sent: list[int] = []
+    up = [False]
+
+    async def fake_slack(text, uid):
+        sent.append(uid)
+        return up[0]
+
+    async def built(db, uid, today):
+        return f"week of {uid}"
+    monkeypatch.setattr(settings, "slack_bot_token", "x")
+    monkeypatch.setattr(settings, "slack_users", "UEXAMPLE:8")
+    monkeypatch.setattr(weekly_digest, "notify_slack", fake_slack)
+    monkeypatch.setattr(weekly_digest, "build_weekly", built)
+    key = "weekly:sent:2030-01-07:8"
+    redis = Redis.from_url(settings.redis_url)
+    await redis.delete(key)
+    try:
+        assert not await weekly_digest.send_weekly_digest_if_due(datetime(2030, 1, 8, 9, tzinfo=IST))  # Tuesday
+        assert not await weekly_digest.send_weekly_digest_if_due(datetime(2030, 1, 7, 7, tzinfo=IST))  # too early
+        assert not await weekly_digest.send_weekly_digest_if_due(datetime(2030, 1, 7, 8, 5, tzinfo=IST))  # Slack down
+        up[0] = True
+        assert await weekly_digest.send_weekly_digest_if_due(datetime(2030, 1, 7, 8, 15, tzinfo=IST))
+        assert not await weekly_digest.send_weekly_digest_if_due(datetime(2030, 1, 7, 8, 25, tzinfo=IST))
+        assert sent == [8, 8]
+    finally:
+        await redis.delete(key)
+        await redis.aclose()
