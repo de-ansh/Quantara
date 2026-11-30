@@ -75,7 +75,7 @@ export default function Deals() {
                 </label>
             </div>
             <Panel id="deal-list" title={data ? `${rows.length} deal${rows.length === 1 ? "" : "s"}` : "Deals"}
-                description={data ? <>Bought <span className="font-mono tabular-nums text-q-risk-low">{crore(totals.BUY)}</span>, sold <span className="font-mono tabular-nums text-q-risk-high">{crore(totals.SELL)}</span>{rows.length > 500 ? ". Showing the first 500; narrow by search or type." : ". Your watchlist stocks are highlighted."}</> : undefined}>
+                description={data ? <>Bought <span className="tabular-nums text-q-risk-low">{crore(totals.BUY)}</span>, sold <span className="tabular-nums text-q-risk-high">{crore(totals.SELL)}</span>{rows.length > 500 ? ". Showing the first 500; narrow by search or type." : ". Your watchlist stocks are highlighted."}</> : undefined}>
             {isLoading && <PanelSkeleton rows={6} />}
             {isError && <PanelMessage alert>Couldn't load deals.</PanelMessage>}
             {data && (
@@ -100,9 +100,9 @@ export default function Deals() {
                                         </td>
                                         <td className="px-2 py-2 text-foreground">{d.client}</td>
                                         <td className={d.side === "BUY" ? "px-2 py-2 font-medium text-q-risk-low" : "px-2 py-2 font-medium text-q-risk-high"}>{d.side === "BUY" ? "Buy" : "Sell"}</td>
-                                        <td className="px-2 py-2 text-right font-mono tabular-nums">{d.quantity.toLocaleString("en-IN")}</td>
-                                        <td className="px-2 py-2 text-right font-mono tabular-nums">₹{d.price.toLocaleString("en-IN")}</td>
-                                        <td className="px-4 py-2 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{crore(d.value)}</td>
+                                        <td className="px-2 py-2 text-right tabular-nums">{d.quantity.toLocaleString("en-IN")}</td>
+                                        <td className="px-2 py-2 text-right tabular-nums">₹{d.price.toLocaleString("en-IN")}</td>
+                                        <td className="px-4 py-2 text-right tabular-nums text-foreground whitespace-nowrap">{crore(d.value)}</td>
                                     </tr>
                                 ))}
                             </tbody>

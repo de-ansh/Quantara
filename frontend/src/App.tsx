@@ -51,7 +51,7 @@ function App() {
           <Router>
             <MainLayout>
               <RouteErrorBoundary>
-              <Suspense fallback={<div className="flex-1 flex items-center justify-center bg-background text-muted-foreground font-mono text-xs">LOADING_RESOURCES...</div>}>
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center bg-background text-muted-foreground text-sm">Loading…</div>}>
                 <Routes>
                   <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   <Route path="/research" element={<ProtectedRoute><StockDetail /></ProtectedRoute>} />

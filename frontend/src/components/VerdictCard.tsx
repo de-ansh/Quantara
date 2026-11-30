@@ -35,13 +35,13 @@ export default function VerdictCard({ ticker, version }: { ticker: string; versi
     const weakNumbers = fromData && verdict === "Avoid"
 
     return (
-        <section aria-label="Verdict" className="rounded-lg border border-border bg-card p-4">
+        <section aria-label="Verdict" className="rounded-xl border border-border/60 bg-card p-4">
             <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold text-foreground">
                     Verdict{data?.user_risk_level ? ` for a ${data.user_risk_level.toLowerCase()} investor` : ""}
                 </h2>
                 {data?.final_score != null && (
-                    <span className="text-xs text-muted-foreground" title="Overall score behind the verdict">Score <span className="font-mono tabular-nums">{data.final_score}/100</span></span>
+                    <span className="text-xs text-muted-foreground" title="Overall score behind the verdict">Score <span className="tabular-nums">{data.final_score}/100</span></span>
                 )}
             </div>
             <div className={cn("mt-2 inline-block rounded-md border px-3 py-1 text-lg font-semibold", weakNumbers ? WEAK_TONE : TONE[verdict])}>

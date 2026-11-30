@@ -44,9 +44,9 @@ export default function LaggardReview() {
                                                         {g.held_in.length > 0 && ` · in ${g.held_in.join(", ")}`}
                                                     </span>
                                                 </td>
-                                                <td className={cn("py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap", g.behind >= 10 && "text-q-risk-high")}>{g.behind.toFixed(1)} pts</td>
-                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(g.value, "INR")}</td>
-                                                <td className={cn("py-1.5 text-right font-mono tabular-nums whitespace-nowrap", tone(g.gain))}>
+                                                <td className={cn("py-1.5 pr-4 text-right tabular-nums whitespace-nowrap", g.behind >= 10 && "text-q-risk-high")}>{g.behind.toFixed(1)} pts</td>
+                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{money(g.value, "INR")}</td>
+                                                <td className={cn("py-1.5 text-right tabular-nums whitespace-nowrap", tone(g.gain))}>
                                                     {money(g.gain, "INR", true)} <span className="block sm:inline text-xs">{pct(g.gain_pct)}</span>
                                                 </td>
                                             </tr>

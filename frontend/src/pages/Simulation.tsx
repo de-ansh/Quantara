@@ -215,7 +215,7 @@ export default function Simulation() {
                         description={loaded ? <>From the portfolio <span className="text-foreground font-medium">{loaded.name}</span></> : "Weights are scaled to 100% when the simulation runs"}
                         action={
                             <span className="flex items-center gap-2 text-xs">
-                                <span className={cn("font-mono tabular-nums", Math.abs(totalWeight - 100) < 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
+                                <span className={cn("tabular-nums", Math.abs(totalWeight - 100) < 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
                                     Total {totalWeight.toFixed(0)}%
                                 </span>
                                 <button type="button" onClick={handleNormalize} className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
@@ -234,7 +234,7 @@ export default function Simulation() {
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="font-medium text-foreground">{item.ticker}</span>
                                             <span className="flex items-center gap-2">
-                                                <span className="font-mono tabular-nums">{item.weight.toFixed(1)}%</span>
+                                                <span className="tabular-nums">{item.weight.toFixed(1)}%</span>
                                                 <button type="button" aria-label={`Remove ${item.ticker}`} disabled={holdings.length <= 1}
                                                     onClick={() => setHoldings(prev => prev.filter(h => h.id !== item.id))}
                                                     className="p-0.5 text-muted-foreground hover:text-q-risk-high disabled:opacity-30">
@@ -270,7 +270,7 @@ export default function Simulation() {
                         <div className="p-4 space-y-4 text-sm">
                             <label className="flex items-center justify-between gap-3">
                                 <span className="text-muted-foreground">Starting amount</span>
-                                <select value={initialInvestment} onChange={e => setInitialInvestment(Number(e.target.value))} className={cn(fieldClass, "font-mono tabular-nums")}>
+                                <select value={initialInvestment} onChange={e => setInitialInvestment(Number(e.target.value))} className={cn(fieldClass, "tabular-nums")}>
                                     {(INVESTMENT_OPTIONS.includes(initialInvestment) ? INVESTMENT_OPTIONS : [...INVESTMENT_OPTIONS, initialInvestment].sort((a, b) => a - b))
                                         .map(v => <option key={v} value={v}>{amount(v)}</option>)}
                                 </select>
@@ -328,7 +328,7 @@ export default function Simulation() {
                 <div className="space-y-6 min-w-0">
                     <Panel id="sim-projection" title={`Value over ${horizonYears} years`}
                         description={end
-                            ? <>Middle outcome <span className="font-mono tabular-nums text-foreground">{amount(end.median)}</span>; 9 in 10 outcomes fall between <span className="font-mono tabular-nums">{amount(end.lower_5)}</span> and <span className="font-mono tabular-nums">{amount(end.upper_95)}</span></>
+                            ? <>Middle outcome <span className="tabular-nums text-foreground">{amount(end.median)}</span>; 9 in 10 outcomes fall between <span className="tabular-nums">{amount(end.lower_5)}</span> and <span className="tabular-nums">{amount(end.upper_95)}</span></>
                             : "The line is the middle outcome; the band holds 9 in 10 outcomes"}
                         action={
                             <div role="group" aria-label="View" className="flex gap-1">
@@ -380,7 +380,7 @@ export default function Simulation() {
                                                 {runHoldings.map(b => {
                                                     const c = result.correlation_matrix?.[a.ticker]?.[b.ticker]
                                                     return (
-                                                        <td key={b.ticker} className={cn("px-3 py-1.5 text-center font-mono tabular-nums rounded-sm", c !== undefined && a.ticker !== b.ticker && corrClass(c))}>
+                                                        <td key={b.ticker} className={cn("px-3 py-1.5 text-center tabular-nums rounded-sm", c !== undefined && a.ticker !== b.ticker && corrClass(c))}>
                                                             {c === undefined ? "—" : c.toFixed(2)}
                                                         </td>
                                                     )
@@ -404,7 +404,7 @@ export default function Simulation() {
                                 {metrics.map(m => (
                                     <div key={m.label} className="p-4 space-y-0.5">
                                         <dt className="text-xs text-muted-foreground">{m.label}</dt>
-                                        <dd className="text-xl font-semibold font-mono tabular-nums text-foreground">{m.value}</dd>
+                                        <dd className="text-xl font-semibold tabular-nums text-foreground">{m.value}</dd>
                                         <dd className="text-xs text-muted-foreground">{m.note}</dd>
                                     </div>
                                 ))}

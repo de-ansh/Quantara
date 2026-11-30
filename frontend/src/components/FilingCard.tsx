@@ -43,7 +43,7 @@ export default function FilingCard({ ticker }: { ticker: string }) {
     })
 
     return (
-        <section aria-labelledby="filing-heading" className="rounded-lg border border-border bg-card">
+        <section aria-labelledby="filing-heading" className="rounded-xl border border-border/60 bg-card">
             <div className="flex items-center gap-2 border-b border-border px-4 pt-3 pb-2">
                 <FileText className="text-muted-foreground size-4" aria-hidden="true" />
                 <h2 id="filing-heading" className="text-sm font-semibold text-foreground">Earnings-call transcript</h2>

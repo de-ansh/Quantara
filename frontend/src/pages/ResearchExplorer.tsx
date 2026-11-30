@@ -377,7 +377,7 @@ export default function ResearchExplorer() {
                                             value={fundamentals[f.key] ?? ""}
                                             onChange={e => setFundamentals(prev => ({ ...prev, [f.key]: e.target.value }))}
                                             placeholder="Any"
-                                            className="h-8 px-2 bg-background border border-border rounded-sm text-xs text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                                            className="h-8 px-2 bg-background border border-border rounded-sm text-xs text-foreground tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
                                         />
                                     </label>
                                 ))}
@@ -393,7 +393,7 @@ export default function ResearchExplorer() {
                         </summary>
                         <div className="px-4 pb-4 space-y-6">
                             <div className="space-y-3">
-                                <div className="flex justify-between items-center text-[11px] font-mono">
+                                <div className="flex justify-between items-center text-[11px] tabular-nums">
                                     <span className="text-muted-foreground/80">MAX P/E Ratio</span>
                                     <span className="text-foreground font-bold">{peLimit === 50 ? "Any" : `${peLimit}.0x`}</span>
                                 </div>
@@ -416,7 +416,7 @@ export default function ResearchExplorer() {
                         </summary>
                         <div className="px-4 pb-4 space-y-6">
                             <div className="space-y-3">
-                                <div className="flex justify-between items-center text-[11px] font-mono">
+                                <div className="flex justify-between items-center text-[11px] tabular-nums">
                                     <span className="text-muted-foreground/80">MAX Beta</span>
                                     <span className="text-foreground font-bold">{betaLimit === 2.0 ? "Any" : betaLimit.toFixed(2)}</span>
                                 </div>
@@ -529,7 +529,7 @@ export default function ResearchExplorer() {
 
                     {/* Bulk Selection Bar */}
                     {selectedTickers.length > 0 && (
-                        <div className="bg-primary/10 border-b border-primary/20 px-6 py-2.5 flex items-center justify-between text-xs font-mono shrink-0 animate-in fade-in">
+                        <div className="bg-primary/10 border-b border-primary/20 px-6 py-2.5 flex items-center justify-between text-xs tabular-nums shrink-0 animate-in fade-in">
                             <div className="flex items-center gap-3">
                                 <span className="font-bold text-foreground">
                                     {selectedTickers.length} of {results.length} Assets Selected
@@ -612,17 +612,17 @@ export default function ResearchExplorer() {
                                                     />
                                                     <div>
                                                         <div className="flex items-center gap-1.5">
-                                                            <span className="font-mono text-base font-black text-foreground">{row.ticker}</span>
+                                                            <span className="tabular-nums text-base font-black text-foreground">{row.ticker}</span>
                                                             <WatchlistButton ticker={row.ticker} />
                                                             <span className={cn(
-                                                                "text-[10px] font-bold px-1 py-0.2 rounded border uppercase font-mono",
+                                                                "text-[10px] font-bold px-1 py-0.2 rounded border uppercase tabular-nums",
                                                                 isIndianAsset(row.ticker) ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
                                                             )}>
                                                                 {row.exchange ?? getMarketLabel(row.ticker)}
                                                             </span>
                                                             {row.status !== "neutral" && (
                                                                 <span className={cn(
-                                                                    "text-[10px] font-bold font-mono px-1 py-0.2 rounded",
+                                                                    "text-[10px] font-bold tabular-nums px-1 py-0.2 rounded",
                                                                     row.status === "up" ? "text-green-400 bg-green-500/10" : "text-rose-400 bg-rose-500/10"
                                                                 )}>
                                                                     {row.status === "up" ? "▲" : "▼"}
@@ -637,7 +637,7 @@ export default function ResearchExplorer() {
                                                 <Badge
                                                     variant="outline"
                                                     className={cn(
-                                                        "text-[10px] font-mono font-bold px-1.5 py-0.5",
+                                                        "text-[10px] tabular-nums font-bold px-1.5 py-0.5",
                                                         riskTone(row.risk)
                                                     )}
                                                 >
@@ -645,7 +645,7 @@ export default function ResearchExplorer() {
                                                 </Badge>
                                             </div>
 
-                                            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono py-2 border-y border-border/40">
+                                            <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums py-2 border-y border-border/40">
                                                 <div>
                                                     <div className="text-muted-foreground text-[10px]">Price</div>
                                                     <div className="font-bold text-foreground text-xs">{row.price === "N/A" && row.tracked === false ? "Open to load" : <>{row.price} <DayChange pct={row.change_pct} className="text-[11px]" /></>}</div>
@@ -716,7 +716,7 @@ export default function ResearchExplorer() {
                                         <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Sector</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-border font-mono text-xs">
+                                <tbody className="divide-y divide-border tabular-nums text-xs">
                                     {results.map((row, i: number) => (
                                         <tr 
                                             key={i} 
@@ -738,7 +738,7 @@ export default function ResearchExplorer() {
                                                 <div className="flex items-center gap-2">
                                                     <span>{row.ticker}</span>
                                                     <span className={cn(
-                                                        "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase font-mono",
+                                                        "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tabular-nums",
                                                         isIndianAsset(row.ticker) ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
                                                     )}>
                                                         {row.exchange ?? getMarketLabel(row.ticker)}
@@ -783,7 +783,7 @@ export default function ResearchExplorer() {
                     </div>
 
                     {totalCount > PAGE_SIZE && (
-                        <nav aria-label="Results pages" className="flex items-center justify-between pt-4 text-xs font-mono">
+                        <nav aria-label="Results pages" className="flex items-center justify-between pt-4 text-xs tabular-nums">
                             <span className="text-muted-foreground">
                                 {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} of {totalCount}
                             </span>

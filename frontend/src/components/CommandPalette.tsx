@@ -263,7 +263,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
                             <X className="size-3.5" />
                         </button>
                     )}
-                    <Badge variant="outline" className="text-[11px] font-mono font-bold tracking-widest text-muted-foreground border-border px-1.5 py-0.5">
+                    <Badge variant="outline" className="text-[11px] tabular-nums font-bold tracking-widest text-muted-foreground border-border px-1.5 py-0.5">
                         ESC
                     </Badge>
                 </div>
@@ -271,7 +271,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
                 {/* Results Container */}
                 <div className="max-h-[380px] overflow-y-auto p-2 space-y-1 custom-scrollbar">
                     {selectableItems.length === 0 ? (
-                        <div className="py-12 text-center text-xs text-muted-foreground font-mono uppercase tracking-widest">
+                        <div className="py-12 text-center text-xs text-muted-foreground tabular-nums uppercase tracking-widest">
                             No assets or commands matching "{query}"
                         </div>
                     ) : (
@@ -303,7 +303,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
                                         </div>
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-bold font-mono tracking-tight truncate">
+                                                <span className="text-xs font-bold tabular-nums tracking-tight truncate">
                                                     {item.title}
                                                 </span>
                                             </div>
@@ -324,7 +324,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
                                         {item.badge && (
                                             <span
                                                 className={cn(
-                                                    "text-[10px] font-black font-mono tracking-wider px-1.5 py-0.5 rounded uppercase border",
+                                                    "text-[10px] font-black tabular-nums tracking-wider px-1.5 py-0.5 rounded uppercase border",
                                                     isSelected
                                                         ? "border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground"
                                                         : "border-border bg-background text-muted-foreground"
@@ -347,7 +347,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
                 </div>
 
                 {/* Command Palette Footer */}
-                <div className="px-4 py-2 border-t border-border bg-muted/40 flex items-center justify-between text-[11px] font-mono text-muted-foreground font-bold uppercase tracking-wider shrink-0">
+                <div className="px-4 py-2 border-t border-border bg-muted/40 flex items-center justify-between text-[11px] tabular-nums text-muted-foreground font-bold uppercase tracking-wider shrink-0">
                     <div className="flex items-center gap-3">
                         <span><kbd className="bg-background px-1 py-0.5 border border-border rounded">↑</kbd> <kbd className="bg-background px-1 py-0.5 border border-border rounded">↓</kbd> Navigate</span>
                         <span><kbd className="bg-background px-1 py-0.5 border border-border rounded">↵</kbd> Select</span>

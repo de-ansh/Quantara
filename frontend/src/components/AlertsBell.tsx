@@ -91,7 +91,7 @@ export default function AlertsBell() {
                                                 : `${a.signal_type.replace(/_/g, " ")} · strength ${Math.round(a.strength)}`}
                                         </span>
                                     </span>
-                                    <span className="shrink-0 text-[11px] text-muted-foreground font-mono">
+                                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                                         {a.unread && <span className="mr-1 inline-block size-1.5 rounded-full bg-primary align-middle" />}
                                         {timeAgo(a.detected_at)}
                                     </span>

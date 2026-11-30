@@ -26,7 +26,7 @@ interface Plan {
 const inr = (n: number) => `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n)).toLocaleString("en-IN")}`
 const ticker = (s: string) => s.replace(/\.(NS|BO)$/, "")
 const th = "px-3 py-2 text-left text-xs font-medium text-muted-foreground"
-const td = "px-3 py-2 font-mono tabular-nums"
+const td = "px-3 py-2 tabular-nums"
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
@@ -93,10 +93,10 @@ export default function TaxHarvest() {
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 max-w-6xl">
                     <Section title={`This financial year (FY ${plan.financial_year}) so far`}>
                         <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
-                            <dt className="text-muted-foreground">Short-term gains realised</dt><dd className="font-mono text-right">{inr(plan.realized_short_term)}</dd>
-                            <dt className="text-muted-foreground">Long-term gains realised</dt><dd className="font-mono text-right">{inr(plan.realized_long_term)}</dd>
-                            <dt className="text-muted-foreground">Tax on them</dt><dd className="font-mono text-right">{inr(plan.tax_so_far)}</dd>
-                            <dt className="text-muted-foreground">Tax-free long-term allowance left</dt><dd className="font-mono text-right">{inr(plan.exemption_left)}</dd>
+                            <dt className="text-muted-foreground">Short-term gains realised</dt><dd className="tabular-nums text-right">{inr(plan.realized_short_term)}</dd>
+                            <dt className="text-muted-foreground">Long-term gains realised</dt><dd className="tabular-nums text-right">{inr(plan.realized_long_term)}</dd>
+                            <dt className="text-muted-foreground">Tax on them</dt><dd className="tabular-nums text-right">{inr(plan.tax_so_far)}</dd>
+                            <dt className="text-muted-foreground">Tax-free long-term allowance left</dt><dd className="tabular-nums text-right">{inr(plan.exemption_left)}</dd>
                         </dl>
                         <p className="text-xs text-muted-foreground">Only covers trades in these files. Gains elsewhere (another broker, mutual funds) share the same ₹1.25 lakh allowance.</p>
                     </Section>

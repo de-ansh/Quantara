@@ -23,7 +23,7 @@ export default function DividendIncome() {
                             {totals.map(t => (
                                 <div key={t.currency}>
                                     <p className="text-sm text-muted-foreground">{t.currency === "INR" ? "Indian stocks" : "US stocks"}, a year</p>
-                                    <p className="text-2xl font-semibold font-mono tabular-nums">{money(t.income, t.currency)}</p>
+                                    <p className="text-2xl font-semibold tabular-nums">{money(t.income, t.currency)}</p>
                                     <p className="text-xs text-muted-foreground">{yieldText(t.yield_pct)} of today's value · {yieldText(t.yield_on_cost)} of what you paid</p>
                                 </div>
                             ))}
@@ -35,7 +35,7 @@ export default function DividendIncome() {
                                     {upcoming.map(u => (
                                         <li key={`${u.ticker}-${u.ex_date}`} className="text-sm flex justify-between gap-2">
                                             <span>{u.name} <span className="text-muted-foreground">· goes ex {shortDay(u.ex_date)} · {money(u.per_share, "INR")} a share</span></span>
-                                            <span className="font-mono tabular-nums shrink-0">{money(u.amount, "INR")}</span>
+                                            <span className="tabular-nums shrink-0">{money(u.amount, "INR")}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -60,9 +60,9 @@ export default function DividendIncome() {
                                                     <Link to={`/research/${p.ticker}`} className="hover:underline">{p.name}</Link>
                                                     <span className="block text-xs text-muted-foreground">{p.payments === 1 ? "1 payment" : `${p.payments} payments`}, last ex {shortDay(p.last_ex_date)}</span>
                                                 </td>
-                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(p.per_share, p.currency)}</td>
-                                                <td className="py-1.5 pr-4 text-right font-mono tabular-nums">{yieldText(p.yield_pct)}</td>
-                                                <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{money(p.income, p.currency)}</td>
+                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{money(p.per_share, p.currency)}</td>
+                                                <td className="py-1.5 pr-4 text-right tabular-nums">{yieldText(p.yield_pct)}</td>
+                                                <td className="py-1.5 text-right tabular-nums whitespace-nowrap">{money(p.income, p.currency)}</td>
                                             </tr>
                                         ))}
                                     </tbody>

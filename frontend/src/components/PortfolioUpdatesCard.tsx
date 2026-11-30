@@ -18,7 +18,7 @@ function UpdateLine({ u }: { u: HoldingUpdate }) {
     return (
         <li className="flex items-start gap-2 text-[11px]">
             <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", TONE[u.tone])} aria-hidden="true" />
-            <span className="font-mono text-muted-foreground shrink-0 w-12">{shortDay(u.day)}</span>
+            <span className="tabular-nums text-muted-foreground shrink-0 w-12">{shortDay(u.day)}</span>
             <span className={cn("text-foreground", u.upcoming && "flex items-center gap-1")}>
                 {u.upcoming && <CalendarClock className="size-3 text-primary" aria-label="Coming up" />}
                 {u.text}
@@ -50,7 +50,7 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
         <article aria-label={p.name} className="border-b border-border last:border-b-0">
             <div className="px-4 py-2.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 bg-muted/30">
                 <Link to={`/portfolios/${p.portfolio_id}`} className="text-sm font-bold text-foreground hover:text-primary">{p.name}</Link>
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-mono">
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] tabular-nums">
                     {totals.map(t => (
                         <span key={t.currency} className="flex flex-wrap gap-x-3 gap-y-0.5 [&>span]:whitespace-nowrap">
                             <span className="text-foreground font-bold">{money(t.market_value, t.currency)}</span>
@@ -84,7 +84,7 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
                                         {cleanTickerDisplay(h.ticker)} <span className="font-normal text-muted-foreground">{h.name !== h.ticker ? h.name : ""}</span>
                                     </Link>
                                 )}
-                                <span className="flex justify-end gap-3 text-xs font-mono tabular-nums shrink-0">
+                                <span className="flex justify-end gap-3 text-xs tabular-nums shrink-0">
                                     <span className="w-14 text-right"><DayChange pct={dayPct(h)} /></span>
                                     <span className="w-24 text-right text-foreground">{money(h.market_value, h.currency)}</span>
                                     <span className={cn("w-16 text-right", tone(h.unrealized_pnl_pct))}>{pct(h.unrealized_pnl_pct)}</span>

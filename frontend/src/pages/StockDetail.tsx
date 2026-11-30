@@ -62,7 +62,7 @@ export default function StockDetail() {
                         <WatchlistButton ticker={ticker} className="[&_svg]:size-5" />
                     </h1>
                     <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                        <span className="text-2xl font-semibold font-mono tabular-nums text-foreground">{stock?.price ?? "—"}</span>
+                        <span className="text-2xl font-semibold tabular-nums text-foreground">{stock?.price ?? "—"}</span>
                         <DayChange pct={stock?.change_pct} className="text-sm" />
                         <span className="text-sm text-muted-foreground">Market cap {stock?.cap && stock.cap !== "N/A" ? stock.cap : "—"}</span>
                         {stock?.price_updated_at && <span className="text-xs text-muted-foreground">Price from {timeAgo(stock.price_updated_at)}</span>}

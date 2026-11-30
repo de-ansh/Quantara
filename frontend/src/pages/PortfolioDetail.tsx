@@ -23,7 +23,7 @@ function Totals({ t }: { t: CurrencyTotals }) {
                         <p className="text-xs font-medium text-muted-foreground">By sector</p>
                         {sectors.map(([sector, share]) => (
                             <div key={sector} className="text-sm">
-                                <div className="flex justify-between"><span>{sector}</span><span className="font-mono tabular-nums">{share.toFixed(1)}%</span></div>
+                                <div className="flex justify-between"><span>{sector}</span><span className="tabular-nums">{share.toFixed(1)}%</span></div>
                                 <div className="h-1.5 bg-muted rounded-full overflow-hidden" aria-hidden="true">
                                     <div className="h-full bg-primary" style={{ width: `${share}%` }} />
                                 </div>
@@ -125,17 +125,17 @@ export default function PortfolioDetail() {
                                                         {h.kind === "fund" ? `Mutual fund${h.sector ? ` · ${h.sector}` : ""}` : `${h.name}${h.sector ? ` · ${h.sector}` : ""}`}
                                                     </span>
                                                 </th>
-                                                <td className="px-4 py-2 text-right font-mono tabular-nums">{h.shares.toLocaleString()}</td>
-                                                <td className="px-4 py-2 text-right font-mono tabular-nums">{h.avg_cost ? money(h.avg_cost, h.currency) : "—"}</td>
-                                                <td className="px-4 py-2 text-right font-mono tabular-nums">{money(h.price, h.currency)}</td>
-                                                <td className="px-4 py-2 text-right font-mono tabular-nums font-medium">{money(h.market_value, h.currency)}</td>
-                                                <td className="px-4 py-2 text-right font-mono tabular-nums">{h.weight_by_value === null ? "—" : `${h.weight_by_value.toFixed(1)}%`}</td>
-                                                <td className={cn("px-4 py-2 text-right font-mono tabular-nums whitespace-nowrap", tone(h.day_change))}>
+                                                <td className="px-4 py-2 text-right tabular-nums">{h.shares.toLocaleString()}</td>
+                                                <td className="px-4 py-2 text-right tabular-nums">{h.avg_cost ? money(h.avg_cost, h.currency) : "—"}</td>
+                                                <td className="px-4 py-2 text-right tabular-nums">{money(h.price, h.currency)}</td>
+                                                <td className="px-4 py-2 text-right tabular-nums font-medium">{money(h.market_value, h.currency)}</td>
+                                                <td className="px-4 py-2 text-right tabular-nums">{h.weight_by_value === null ? "—" : `${h.weight_by_value.toFixed(1)}%`}</td>
+                                                <td className={cn("px-4 py-2 text-right tabular-nums whitespace-nowrap", tone(h.day_change))}>
                                                     {money(h.day_change, h.currency, true)}
                                                     <span className="block text-xs">{pct(dayPct(h.market_value, h.day_change))}</span>
                                                     {staleNav(h.price_date) && <span className="block text-[11px] font-sans text-muted-foreground">{staleNav(h.price_date)}</span>}
                                                 </td>
-                                                <td className={cn("px-4 py-2 text-right font-mono tabular-nums whitespace-nowrap", tone(h.unrealized_pnl))}>
+                                                <td className={cn("px-4 py-2 text-right tabular-nums whitespace-nowrap", tone(h.unrealized_pnl))}>
                                                     {money(h.unrealized_pnl, h.currency, true)}
                                                     <span className="block text-xs">{pct(h.unrealized_pnl_pct)}</span>
                                                 </td>

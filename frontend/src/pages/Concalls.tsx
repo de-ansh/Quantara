@@ -106,7 +106,7 @@ export default function Concalls() {
                 {KINDS.map(([k, label]) => (
                     <button key={label} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
                         className={chipClass(kind === k)}>
-                        {label} {data && <span className="font-mono tabular-nums opacity-60">{k ? counts[k] ?? 0 : data.length}</span>}
+                        {label} {data && <span className="tabular-nums opacity-60">{k ? counts[k] ?? 0 : data.length}</span>}
                     </button>
                 ))}
             </div>

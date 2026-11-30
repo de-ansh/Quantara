@@ -11,8 +11,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
     if (isLoading) {
         return (
-            <div className="flex-1 flex items-center justify-center min-h-[50vh] text-muted-foreground font-mono text-xs">
-                VERIFYING_AUTHORIZATION...
+            <div className="flex-1 flex items-center justify-center min-h-[50vh] text-muted-foreground text-sm">
+                Signing you in…
             </div>
         )
     }

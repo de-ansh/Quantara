@@ -40,7 +40,7 @@ function Movers({ title, rows, note = "Among tracked NSE stocks with at least �
                     {rows.map(m => (
                         <li key={m.ticker} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                             <span className="min-w-0 truncate"><StockLink ticker={m.ticker} /> <span className="text-xs text-muted-foreground">{m.name}</span></span>
-                            <span className="shrink-0 font-mono tabular-nums text-xs">
+                            <span className="shrink-0 tabular-nums text-xs">
                                 {m.turnover != null && <span className="mr-3 text-foreground">₹{(m.turnover / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr</span>}
                                 <span className="mr-3 text-muted-foreground">₹{number(m.price)}</span><DayChange pct={m.change_pct} />
                             </span>
@@ -85,9 +85,9 @@ export default function Markets() {
                     {data.indices ? (
                         <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             {data.indices.map(i => (
-                                <div key={i.name} className="rounded-lg border border-border bg-card p-4">
+                                <div key={i.name} className="rounded-xl border border-border/60 bg-card p-4">
                                     <dt className="text-xs text-muted-foreground">{i.name}</dt>
-                                    <dd className="text-xl font-semibold font-mono tabular-nums text-foreground">{indexLevel(i.last)}</dd>
+                                    <dd className="text-xl font-semibold tabular-nums text-foreground">{indexLevel(i.last)}</dd>
                                     <dd><DayChange pct={i.change_pct} className="text-xs" /></dd>
                                 </div>
                             ))}
@@ -102,7 +102,7 @@ export default function Markets() {
                                         <div className="bg-q-risk-low" style={{ width: `${(breadth.advances / breadthTotal) * 100}%` }} />
                                         <div className="bg-q-risk-high" style={{ width: `${(breadth.declines / breadthTotal) * 100}%` }} />
                                     </div>
-                                    <p className="mt-2 flex justify-between text-sm font-mono tabular-nums">
+                                    <p className="mt-2 flex justify-between text-sm tabular-nums">
                                         <span className="text-q-risk-low">{breadth.advances} up</span>
                                         <span className="text-muted-foreground">{breadth.unchanged} flat</span>
                                         <span className="text-q-risk-high">{breadth.declines} down</span>
@@ -116,7 +116,7 @@ export default function Markets() {
                                     <thead><tr className="text-xs text-muted-foreground text-right"><th scope="col" className="px-4 py-2 text-left font-medium">Who</th><th scope="col" className="px-2 py-2 font-medium">Bought</th><th scope="col" className="px-2 py-2 font-medium">Sold</th><th scope="col" className="px-4 py-2 font-medium">Net</th></tr></thead>
                                     <tbody className="divide-y divide-border">
                                         {data.flows.map(f => (
-                                            <tr key={f.category} className="text-right font-mono tabular-nums">
+                                            <tr key={f.category} className="text-right tabular-nums">
                                                 <th scope="row" className="px-4 py-2 text-left font-sans font-medium text-foreground">{f.category}</th>
                                                 <td className="px-2 py-2 text-muted-foreground">{number(f.buy)}</td>
                                                 <td className="px-2 py-2 text-muted-foreground">{number(f.sell)}</td>
@@ -150,7 +150,7 @@ export default function Markets() {
                                     <thead><tr className="text-xs text-muted-foreground text-right"><th scope="col" className="px-4 py-2 text-left font-medium">Sector</th><th scope="col" className="px-2 py-2 font-medium">Stocks</th><th scope="col" className="px-2 py-2 font-medium">Avg P/E</th><th scope="col" className="px-4 py-2 font-medium">Today</th></tr></thead>
                                     <tbody className="divide-y divide-border">
                                         {data.sectors.map(s => (
-                                            <tr key={s.sector} className="text-right font-mono tabular-nums">
+                                            <tr key={s.sector} className="text-right tabular-nums">
                                                 <th scope="row" className="px-4 py-2 text-left font-sans font-normal text-foreground">{s.sector}</th>
                                                 <td className="px-2 py-2 text-muted-foreground">{s.stocks}</td>
                                                 <td className="px-2 py-2 text-muted-foreground">{s.avg_pe ?? "—"}</td>

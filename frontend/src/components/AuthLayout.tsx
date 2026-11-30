@@ -8,7 +8,7 @@ export default function AuthLayout({ title, description, children }: { title: st
             <div className="flex items-center gap-2 text-lg font-semibold">
                 <ShieldCheck className="size-6 text-primary" aria-hidden="true" /> Quantara
             </div>
-            <main className="w-full max-w-sm rounded-lg border border-border bg-card">
+            <main className="w-full max-w-sm rounded-xl border border-border/60 bg-card">
                 <div className="p-6 pb-4 space-y-1">
                     <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
                     <p className="text-sm text-muted-foreground">{description}</p>

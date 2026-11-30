@@ -97,7 +97,7 @@ export default function Account() {
                         <div className="space-y-1.5 max-w-md">
                             <div className="flex justify-between text-sm">
                                 <label htmlFor="volatility" className="font-medium">How much price swing you accept</label>
-                                <span className="font-mono tabular-nums">{volatilityTolerance}</span>
+                                <span className="tabular-nums">{volatilityTolerance}</span>
                             </div>
                             <input id="volatility" type="range" min={0} max={100} step={1} value={volatilityTolerance}
                                 onChange={e => setVolatilityTolerance(Number(e.target.value))} className="w-full accent-primary" />
@@ -108,7 +108,7 @@ export default function Account() {
                             <div className="flex items-center gap-2">
                                 <input id="horizon" type="number" min={1} max={600} step={1} value={horizon}
                                     onChange={e => setHorizon(Math.max(1, Math.round(Number(e.target.value) || 1)))}
-                                    className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm font-mono tabular-nums" />
+                                    className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm tabular-nums" />
                                 <span className="text-sm text-muted-foreground">months from now</span>
                             </div>
                             <p className="text-xs text-muted-foreground">Under 36 months, the balance check's starting mix is one step more cautious than your risk level. A mix you've saved isn't changed.</p>

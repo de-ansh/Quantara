@@ -57,7 +57,7 @@ export default function PriceAlertForm({ ticker }: { ticker: string }) {
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">{sym}</span>
                     <input type="number" min={0} step="any" required value={target} onChange={e => setTarget(e.target.value)}
                         aria-label="Target price" placeholder="0.00"
-                        className="w-28 bg-background border border-border rounded-sm pl-5 pr-2 py-1 font-mono text-foreground outline-none focus:border-primary" />
+                        className="w-28 bg-background border border-border rounded-sm pl-5 pr-2 py-1 tabular-nums text-foreground outline-none focus:border-primary" />
                 </span>
                 <Button type="submit" size="sm" className="h-7" disabled={create.isPending}>Set alert</Button>
                 {create.isError && <span role="alert" className="text-red-400">{apiErrorDetail(create.error) ?? "Could not set alert"}</span>}
@@ -65,7 +65,7 @@ export default function PriceAlertForm({ ticker }: { ticker: string }) {
             {alerts.length > 0 && (
                 <ul className="flex flex-wrap gap-2 text-[11px]">
                     {alerts.map(a => (
-                        <li key={a.id} className="flex items-center gap-1 border border-border rounded-sm px-2 py-0.5 font-mono">
+                        <li key={a.id} className="flex items-center gap-1 border border-border rounded-sm px-2 py-0.5 tabular-nums">
                             <span className={a.triggered_at ? "text-muted-foreground line-through" : "text-foreground"}>
                                 {a.direction} {sym}{a.target_price.toLocaleString()}
                             </span>
