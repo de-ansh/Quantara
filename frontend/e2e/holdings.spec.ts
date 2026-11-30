@@ -232,7 +232,9 @@ test('the balance check shows the biggest exposures counting what funds own', as
     plan: [], exposures: [
       { name: 'Example Ltd', ticker: 'EXAMPLE.NS', direct: 500, via_funds: 100, funds: ['Example Fund'], pct: 30 },
       { name: 'Unlisted Co', ticker: null, direct: 0, via_funds: 50, funds: ['Example Fund'], pct: 2.5 }],
-    funds_looked_through: ['Example Fund'], funds_not_looked_through: ['Newer Fund'], holdings_as_of: '2030-01-31' } }));
+    funds_looked_through: ['Example Fund'], funds_not_looked_through: ['Newer Fund'], holdings_as_of: '2030-01-31',
+    overlaps: [{ fund_a: 'Example Fund - Direct Plan - Growth', fund_b: 'Twin Fund - Direct Plan - Growth', pct: 62.5, shared: ['Example Ltd', 'Other Ltd'] },
+      { fund_a: 'Example Fund - Direct Plan - Growth', fund_b: 'Small Fund - Direct Plan - Growth', pct: 4, shared: ['Example Ltd'] }] } }));
 
   await page.goto('/portfolios/7');
   const balance = page.getByRole('region', { name: 'Balance check' });
@@ -244,6 +246,9 @@ test('the balance check shows the biggest exposures counting what funds own', as
   await expect(balance.getByRole('row', { name: /Unlisted Co/ })).toContainText('2.5%');
   await expect(balance).toContainText('from portfolios published for');
   await expect(balance).toContainText('Not yet looked through: Newer Fund');
+  await expect(balance).toContainText('Example Fund and Twin FundBoth own Example Ltd, Other Ltd62.5%');
+  await expect(balance.getByText('62.5%')).toHaveClass(/text-amber-500/);
+  await expect(balance.getByText('4.0%')).not.toHaveClass(/text-amber-500/);
 });
 
 test('a stock page shows your position across portfolios, and nothing when you hold none', async ({ page }) => {

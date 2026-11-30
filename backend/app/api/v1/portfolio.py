@@ -31,6 +31,7 @@ from app.services.mutual_funds import match_funds
 from app.services.portfolio_analytics import PortfolioAnalyticsEngine
 from app.services.portfolio_balance import (
     GLIDE_YEARS,
+    OVERLAP_FLAG_PCT,
     RETIREMENT_EQUITY,
     FundLine,
     Look,
@@ -40,7 +41,10 @@ from app.services.portfolio_balance import (
     balance_flags,
     exposures,
     glide,
+    overlap_flags,
+    overlaps,
     rebalance_plan,
+    short_fund_name,
     sip_plan,
 )
 from app.services.stock_lookup import get_or_track_stock
@@ -465,6 +469,13 @@ class ExposureOut(BaseModel):
     pct: float = Field(..., description="% of the rupee holdings")
 
 
+class OverlapOut(BaseModel):
+    fund_a: str
+    fund_b: str
+    pct: float = Field(..., description="% of each fund in the same stocks (the smaller weight of each, added up)")
+    shared: list[str] = Field(..., description="the biggest stocks both own")
+
+
 class PortfolioBalance(BaseModel):
     portfolio_id: int | None = Field(..., description="null: all the user's portfolios together")
     flags: list[BalanceFlagOut]
@@ -478,10 +489,12 @@ class PortfolioBalance(BaseModel):
     funds_looked_through: list[str] = Field(default_factory=list, description="funds whose holdings are counted")
     funds_not_looked_through: list[str] = Field(default_factory=list, description="held funds with no holdings yet")
     holdings_as_of: date | None = Field(None, description="oldest fund portfolio date among those counted")
+    overlaps: list[OverlapOut] = Field(default_factory=list, description="pairs of your funds owning the same stocks, most alike first")
     risk_level: str | None
 
 
 TOP_EXPOSURES = 10
+TOP_OVERLAPS = 10
 NewMoney = Query(0, ge=0, le=1e10, description="Rupees about to be added, invested before anything is sold")
 
 
@@ -545,6 +558,7 @@ class SipHolding(BaseModel):
     peer_median: float | None = None
     years: int | None = None
     peers: str | None = Field(None, description="who it's compared with")
+    overlap: str | None = Field(None, description="a fund much like another you hold: which, and how alike")
 
 
 class SipClass(BaseModel):
@@ -615,6 +629,11 @@ async def get_sip_plan(
     target = glide(mine, years)
     look, _ = await _look(db, [int(h.ticker) for h in holdings if h.kind == "fund"])
     records, groups = await _track_records(db, holdings)
+    alike: dict[str, str] = {}
+    for o in overlaps([h for h in holdings if h.kind == "fund"], look):  # most alike first, so each fund keeps its closest twin
+        if o.pct >= OVERLAP_FLAG_PCT:
+            alike.setdefault(o.a.ticker, f"{o.pct:g}% the same stocks as {short_fund_name(o.b.name)}")
+            alike.setdefault(o.b.ticker, f"{o.pct:g}% the same stocks as {short_fund_name(o.a.name)}")
     held_funds = {h.ticker for h in holdings if h.kind == "fund"}
     basis = "your saved target mix" if not mine.is_default else (mine.basis or "the starting point for your risk profile")
     if target.equity < mine.equity:
@@ -638,7 +657,8 @@ async def get_sip_plan(
     return SipPlan(
         monthly=monthly, years=years, target=TargetMix(**vars(target)), basis=basis,
         classes=[SipClass(asset_class=line.asset_class, target_pct=line.target_pct, amount=line.amount,
-                          picks=[_sip_holding(p.code, p.kind, p.name, p.amount, p.record) for p in line.picks],
+                          picks=[_sip_holding(p.code, p.kind, p.name, p.amount, p.record).model_copy(
+                              update={"overlap": alike.get(p.code)}) for p in line.picks],
                           skipped=[_sip_holding(p.code, p.kind, p.name, 0, p.record) for p in line.skipped],
                           suggestions=suggestions(line))
                  for line in sip_plan(holdings, target, monthly, look, records)],
@@ -731,6 +751,8 @@ async def _balance(
     funds = [h for h in holdings if h.kind == "fund"]
     flags, mix = balance_flags(holdings, verdicts, elsewhere, target,
                                "this portfolio" if portfolio_id else "all your portfolios", look)
+    pairs = overlaps(funds, look)
+    flags += overlap_flags(pairs)
     rupees = [h for h in holdings if h.currency == "INR" and h.market_value]
     rupee_total = sum(h.market_value or 0.0 for h in rupees)
     top = [
@@ -765,6 +787,7 @@ async def _balance(
         funds_looked_through=[h.name for h in funds if h.ticker in look],
         funds_not_looked_through=[h.name for h in funds if h.ticker not in look],
         holdings_as_of=min(as_of) if as_of else None,
+        overlaps=[OverlapOut(fund_a=o.a.name, fund_b=o.b.name, pct=o.pct, shared=o.shared) for o in pairs[:TOP_OVERLAPS]],
         risk_level=risk_level,
     )
 

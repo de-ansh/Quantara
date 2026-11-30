@@ -80,7 +80,7 @@ test('the retirement calculator says where its SIP goes', async ({ page }) => {
         { asset_class: 'equity', target_pct: 70, amount: 0, picks: [], suggestions: [],
           skipped: [{ kind: 'fund', code: '2', name: 'Lagging Flexi Fund - Direct Plan - Growth', amount: 0, return_pct: 9, peer_median: 12, years: 3, peers: 'flexi cap funds' }] },
         { asset_class: 'debt', target_pct: 20, amount: 600, skipped: [], suggestions: [],
-          picks: [{ kind: 'fund', code: '1', name: 'Example Bond Fund - Direct Plan - Growth', amount: 600, return_pct: 7.5, peer_median: 7.1, years: 3, peers: 'corporate bond funds' }] },
+          picks: [{ kind: 'fund', code: '1', name: 'Example Bond Fund - Direct Plan - Growth', amount: 600, return_pct: 7.5, peer_median: 7.1, years: 3, peers: 'corporate bond funds', overlap: '64% the same stocks as Twin Bond Fund' }] },
         { asset_class: 'gold', target_pct: 5, amount: 400, picks: [], skipped: [],
           suggestions: [{ kind: 'fund', code: '3', name: 'Example Gold Fund - Direct Plan - Growth', amount: 0, return_pct: 18, peer_median: 17, years: 3, peers: 'gold funds' }] },
       ],
@@ -90,7 +90,7 @@ test('the retirement calculator says where its SIP goes', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Where to put the SIP' })).toHaveCount(0);  // only under the Retirement calculator
   await page.getByRole('button', { name: 'Retirement' }).click();
   const panel = page.getByRole('region', { name: 'Where to put the SIP' });
-  await expect(panel).toContainText('Example Bond Fund · 3 years: 7.5% a year vs 7.1% for corporate bond funds₹600.00');
+  await expect(panel).toContainText('Example Bond Fund · 3 years: 7.5% a year vs 7.1% for corporate bond funds64% the same stocks as Twin Bond Fund: one of the two is enough₹600.00');
   await expect(panel.getByText('Nothing this month: you already hold enough equity.')).toBeVisible();
   await expect(panel).toContainText('Nothing new for what lags its peers: Lagging Flexi Fund (3 years: 9.0% a year vs 12.0% for flexi cap funds).');
   await expect(panel).toContainText('None of your gold funds keeps up with its peers. Funds worth a look:Example Gold Fund · 3 years: 18.0% a year');

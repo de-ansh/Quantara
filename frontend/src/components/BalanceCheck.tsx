@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button"
 import { usePortfolioBalance, useSaveTargetMix, type PortfolioBalance, type TargetMix } from "@/hooks/usePortfolios"
 import { apiErrorDetail } from "@/lib/api"
 import { money } from "@/lib/money"
+import { cn } from "@/lib/utils"
 import { WHERE, fundName, shortDay } from "@/lib/format"
 
 const CLASSES = ["equity", "debt", "cash", "gold"] as const
 const BAR = { equity: "bg-primary", debt: "bg-sky-500", cash: "bg-emerald-500", gold: "bg-amber-500" }
+const OVERLAP_HIGH = 50  // OVERLAP_FLAG_PCT in the backend
 const INPUT = "w-16 bg-background border border-border rounded-sm px-2 py-1 font-mono text-right text-foreground outline-none focus:border-primary"
 
 /** Your mix against your target, what looks lopsided, and what to sell and add to get back on target.
@@ -32,6 +34,7 @@ export default function BalanceCheck({ id }: { id: number | "all" }) {
                         {editing ? <TargetForm target={data.target} onDone={() => setEditing(false)} /> : <Mix data={data} />}
                         <Flags data={data} />
                         <Exposures data={data} />
+                        <Overlaps data={data} />
                         <div className="space-y-3 pt-4 border-t border-border">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <h3 className="text-sm font-semibold text-foreground">Rebalancing plan</h3>
@@ -89,6 +92,31 @@ function Mix({ data }: { data: PortfolioBalance }) {
 }
 
 /** "Example Fund - Direct Plan - Growth" -> "Example Fund": the plan and option don't help here. */
+
+function Overlaps({ data }: { data: PortfolioBalance }) {
+    const pairs = data.overlaps ?? []
+    if (!pairs.length) return null
+    return (
+        <div className="space-y-2 pt-4 border-t border-border">
+            <h3 className="text-sm font-semibold text-foreground">How alike your funds are</h3>
+            <ul className="space-y-1.5 text-sm">
+                {pairs.map(o => (
+                    <li key={`${o.fund_a}|${o.fund_b}`} className="flex justify-between gap-3">
+                        <span className="min-w-0">
+                            {fundName(o.fund_a)} and {fundName(o.fund_b)}
+                            <span className="block text-xs text-muted-foreground">Both own {o.shared.join(", ")}</span>
+                        </span>
+                        <span className={cn("font-mono tabular-nums shrink-0", o.pct >= OVERLAP_HIGH && "text-amber-500 font-semibold")}>{o.pct.toFixed(1)}%</span>
+                    </li>
+                ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+                The share of each fund in the same stocks: for every stock both own, the smaller of its two weights, added up.
+                Over {OVERLAP_HIGH}%, the second fund adds little spread.
+            </p>
+        </div>
+    )
+}
 
 function Exposures({ data }: { data: PortfolioBalance }) {
     const rows = data.exposures ?? []

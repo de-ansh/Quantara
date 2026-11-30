@@ -33,7 +33,8 @@ export default function RetirementSip({ monthly, years }: { monthly: number; yea
                                         {c.amount < 1 && <p className="text-xs text-muted-foreground">Nothing this month: you already hold enough {c.asset_class}.</p>}
                                         {c.amount >= 1 && picks.map(p => (
                                             <p key={p.code} className="text-xs flex justify-between gap-2">
-                                                <span>{label(p)}{record(p) && <span className="text-muted-foreground"> · {record(p)}</span>}</span>
+                                                <span>{label(p)}{record(p) && <span className="text-muted-foreground"> · {record(p)}</span>}
+                                                    {p.overlap && <span className="block text-amber-500">{p.overlap}: one of the two is enough</span>}</span>
                                                 <span className="font-mono tabular-nums shrink-0">{money(p.amount, "INR")}</span>
                                             </p>
                                         ))}

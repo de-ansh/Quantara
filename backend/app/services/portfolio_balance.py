@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal, Protocol
 
+from app.services.fund_holdings import norm_company
 from app.services.tax_harvest import LTCG_RATE, STCG_RATE, Lot, Sale, sale_from
 
 CLASSES = ("equity", "debt", "cash", "gold")
@@ -73,7 +74,7 @@ class Target:
 
 @dataclass
 class BalanceFlag:
-    kind: Literal["stock", "sector", "mix", "verdict", "elsewhere"]
+    kind: Literal["stock", "sector", "mix", "verdict", "elsewhere", "overlap"]
     title: str
     detail: str
     currency: str
@@ -148,6 +149,51 @@ def split(h: Holding, look: Look) -> dict[str, float]:
         c = line.kind if line.kind in CLASSES else "equity"
         out[c] = out.get(c, 0.0) + (h.market_value or 0.0) * line.weight / weights
     return out
+
+
+OVERLAP_FLAG_PCT = 50.0  # two funds this alike: the second adds little spread
+OVERLAP_SHOWN = 3  # shared stocks named per pair
+
+
+@dataclass
+class Overlap:
+    a: Holding
+    b: Holding
+    pct: float  # % of each fund in the same stocks: the smaller weight of every stock both own, added up
+    shared: list[str]  # the biggest of those stocks
+
+
+def short_fund_name(name: str) -> str:
+    """Without the plan and option: "Example Fund - Direct Plan - Growth" -> "Example Fund"."""
+    return re.sub(r"\s*-\s*(direct|regular|growth|idcw)\b.*$", "", name, flags=re.I)
+
+
+def overlap_flags(pairs: Sequence[Overlap]) -> list[BalanceFlag]:
+    return [BalanceFlag(
+        "overlap", f"{short_fund_name(o.a.name)} and {short_fund_name(o.b.name)} are {o.pct:g}% the same",
+        f"Both own {', '.join(o.shared)} and more, so the second fund adds little spread. "
+        "Adding new money to just one of them keeps the mix simpler.", "INR",
+    ) for o in pairs if o.pct >= OVERLAP_FLAG_PCT]
+
+
+def overlaps(funds: Sequence[Holding], look: Look) -> list[Overlap]:
+    """Every pair of looked-through funds that own some of the same stocks, most alike first."""
+    def stocks(h: Holding) -> dict[str, tuple[str, float]]:
+        out: dict[str, tuple[str, float]] = {}
+        for line in look.get(h.ticker, []):
+            if line.kind == "equity":
+                key = line.ticker or norm_company(line.name)
+                out[key] = (line.name, out.get(key, ("", 0.0))[1] + line.weight)
+        return out
+
+    held = [(h, stocks(h)) for h in funds if h.ticker in look]
+    pairs = []
+    for i, (a, sa) in enumerate(held):
+        for b, sb in held[i + 1:]:
+            common = sorted(((min(sa[k][1], sb[k][1]), sa[k][0]) for k in sa.keys() & sb.keys()), reverse=True)
+            if common:
+                pairs.append(Overlap(a, b, round(sum(w for w, _ in common), 1), [n for _, n in common[:OVERLAP_SHOWN]]))
+    return sorted(pairs, key=lambda o: -o.pct)
 
 
 def primary_class(h: Holding, look: Look) -> str:
