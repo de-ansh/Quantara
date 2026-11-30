@@ -73,4 +73,12 @@
   body {
     @apply bg-background text-foreground font-inter antialiased;
   }
+
+  /* Data tables: the row under the pointer is easy to follow across wide columns */
+  tbody tr {
+    @apply transition-colors;
+  }
+  tbody tr:hover {
+    @apply bg-muted/30;
+  }
 }

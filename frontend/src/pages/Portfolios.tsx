@@ -204,7 +204,7 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                     </label>
                     <label className="space-y-1">
                         <span className={labelClass}>Amount invested</span>
-                        <input className={cn(inputClass, "font-mono tabular-nums")} type="number" min={1} value={draft.initialInvestment}
+                        <input className={cn(inputClass, "tabular-nums")} type="number" min={1} value={draft.initialInvestment}
                             onChange={e => setDraft(d => ({ ...d, initialInvestment: e.target.value }))} />
                     </label>
                 </div>
@@ -218,7 +218,7 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-medium text-foreground">Holdings</span>
                         <div className="flex items-center gap-3 text-xs">
-                            <span className={cn("font-mono tabular-nums", Math.abs(total - 100) <= 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
+                            <span className={cn("tabular-nums", Math.abs(total - 100) <= 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
                                 Weights total {total.toFixed(1)}%
                             </span>
                             <button type="button" onClick={normalize} className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
@@ -246,15 +246,15 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                                 aria-label="Ticker" value={row.ticker}
                                 onChange={e => updateRow(row.key, { ticker: e.target.value })} />
                             <div className="relative w-28">
-                                <input className={cn(inputClass, "font-mono tabular-nums pr-7")} type="number" min={0} max={100} step={0.1}
+                                <input className={cn(inputClass, "tabular-nums pr-7")} type="number" min={0} max={100} step={0.1}
                                     aria-label={`Weight for ${row.ticker || "holding"}`} value={row.weight}
                                     onChange={e => updateRow(row.key, { weight: e.target.value })} />
                                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
                             </div>
-                            <input className={cn(inputClass, "font-mono tabular-nums w-24")} type="number" min={0} step="any" placeholder="Shares"
+                            <input className={cn(inputClass, "tabular-nums w-24")} type="number" min={0} step="any" placeholder="Shares"
                                 aria-label={`Shares of ${row.ticker || "holding"}`} value={row.shares}
                                 onChange={e => updateRow(row.key, { shares: e.target.value })} />
-                            <input className={cn(inputClass, "font-mono tabular-nums w-28")} type="number" min={0} step="any" placeholder="Avg cost"
+                            <input className={cn(inputClass, "tabular-nums w-28")} type="number" min={0} step="any" placeholder="Avg cost"
                                 aria-label={`Average cost of ${row.ticker || "holding"}`} value={row.cost}
                                 onChange={e => updateRow(row.key, { cost: e.target.value })} />
                             <button type="button" aria-label="Remove holding" disabled={draft.rows.length <= 1}
@@ -280,7 +280,7 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                             {draft.funds.map(f => (
                                 <li key={f.scheme_code} className="flex items-center gap-2 text-sm border border-border rounded-md px-3 py-2">
                                     <span className="flex-1 text-foreground">{f.name}</span>
-                                    <span className="font-mono tabular-nums text-muted-foreground">
+                                    <span className="tabular-nums text-muted-foreground">
                                         {f.units.toLocaleString()} units{f.cost_basis ? ` @ ₹${f.cost_basis.toLocaleString("en-IN")}` : ""}
                                     </span>
                                     <button type="button" aria-label={`Remove ${f.name}`}
@@ -328,7 +328,7 @@ function PortfolioCard({ portfolio, totals, onEdit }: { portfolio: Portfolio; to
                 ) : (
                     // No share counts (weights only): nothing to value, so show what was put in
                     <div className="flex items-baseline justify-between">
-                        <span className="text-lg font-semibold font-mono tabular-nums text-foreground">
+                        <span className="text-lg font-semibold tabular-nums text-foreground">
                             {sym}{portfolio.initial_investment.toLocaleString(sym === "₹" ? "en-IN" : "en-US")}
                             <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">invested</span>
                         </span>
@@ -348,7 +348,7 @@ function PortfolioCard({ portfolio, totals, onEdit }: { portfolio: Portfolio; to
                                 <li key={pos.ticker} className="flex items-center gap-1.5">
                                     <span className={cn("size-2 rounded-full", SEGMENT_COLORS[i % SEGMENT_COLORS.length])} aria-hidden="true" />
                                     <span className="text-foreground font-medium">{cleanTickerDisplay(pos.ticker)}</span>
-                                    <span className="font-mono tabular-nums text-muted-foreground">{(pos.weight * 100).toFixed(1)}%</span>
+                                    <span className="tabular-nums text-muted-foreground">{(pos.weight * 100).toFixed(1)}%</span>
                                 </li>
                             ))}
                         </ul>

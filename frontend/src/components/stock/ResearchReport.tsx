@@ -87,7 +87,7 @@ export default function ResearchReport({ ticker, risk }: { ticker: string; risk:
                         <div key={label}>
                             <div className="flex justify-between text-sm">
                                 <span className="text-foreground">{label} <span className="text-xs text-muted-foreground">· {help}</span></span>
-                                <span className="font-mono tabular-nums">{v === undefined ? "—" : Math.round(v)}</span>
+                                <span className="tabular-nums">{v === undefined ? "—" : Math.round(v)}</span>
                             </div>
                             <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden">
                                 <div className={cn("h-full", (v ?? 0) > 66 ? "bg-q-risk-high" : (v ?? 0) > 33 ? "bg-amber-500" : "bg-q-risk-low")}

@@ -53,7 +53,7 @@ export default function Calculators() {
                                     step="any"
                                     value={text(f.key, f.initial)}
                                     onChange={e => setDrafts(d => ({ ...d, [`${calc.id}.${f.key}`]: e.target.value }))}
-                                    className="h-9 px-3 bg-background border border-border rounded-md text-sm font-normal text-foreground font-mono tabular-nums outline-none focus:border-primary"
+                                    className="h-9 px-3 bg-background border border-border rounded-md text-sm font-normal text-foreground tabular-nums outline-none focus:border-primary"
                                 />
                             </label>
                         ))}
@@ -64,7 +64,7 @@ export default function Calculators() {
                         {results ? results.map((r, i) => (
                             <div key={r.label}>
                                 <p className="text-sm text-muted-foreground">{r.label}</p>
-                                <p className={cn("font-mono tabular-nums font-semibold text-foreground", i === 0 ? "text-3xl" : "text-lg")}>{r.value}</p>
+                                <p className={cn("tabular-nums font-semibold text-foreground", i === 0 ? "text-3xl" : "text-lg")}>{r.value}</p>
                             </div>
                         )) : <p className="text-sm text-muted-foreground">Enter valid values to see the result.</p>}
                         {calc.note && <p className="text-xs text-muted-foreground border-t border-border pt-3">{calc.note}</p>}

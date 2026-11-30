@@ -4,10 +4,10 @@ import { changePct, indexLevel } from "@/lib/format"
 
 function Tile({ label, value, change, note }: { label: string; value: number | null | undefined; change?: number | null; note?: string }) {
     return (
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
+        <div className="rounded-xl border border-border/60 bg-card px-4 py-3">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 flex items-baseline gap-2">
-                <span className="text-lg font-semibold font-mono tabular-nums text-foreground">{indexLevel(value)}</span>
+                <span className="text-lg font-semibold tabular-nums text-foreground">{indexLevel(value)}</span>
                 <DayChange pct={change ?? null} className="text-xs" />
             </p>
             {note && <p className="mt-0.5 text-[11px] text-muted-foreground">{note}</p>}

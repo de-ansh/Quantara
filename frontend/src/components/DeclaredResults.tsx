@@ -97,9 +97,9 @@ export default function DeclaredResults({ only }: { only: Set<string> | null }) 
                             <td className="p-3 whitespace-nowrap text-muted-foreground">{day(r.filed_at)}</td>
                             <td className="p-3"><Link to={`/research/${r.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(r.ticker)}</Link><div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.name}</div></td>
                             <td className="p-3 whitespace-nowrap text-muted-foreground">{day(r.quarter_end)}{r.consolidated ? "" : " · standalone"}</td>
-                            <td className="p-3 whitespace-nowrap font-mono tabular-nums text-foreground">{crore(r.revenue)}</td>
+                            <td className="p-3 whitespace-nowrap tabular-nums text-foreground">{crore(r.revenue)}</td>
                             <td className="p-3"><DayChange pct={r.revenue_yoy_pct} className="text-xs" /></td>
-                            <td className="p-3 whitespace-nowrap font-mono tabular-nums text-foreground">{crore(r.profit)}</td>
+                            <td className="p-3 whitespace-nowrap tabular-nums text-foreground">{crore(r.profit)}</td>
                             <td className="p-3"><DayChange pct={r.profit_yoy_pct} className="text-xs" /></td>
                             <td className="p-3"><DayChange pct={r.profit_qoq_pct} className="text-xs" /></td>
                             <td className="p-3">{r.pdf_url && <a href={r.pdf_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">PDF</a>}</td>

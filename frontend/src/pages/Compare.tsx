@@ -140,7 +140,7 @@ export default function Compare() {
                                         <tr key={row.label}>
                                             <th scope="row" className="text-left px-4 py-2 font-normal text-muted-foreground">{row.label}</th>
                                             {tickers.map((t, i) => (
-                                                <td key={t} className={cn("text-right px-4 py-2 text-foreground", !row.text && "font-mono tabular-nums")}>{row.value(i, t)}</td>
+                                                <td key={t} className={cn("text-right px-4 py-2 text-foreground", !row.text && "tabular-nums")}>{row.value(i, t)}</td>
                                             ))}
                                         </tr>
                                     ))}
@@ -167,7 +167,7 @@ export default function Compare() {
                                                 {tickers.map(b => {
                                                     const c = sim.correlation_matrix?.[a]?.[b]
                                                     return (
-                                                        <td key={b} className={cn("px-3 py-1.5 text-center font-mono tabular-nums rounded-sm", c !== undefined && a !== b && corrClass(c))}>
+                                                        <td key={b} className={cn("px-3 py-1.5 text-center tabular-nums rounded-sm", c !== undefined && a !== b && corrClass(c))}>
                                                             {c === undefined ? "—" : c.toFixed(2)}
                                                         </td>
                                                     )

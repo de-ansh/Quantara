@@ -11,11 +11,11 @@ export default function Panel({ id, title, description, action, children, classN
     className?: string
 }) {
     return (
-        <section aria-labelledby={id} className={cn("rounded-lg border border-border bg-card", className)}>
-            <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-3 pb-2 border-b border-border">
+        <section aria-labelledby={id} className={cn("rounded-xl border border-border/60 bg-card", className)}>
+            <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4 pb-1">
                 <div className="min-w-0">
-                    <h2 id={id} className="text-sm font-semibold text-foreground">{title}</h2>
-                    {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+                    <h2 id={id} className="text-[15px] font-semibold tracking-tight text-foreground">{title}</h2>
+                    {description && <p className="text-xs leading-relaxed text-muted-foreground mt-0.5">{description}</p>}
                 </div>
                 {action}
             </div>

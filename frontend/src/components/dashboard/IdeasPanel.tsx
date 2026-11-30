@@ -39,9 +39,9 @@ export default function IdeasPanel({ riskLevel }: { riskLevel: string }) {
                                         <Link to={`/research/${o.ticker}`} className="text-foreground hover:text-primary">{o.ticker}</Link>
                                         <YourSectorTag sector={o.sector} />
                                     </th>
-                                    <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold">{o.score}</td>
-                                    <td className="px-3 py-2 text-right text-xs">{riskWord(o.risk)} <span className="text-muted-foreground font-mono">· {Number.isFinite(o.risk) ? o.risk.toFixed(1) : "—"}</span></td>
-                                    <td className="px-3 py-2 text-right font-mono tabular-nums">{o.research}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums font-semibold">{o.score}</td>
+                                    <td className="px-3 py-2 text-right text-xs">{riskWord(o.risk)} <span className="text-muted-foreground tabular-nums">· {Number.isFinite(o.risk) ? o.risk.toFixed(1) : "—"}</span></td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{o.research}</td>
                                     <td className="px-3 py-2 text-right text-xs">{o.signal === "up" ? "Strong" : o.signal === "down" ? "Weak" : "Neutral"}</td>
                                 </tr>
                             ))}

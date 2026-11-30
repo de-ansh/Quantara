@@ -6,7 +6,7 @@ function Quote({ name, value, change }: { name: string; value: number | null | u
     return (
         <span className="flex items-baseline gap-1.5 whitespace-nowrap">
             <span className="font-medium text-foreground">{name}</span>
-            <span className="font-mono tabular-nums text-foreground">{indexLevel(value)}</span>
+            <span className="tabular-nums text-foreground">{indexLevel(value)}</span>
             <DayChange pct={changePct(change)} className="text-[11px]" />
         </span>
     )

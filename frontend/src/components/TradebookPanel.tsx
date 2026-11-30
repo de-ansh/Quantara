@@ -55,11 +55,11 @@ export default function TradebookPanel({ id }: { id: number }) {
                             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Annual return (XIRR)</dt>
-                                    <dd className={cn("font-mono tabular-nums text-lg", tone(data.xirr))}>{data.xirr === null ? "—" : pct(data.xirr)}</dd>
+                                    <dd className={cn("tabular-nums text-lg", tone(data.xirr))}>{data.xirr === null ? "—" : pct(data.xirr)}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Trades</dt>
-                                    <dd className="font-mono tabular-nums">{data.trades.toLocaleString()}{data.first_trade && <span className="text-xs text-muted-foreground"> since {shortDay(data.first_trade)} {data.first_trade.slice(0, 4)}</span>}</dd>
+                                    <dd className="tabular-nums">{data.trades.toLocaleString()}{data.first_trade && <span className="text-xs text-muted-foreground"> since {shortDay(data.first_trade)} {data.first_trade.slice(0, 4)}</span>}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Imported</dt>
@@ -74,7 +74,7 @@ export default function TradebookPanel({ id }: { id: number }) {
                                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 space-y-1">
                                     <p className="font-medium text-foreground">The tradebook doesn't explain every holding</p>
                                     <p className="text-muted-foreground">These are left out of tax figures until a file with their missing buys is added:</p>
-                                    <ul className="font-mono text-xs">
+                                    <ul className="tabular-nums text-xs">
                                         {data.gaps.map(g => <li key={g.ticker}>{g.ticker}: {g.portfolio_shares} held, {g.tradebook_shares} in the tradebook</li>)}
                                     </ul>
                                 </div>

@@ -28,14 +28,14 @@ export default function RetirementSip({ monthly, years }: { monthly: number; yea
                                     <li key={c.asset_class} className="text-sm space-y-1">
                                         <p className="flex justify-between gap-2">
                                             <span className="capitalize text-foreground font-medium">{c.asset_class} <span className="text-muted-foreground font-normal">· target {c.target_pct}%</span></span>
-                                            <span className="font-mono tabular-nums">{money(c.amount, "INR")}</span>
+                                            <span className="tabular-nums">{money(c.amount, "INR")}</span>
                                         </p>
                                         {c.amount < 1 && <p className="text-xs text-muted-foreground">Nothing this month: you already hold enough {c.asset_class}.</p>}
                                         {c.amount >= 1 && picks.map(p => (
                                             <p key={p.code} className="text-xs flex justify-between gap-2">
                                                 <span>{label(p)}{record(p) && <span className="text-muted-foreground"> · {record(p)}</span>}
                                                     {p.overlap && <span className="block text-amber-500">{p.overlap}: one of the two is enough</span>}</span>
-                                                <span className="font-mono tabular-nums shrink-0">{money(p.amount, "INR")}</span>
+                                                <span className="tabular-nums shrink-0">{money(p.amount, "INR")}</span>
                                             </p>
                                         ))}
                                         {skipped.length > 0 && (

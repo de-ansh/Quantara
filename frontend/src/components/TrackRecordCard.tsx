@@ -79,7 +79,7 @@ export default function TrackRecordCard() {
                                     <th scope="col" className="font-medium pb-1 text-right">Rose</th>
                                 </tr>
                             </thead>
-                            <tbody className="font-mono">
+                            <tbody className="tabular-nums">
                                 {data.verdicts.map(v => (
                                     <tr key={v.verdict} className="border-t border-border">
                                         <th scope="row" className="py-1 font-sans font-semibold text-foreground">{v.verdict}</th>

@@ -28,7 +28,7 @@ export default function TechnicalsCard({ ticker }: { ticker: string }) {
                 {stats.map(([label, value]) => (
                     <div key={label}>
                         <dt className="text-xs text-muted-foreground">{label}</dt>
-                        <dd className="font-mono text-sm font-bold text-foreground">{value}</dd>
+                        <dd className="tabular-nums text-sm font-bold text-foreground">{value}</dd>
                     </div>
                 ))}
             </dl>

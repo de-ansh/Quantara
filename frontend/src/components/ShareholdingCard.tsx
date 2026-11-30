@@ -49,8 +49,8 @@ export default function ShareholdingCard({ ticker }: { ticker: string }) {
                             return (
                                 <tr key={key}>
                                     <td className={cn("py-1.5 pr-3 whitespace-nowrap", key === "mf_pct" ? "pl-4 text-xs text-muted-foreground" : "text-foreground")}>{name}</td>
-                                    {quarters.map(q => <td key={q.quarter} className="py-1.5 px-2 text-right font-mono">{pct(q[key])}</td>)}
-                                    <td className={cn("py-1.5 pl-3 text-right font-mono font-semibold", delta === null || Math.abs(delta) < 0.005 ? "text-muted-foreground" : delta > 0 ? "text-green-500" : "text-red-500")}>
+                                    {quarters.map(q => <td key={q.quarter} className="py-1.5 px-2 text-right tabular-nums">{pct(q[key])}</td>)}
+                                    <td className={cn("py-1.5 pl-3 text-right tabular-nums font-semibold", delta === null || Math.abs(delta) < 0.005 ? "text-muted-foreground" : delta > 0 ? "text-green-500" : "text-red-500")}>
                                         {delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta.toFixed(2)}`}
                                     </td>
                                 </tr>

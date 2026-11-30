@@ -30,7 +30,7 @@ const crore = (n: number | null) => (n === null ? "—" : `₹${(n / 1e7).toLoca
 const chip = chipClass
 const Unavailable = ({ what }: { what: string }) => <PanelMessage alert>{what} unavailable from NSE right now.</PanelMessage>
 const th = "px-2 py-2 font-medium text-right"
-const td = "px-2 py-2 text-right font-mono tabular-nums tabular-nums"
+const td = "px-2 py-2 text-right tabular-nums"
 
 function Constituents({ name }: { name: string }) {
     const { data, isLoading, isError } = useQuery({
@@ -57,10 +57,10 @@ function Constituents({ name }: { name: string }) {
                             <tr key={m.ticker}>
                                 <td className="py-1.5 pr-3"><Link to={`/research/${m.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(m.ticker)}</Link> <span className="text-xs text-muted-foreground">{m.name}</span></td>
                                 <td className="py-1.5 px-2 text-xs text-muted-foreground">{m.sector ?? "—"}</td>
-                                <td className="py-1.5 px-2 text-right font-mono tabular-nums">{m.price === null ? "—" : `₹${num(m.price)}`}</td>
-                                <td className="py-1.5 px-2 text-right font-mono tabular-nums">{m.change_pct === null ? "—" : <DayChange pct={m.change_pct} />}</td>
-                                <td className="py-1.5 px-2 text-right font-mono tabular-nums text-muted-foreground">{num(m.pe, 1)}</td>
-                                <td className="py-1.5 pl-2 text-right font-mono tabular-nums">{pct(m.return_1y_pct)}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{m.price === null ? "—" : `₹${num(m.price)}`}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{m.change_pct === null ? "—" : <DayChange pct={m.change_pct} />}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{num(m.pe, 1)}</td>
+                                <td className="py-1.5 pl-2 text-right tabular-nums">{pct(m.return_1y_pct)}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -163,8 +163,8 @@ function Etfs() {
                 </label>
             </div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="ETF category">
-                <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>All <span className="font-mono tabular-nums opacity-60">{data.length}</span></button>
-                {categories.map(([c, n]) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c} <span className="font-mono tabular-nums opacity-60">{n}</span></button>)}
+                <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>All <span className="tabular-nums opacity-60">{data.length}</span></button>
+                {categories.map(([c, n]) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c} <span className="tabular-nums opacity-60">{n}</span></button>)}
             </div>
             <Panel id="etf-list" title={`${rows.length} ETF${rows.length === 1 ? "" : "s"}`}
                 description={<>"vs NAV" is the price against the fund's last published net asset value; a gap of 1% or more is highlighted, since buying at a premium costs you that gap.{rows.length > 300 ? " Showing the first 300." : ""}</>}>

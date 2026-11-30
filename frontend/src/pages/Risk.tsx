@@ -172,7 +172,7 @@ export default function Risk() {
                             {kpis.map(k => (
                                 <div key={k.label} className="p-4 space-y-1">
                                     <dt className="text-xs text-muted-foreground">{k.label}</dt>
-                                    <dd className={cn("text-xl font-semibold font-mono tabular-nums", k.label === "Risk score" ? LEVEL_TEXT[riskLevel] ?? "text-foreground" : "text-foreground")}>{k.value}</dd>
+                                    <dd className={cn("text-xl font-semibold tabular-nums", k.label === "Risk score" ? LEVEL_TEXT[riskLevel] ?? "text-foreground" : "text-foreground")}>{k.value}</dd>
                                     {k.band && (
                                         <dd className="flex items-center gap-2 text-xs">
                                             <span className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden" aria-hidden="true">
@@ -197,7 +197,7 @@ export default function Risk() {
                                                 {f.name}
                                                 {f.estimated && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Estimated</span>}
                                             </span>
-                                            <span className="font-mono tabular-nums text-xs text-muted-foreground">
+                                            <span className="tabular-nums text-xs text-muted-foreground">
                                                 {f.v.toFixed(1)}/100 × {(f.weight * 100).toFixed(0)}% = <span className="text-foreground">+{f.points.toFixed(1)} pts</span>
                                             </span>
                                         </div>
@@ -210,7 +210,7 @@ export default function Risk() {
                                     {drawdownLift > 0.05 && drawdownPct !== undefined
                                         ? `Factors add up to ${weightedTotal.toFixed(1)}. Raised by ${drawdownLift.toFixed(1)} because the stock fell ${drawdownPct.toFixed(0)}% from its peak this year.`
                                         : "The overall score is the sum of the weighted factors."}
-                                    {" "}Score: <span className="font-mono tabular-nums text-foreground">{score(overallRiskScore)}</span>.
+                                    {" "}Score: <span className="tabular-nums text-foreground">{score(overallRiskScore)}</span>.
                                 </p>
                             </div>
                         </Panel>
@@ -234,7 +234,7 @@ export default function Risk() {
                                                         <span className="block text-xs text-muted-foreground">{s.narrative ?? s.type}</span>
                                                     </th>
                                                     <td className="px-2 py-2 text-muted-foreground">{primaryDriver(s)}</td>
-                                                    <td className={cn("px-4 py-2 text-right font-mono tabular-nums", s.impact_pct < 0 ? "text-q-risk-high" : "text-q-risk-low")}>
+                                                    <td className={cn("px-4 py-2 text-right tabular-nums", s.impact_pct < 0 ? "text-q-risk-high" : "text-q-risk-low")}>
                                                         {signed(s.impact_pct)}%
                                                     </td>
                                                 </tr>
@@ -250,7 +250,7 @@ export default function Risk() {
                                         {sensitivities.map(([k, label]) => (
                                             <div key={k} className="flex gap-1.5">
                                                 <dt className="text-muted-foreground">{label}</dt>
-                                                <dd className="font-mono tabular-nums">{riskData?.factor_sensitivities[k].toFixed(2)}</dd>
+                                                <dd className="tabular-nums">{riskData?.factor_sensitivities[k].toFixed(2)}</dd>
                                             </div>
                                         ))}
                                     </dl>
@@ -285,7 +285,7 @@ export default function Risk() {
 
                         <Panel id="risk-peers" title="How it moves with peers"
                             description={corrData
-                                ? <>Sector: {corrData.sector || "unknown"}. Moves with the {corrData.benchmark_ticker || benchmark} at <span className="font-mono tabular-nums">{corrData.benchmark_correlation?.toFixed(2) ?? "—"}</span> (1.00 is in lockstep).</>
+                                ? <>Sector: {corrData.sector || "unknown"}. Moves with the {corrData.benchmark_ticker || benchmark} at <span className="tabular-nums">{corrData.benchmark_correlation?.toFixed(2) ?? "—"}</span> (1.00 is in lockstep).</>
                                 : "Correlation of daily returns over the past year"}>
                             {(corrData?.peers ?? []).length === 0 ? <PanelMessage>No peer data for {activeTicker}.</PanelMessage> : (
                                 <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -306,8 +306,8 @@ export default function Risk() {
                                                         <span className="block text-xs text-muted-foreground">{p.sector}</span>
                                                     </th>
                                                     <td className="px-2 py-2 text-muted-foreground">{p.relationship}</td>
-                                                    <td className="px-2 py-2 text-right font-mono tabular-nums">{p.beta?.toFixed(2) ?? "—"}</td>
-                                                    <td className="px-4 py-2 text-right font-mono tabular-nums">{signed(p.correlation, 2)}</td>
+                                                    <td className="px-2 py-2 text-right tabular-nums">{p.beta?.toFixed(2) ?? "—"}</td>
+                                                    <td className="px-4 py-2 text-right tabular-nums">{signed(p.correlation, 2)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>

@@ -61,7 +61,7 @@ export default function Filings() {
                     {categories.map(([c, n]) => (
                         <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? null : c)}
                             className={chipClass(category === c)}>
-                            {c} <span className="font-mono tabular-nums opacity-60">{n}</span>
+                            {c} <span className="tabular-nums opacity-60">{n}</span>
                         </button>
                     ))}
                 </div>

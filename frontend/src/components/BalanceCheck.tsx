@@ -13,7 +13,7 @@ import { WHERE, fundName, shortDay } from "@/lib/format"
 const CLASSES = ["equity", "debt", "cash", "gold"] as const
 const BAR = { equity: "bg-primary", debt: "bg-sky-500", cash: "bg-emerald-500", gold: "bg-amber-500" }
 const OVERLAP_HIGH = 50  // OVERLAP_FLAG_PCT in the backend
-const INPUT = "w-16 bg-background border border-border rounded-sm px-2 py-1 font-mono text-right text-foreground outline-none focus:border-primary"
+const INPUT = "w-16 bg-background border border-border rounded-sm px-2 py-1 tabular-nums text-right text-foreground outline-none focus:border-primary"
 
 /** Your mix against your target, what looks lopsided, and what to sell and add to get back on target.
  *  `id="all"`: every portfolio as one, a stock held in several counted once. */
@@ -74,7 +74,7 @@ function Mix({ data }: { data: PortfolioBalance }) {
                                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground capitalize">
                                     <span className={`size-2 rounded-full ${BAR[c]}`} aria-hidden="true" />{c}
                                 </dt>
-                                <dd className="font-mono tabular-nums">{Math.round(mix[c] ?? 0)}% <span className="text-xs text-muted-foreground">target {t[c]}%</span></dd>
+                                <dd className="tabular-nums">{Math.round(mix[c] ?? 0)}% <span className="text-xs text-muted-foreground">target {t[c]}%</span></dd>
                             </div>
                         ))}
                     </dl>
@@ -106,7 +106,7 @@ function Overlaps({ data }: { data: PortfolioBalance }) {
                             {fundName(o.fund_a)} and {fundName(o.fund_b)}
                             <span className="block text-xs text-muted-foreground">Both own {o.shared.join(", ")}</span>
                         </span>
-                        <span className={cn("font-mono tabular-nums shrink-0", o.pct >= OVERLAP_HIGH && "text-amber-500 font-semibold")}>{o.pct.toFixed(1)}%</span>
+                        <span className={cn("tabular-nums shrink-0", o.pct >= OVERLAP_HIGH && "text-amber-500 font-semibold")}>{o.pct.toFixed(1)}%</span>
                     </li>
                 ))}
             </ul>
@@ -142,9 +142,9 @@ function Exposures({ data }: { data: PortfolioBalance }) {
                                     {e.ticker ? <Link to={`/research/${e.ticker}`} className="hover:underline">{e.name}</Link> : e.name}
                                     {e.funds.length > 0 && <span className="block text-xs text-muted-foreground">via {e.funds.map(fundName).join(", ")}</span>}
                                 </td>
-                                <td className="py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{e.direct ? money(e.direct, "INR") : "—"}</td>
-                                <td className="py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{e.via_funds ? money(e.via_funds, "INR") : "—"}</td>
-                                <td className="py-1.5 text-right font-mono tabular-nums">{e.pct.toFixed(1)}%</td>
+                                <td className="py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{e.direct ? money(e.direct, "INR") : "—"}</td>
+                                <td className="py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{e.via_funds ? money(e.via_funds, "INR") : "—"}</td>
+                                <td className="py-1.5 text-right tabular-nums">{e.pct.toFixed(1)}%</td>
                             </tr>
                         ))}
                     </tbody>
@@ -177,7 +177,7 @@ function Flags({ data }: { data: PortfolioBalance }) {
                         </p>
                         <p className="text-muted-foreground">
                             {f.detail}
-                            {f.amount ? <> <span className="font-mono tabular-nums text-foreground whitespace-nowrap">About {money(f.amount, f.currency)}</span>.</> : null}
+                            {f.amount ? <> <span className="tabular-nums text-foreground whitespace-nowrap">About {money(f.amount, f.currency)}</span>.</> : null}
                         </p>
                     </div>
                 </li>
@@ -207,7 +207,7 @@ function Plan({ data, newMoney }: { data: PortfolioBalance; newMoney: number }) 
                                     <Link to={`/research/${t.ticker}`} className="font-medium text-foreground hover:underline">{t.name}</Link>
                                     <span className="text-muted-foreground"> · {t.reason}{t.held_in && t.held_in.length > 0 && ` · in ${t.held_in.join(", ")}`}</span>
                                 </span>
-                                <span className="font-mono tabular-nums whitespace-nowrap">
+                                <span className="tabular-nums whitespace-nowrap">
                                     {money(t.amount, t.currency)}
                                     {t.gain !== null && <span className="text-xs text-muted-foreground"> ({t.gain < 0 ? "loss" : "gain"} {money(Math.abs(t.gain), t.currency)})</span>}
                                 </span>
@@ -231,7 +231,7 @@ function Plan({ data, newMoney }: { data: PortfolioBalance; newMoney: number }) 
                         <li key={t.asset_class} className="flex flex-wrap justify-between gap-x-4 py-1.5">
                             <span><span className="font-medium text-foreground capitalize">{t.asset_class}</span>
                                 <span className="text-muted-foreground"> · {WHERE[t.asset_class as keyof typeof WHERE] ?? ""}</span></span>
-                            <span className="font-mono tabular-nums whitespace-nowrap">{money(t.amount, t.currency)}</span>
+                            <span className="tabular-nums whitespace-nowrap">{money(t.amount, t.currency)}</span>
                         </li>
                     ))}
                 </ul>
@@ -239,7 +239,7 @@ function Plan({ data, newMoney }: { data: PortfolioBalance; newMoney: number }) 
             {sells.length > 0 && (data.plan_tax != null ? (
                 <p className="text-xs text-muted-foreground">
                     From your tradebook: selling all of this realises about {money(Math.abs(gain), "INR")} of {gain < 0 ? "losses" : "gains"} and adds
-                    about <span className="font-mono text-foreground">{money(data.plan_tax, "INR")}</span> to this year's tax
+                    about <span className="tabular-nums text-foreground">{money(data.plan_tax, "INR")}</span> to this year's tax
                     {data.exemption_left != null && <> ({money(data.exemption_left, "INR")} of long-term gains is still tax-free this year)</>}. Includes 4% cess; surcharge isn't.
                 </p>
             ) : (

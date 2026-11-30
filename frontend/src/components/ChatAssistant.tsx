@@ -192,10 +192,10 @@ export default function ChatAssistant() {
             <Button
                 onClick={() => setOpen(true)}
                 aria-label="Open research assistant"
-                className="fixed bottom-5 right-5 z-40 h-12 rounded-full px-4 shadow-lg gap-2"
+                title="Ask Quantara"
+                className="fixed bottom-5 right-5 z-40 size-12 rounded-full p-0 shadow-lg"
             >
                 <MessageSquare className="size-5" aria-hidden="true" />
-                <span className="hidden sm:inline">Ask Quantara</span>
             </Button>
         )
     }

@@ -49,12 +49,12 @@ export default function YourPosition({ ticker }: { ticker: string }) {
                 {funds.length > 0 && (
                     <div className="text-sm">
                         <p>
-                            Through your funds: <span className="font-mono tabular-nums">{money(exposure?.via_funds ?? 0, "INR")}</span>
+                            Through your funds: <span className="tabular-nums">{money(exposure?.via_funds ?? 0, "INR")}</span>
                         </p>
                         <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                             {funds.map(f => (
                                 <li key={f.name}>
-                                    {fundName(f.name)}: <span className="font-mono tabular-nums">{money(f.amount, "INR")}</span> ({f.weight}% of the fund)
+                                    {fundName(f.name)}: <span className="tabular-nums">{money(f.amount, "INR")}</span> ({f.weight}% of the fund)
                                 </li>
                             ))}
                         </ul>

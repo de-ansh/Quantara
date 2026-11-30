@@ -46,7 +46,7 @@ export default function RecentActivityCard() {
                                     <span className="ml-2 text-xs text-q-risk-high">{log.status}</span>
                                 )}
                             </span>
-                            <time dateTime={log.timestamp} className="font-mono text-[11px] text-muted-foreground">
+                            <time dateTime={log.timestamp} className="tabular-nums text-[11px] text-muted-foreground">
                                 {parseUtc(log.timestamp).toLocaleString()}
                             </time>
                         </li>

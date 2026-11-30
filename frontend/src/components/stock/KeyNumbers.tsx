@@ -29,7 +29,7 @@ export default function KeyNumbers({ ticker, stock, riskScore }: { ticker: strin
                             <dt className="text-sm text-foreground">{label}</dt>
                             <dd className="text-xs text-muted-foreground">{help}</dd>
                         </div>
-                        <dd className="text-sm font-mono tabular-nums font-medium text-foreground whitespace-nowrap">{value}</dd>
+                        <dd className="text-sm tabular-nums font-medium text-foreground whitespace-nowrap">{value}</dd>
                     </div>
                 ))}
             </dl>

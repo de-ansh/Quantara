@@ -251,7 +251,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                                 <DropdownMenuLabel className="font-normal">
                                     <div className="flex flex-col space-y-1">
                                         <p className="text-xs font-bold leading-none text-foreground">{user?.email || "Analyst Session"}</p>
-                                        <p className="text-[11px] leading-none text-muted-foreground font-mono">
+                                        <p className="text-[11px] leading-none text-muted-foreground tabular-nums">
                                             {user?.risk_level ? `${user.risk_level} risk profile` : "Risk profile not set"}
                                         </p>
                                     </div>
