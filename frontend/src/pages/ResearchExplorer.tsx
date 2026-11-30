@@ -16,7 +16,7 @@ import { cn, timeAgo } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { exportToCsv } from "@/lib/export"
-import { isIndianAsset, getMarketLabel } from "@/lib/currency"
+import { cleanTickerDisplay, isIndianAsset, getMarketLabel } from "@/lib/currency"
 import WatchlistButton from "@/components/WatchlistButton"
 import type { StockSearchItem } from "@/types/api"
 import DayChange from "@/components/DayChange"
@@ -612,7 +612,7 @@ export default function ResearchExplorer() {
                                                     />
                                                     <div>
                                                         <div className="flex items-center gap-1.5">
-                                                            <span className="tabular-nums text-base font-black text-foreground">{row.ticker}</span>
+                                                            <span className="text-[15px] font-semibold text-foreground">{cleanTickerDisplay(row.ticker)}</span>
                                                             <WatchlistButton ticker={row.ticker} />
                                                             <span className={cn(
                                                                 "text-[10px] font-bold px-1 py-0.2 rounded border uppercase tabular-nums",
@@ -692,7 +692,7 @@ export default function ResearchExplorer() {
                             <table className="w-full border-collapse text-left">
                                 <thead className="sticky top-0 bg-card z-10 transition-colors">
                                     <tr className="border-b border-border">
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground w-12">
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground w-12">
                                             <input
                                                 type="checkbox"
                                                 checked={results.length > 0 && selectedTickers.length === results.length}
@@ -700,20 +700,20 @@ export default function ResearchExplorer() {
                                                 className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0 cursor-pointer"
                                             />
                                         </th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Stock</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Price</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Market cap</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground" title="Buy / Hold / Weak numbers, from the stock's numbers; open the stock for the full call">Verdict</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">ROE</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">ROCE</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground" title="Change in promoter holding from the previous quarter">Promoter change</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">1-year return</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground" title="14-day RSI: above 70 overbought, below 30 oversold">RSI</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground" title="Price vs its 52-week high">From 52-wk high</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground" title="Traded value in the last session">Traded</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Risk</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Signals</th>
-                                        <th className="px-6 py-3 text-xs font-medium text-muted-foreground">Sector</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Stock</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Price</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Market cap</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Buy / Hold / Weak numbers, from the stock's numbers; open the stock for the full call">Verdict</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">ROE</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">ROCE</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Change in promoter holding from the previous quarter">Promoter change</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">1-year return</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="14-day RSI: above 70 overbought, below 30 oversold">RSI</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Price vs its 52-week high">From 52-wk high</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Traded value in the last session">Traded</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Risk</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Signals</th>
+                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Sector</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border tabular-nums text-xs">
@@ -726,7 +726,7 @@ export default function ResearchExplorer() {
                                                 selectedTickers.includes(row.ticker) && "bg-primary/5"
                                             )}
                                         >
-                                            <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                                            <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedTickers.includes(row.ticker)}
@@ -734,9 +734,9 @@ export default function ResearchExplorer() {
                                                     className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0 cursor-pointer"
                                                 />
                                             </td>
-                                            <td className="px-6 py-4 font-black text-foreground">
+                                            <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-foreground">
                                                 <div className="flex items-center gap-2">
-                                                    <span>{row.ticker}</span>
+                                                    <span>{cleanTickerDisplay(row.ticker)}</span>
                                                     <span className={cn(
                                                         "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tabular-nums",
                                                         isIndianAsset(row.ticker) ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
@@ -747,21 +747,21 @@ export default function ResearchExplorer() {
                                                 </div>
                                                 <div className="text-[11px] font-sans font-medium text-muted-foreground truncate max-w-[260px]">{row.name}</div>
                                             </td>
-                                            <td className="px-6 py-4 text-foreground/90 font-bold">
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-foreground/90 font-bold">
                                                 {row.price === "N/A" && row.tracked === false
                                                     ? <span className="font-sans font-normal text-muted-foreground">Open to load</span>
                                                     : <>{row.price} <DayChange pct={row.change_pct} className="text-[11px] ml-1" /></>}
                                             </td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.cap}</td>
-                                            <td className="px-6 py-4">{row.call ? <span className={cn("font-bold", row.call === "Buy" ? "text-green-500" : row.call === "Avoid" ? "text-slate-500" : "text-amber-500")}>{dataCallLabel(row.call)}</span> : "—"}</td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.roe_pct == null ? "—" : `${row.roe_pct.toFixed(1)}%`}</td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.roce_pct == null ? "—" : `${row.roce_pct.toFixed(1)}%`}</td>
-                                            <td className="px-6 py-4">{row.promoter_change_pp == null ? "—" : <span className={row.promoter_change_pp > 0 ? "text-green-500" : row.promoter_change_pp < 0 ? "text-red-500" : ""}>{row.promoter_change_pp > 0 ? "+" : ""}{row.promoter_change_pp.toFixed(2)} pts</span>}</td>
-                                            <td className="px-6 py-4">{pctCell(row.return_1y_pct)}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.cap}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap">{row.call ? <span className={cn("font-bold", row.call === "Buy" ? "text-green-500" : row.call === "Avoid" ? "text-slate-500" : "text-amber-500")}>{dataCallLabel(row.call)}</span> : "—"}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.roe_pct == null ? "—" : `${row.roe_pct.toFixed(1)}%`}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.roce_pct == null ? "—" : `${row.roce_pct.toFixed(1)}%`}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap">{row.promoter_change_pp == null ? "—" : <span className={row.promoter_change_pp > 0 ? "text-green-500" : row.promoter_change_pp < 0 ? "text-red-500" : ""}>{row.promoter_change_pp > 0 ? "+" : ""}{row.promoter_change_pp.toFixed(2)} pts</span>}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap">{pctCell(row.return_1y_pct)}</td>
                                             <td className={cn("px-6 py-4", row.rsi_14 == null ? "text-muted-foreground" : row.rsi_14 >= 70 ? "text-red-500" : row.rsi_14 <= 30 ? "text-green-500" : "text-muted-foreground")}>{row.rsi_14 == null ? "—" : Math.round(row.rsi_14)}</td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.from_high_52w_pct == null ? "—" : `${row.from_high_52w_pct.toFixed(1)}%`}</td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.turnover_1d == null ? "—" : traded(row.turnover_1d, row.ticker)}</td>
-                                            <td className="px-6 py-4">
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.from_high_52w_pct == null ? "—" : `${row.from_high_52w_pct.toFixed(1)}%`}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.turnover_1d == null ? "—" : traded(row.turnover_1d, row.ticker)}</td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap">
                                                 <span className={cn(
                                                     "px-2 py-0.5 rounded border",
                                                     riskTone(row.risk)
@@ -769,12 +769,12 @@ export default function ResearchExplorer() {
                                                     {row.risk == null ? "—" : Math.round(row.risk)}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4">
+                                            <td className="px-3 py-2.5 whitespace-nowrap">
                                                 <span className={cn("font-bold", signalTone(row.signal))}>
                                                     {row.tracked === false ? "—" : row.signal}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4 text-muted-foreground">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></td>
+                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></td>
                                         </tr>
                                     ))}
                                 </tbody>

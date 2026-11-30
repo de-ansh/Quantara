@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import PageHeader from "@/components/PageHeader"
 import MarketToday from "@/components/dashboard/MarketToday"
+import NetWorth from "@/components/dashboard/NetWorth"
 import WatchlistPanel from "@/components/dashboard/WatchlistPanel"
 import SignalsPanel from "@/components/dashboard/SignalsPanel"
 import IdeasPanel from "@/components/dashboard/IdeasPanel"
@@ -10,7 +11,8 @@ import TrackRecordCard from "@/components/TrackRecordCard"
 
 const today = () => new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })
 
-/** Answers, in order: how is the market, how is my money, what's moving in what I follow, what could I look at. */
+/** Answers, in order: how is my money and the market, what's new on what I hold, what's moving in what I follow, what
+ *  could I look at. */
 export default function Dashboard() {
     const { data: profile } = useUserProfile()
     const riskLevel = profile?.risk_level ?? "Moderate"
@@ -26,7 +28,10 @@ export default function Dashboard() {
                 </p>
             )}
 
-            <MarketToday />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 grid"><NetWorth /></div>
+                <MarketToday />
+            </div>
             <PortfolioUpdatesCard />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">

@@ -28,11 +28,10 @@ async function open(page: Page, risk: object) {
   });
   await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
   await page.route('**/api/v1/watchlist/**', route =>
-    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } })
+    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [{ ticker: 'WATCH.NS' }] } })
   );
-  await page.route('**/api/v1/stocks/search**', route => route.fulfill({
-    json: { stocks: Array.from({ length: 200 }, (_, i) => ({ ticker: `T${i}.NS` })), total_count: 200 },
-  }));
+  await page.route('**/api/v1/portfolio/', route => route.fulfill({ json: { portfolios: [
+    { id: 1, name: 'Main', positions: [{ ticker: 'HELD.NS', weight: 1, shares: 10, cost_basis: 100 }], funds: [] }] } }));
   await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
   await page.route('**/api/v1/stocks/TCS.NS/risk', route => route.fulfill({ json: risk }));
   await page.route('**/api/v1/stocks/TCS.NS/correlation', route => route.fulfill({
@@ -53,8 +52,12 @@ test('breakdown adds up, explains the drawdown floor and exports', async ({ page
   await expect(rows.nth(1)).toContainText('Severe Slowdown');
   await expect(rows.nth(1)).toContainText('-25.0%');
   await expect(rows.nth(2)).toContainText('Mild Rate Rise');
-  await expect(page.getByRole('button', { name: 'T11.NS', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'T12.NS', exact: true })).toHaveCount(0);
+  // Quick picks: watchlist, then holdings, then the largest companies, twelve in all, without the exchange suffix
+  const picks = page.getByRole('group', { name: 'Quick picks' }).getByRole('button');
+  await expect(picks).toHaveCount(12);
+  await expect(picks.nth(0)).toHaveText('WATCH');
+  await expect(picks.nth(1)).toHaveText('HELD');
+  await expect(picks.nth(2)).toHaveText('RELIANCE');
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();

@@ -12,6 +12,7 @@ import { usePortfolios, useSavePortfolio } from "@/hooks/usePortfolios"
 import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { Button } from "@/components/ui/button"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 interface Holding {
     id: string
@@ -89,7 +90,7 @@ export default function Simulation() {
         const tickers = [...new Set((searchParams.get("tickers") ?? "").split(",").map(t => t.trim().toUpperCase()).filter(Boolean))]
         return tickers.length
             ? tickers.map(t => ({ id: `q-${t}`, ticker: t, weight: Math.round(1000 / tickers.length) / 10 }))
-            : US_PRESET
+            : INDIA_PRESET
     })
     const [holdings, setHoldings] = useState<Holding[]>(initialHoldings)
     const [newTickerInput, setNewTickerInput] = useState("")
@@ -225,14 +226,14 @@ export default function Simulation() {
                         }>
                         <div className="p-4 space-y-4">
                             <div className="flex gap-2">
-                                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setHoldings(US_PRESET)}>US example</Button>
                                 <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setHoldings(INDIA_PRESET)}>India example</Button>
+                                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setHoldings(US_PRESET)}>US example</Button>
                             </div>
                             <ul className="space-y-3">
                                 {holdings.map(item => (
                                     <li key={item.id} className="space-y-1">
                                         <div className="flex items-center justify-between text-sm">
-                                            <span className="font-medium text-foreground">{item.ticker}</span>
+                                            <span className="font-medium text-foreground">{cleanTickerDisplay(item.ticker)}</span>
                                             <span className="flex items-center gap-2">
                                                 <span className="tabular-nums">{item.weight.toFixed(1)}%</span>
                                                 <button type="button" aria-label={`Remove ${item.ticker}`} disabled={holdings.length <= 1}
@@ -258,7 +259,7 @@ export default function Simulation() {
                                     {quickTickers.filter(t => !holdings.some(h => h.ticker === t)).slice(0, 12).map(t => (
                                         <button key={t} type="button" onClick={() => void handleAddTicker(t)} aria-label={`Add ${t}`}
                                             className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                                            + {t}
+                                            + {cleanTickerDisplay(t)}
                                         </button>
                                     ))}
                                 </div>
