@@ -148,9 +148,11 @@ test('dashboard shows each portfolio with its holdings and their news', async ({
   await expect(core).toContainText('1 with news');
   // The holding with news comes first, then the biggest movers
   const rows = core.getByRole('listitem').filter({ has: page.getByRole('link') });
-  await expect(rows.first()).toContainText('ITC.NS');
+  await expect(rows.first()).toContainText('ITC');
+  await expect(rows.first()).not.toContainText('.NS');  // tickers show without the exchange suffix
   await expect(rows.first()).toContainText('Verdict changed: Hold → Buy');
   await expect(rows.first()).toContainText('25 Nov');
-  await expect(core).toContainText('Example Flexi Cap Fund - Direct Plan - Growth');
+  await expect(core).toContainText('Example Flexi Cap Fund');
+  await expect(core).not.toContainText('Direct Plan');  // plan and option trimmed off fund names
   await expect(core.getByText('+2.50%').first()).toBeVisible();  // ITC: 100 on 4,000
 });

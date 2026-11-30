@@ -8,8 +8,8 @@ export default function PortfolioTotals({ totals, size = "md" }: { totals: Curre
     return (
         <div className="space-y-3">
             {totals.map(t => (
-                <dl key={t.currency} className={cn("grid gap-3 [&_dd]:whitespace-nowrap", size === "lg" ? "grid-cols-3" : "grid-cols-2")}>
-                    <div className={size === "md" ? "col-span-2" : undefined}>
+                <dl key={t.currency} className={cn("grid gap-3 [&_dd]:whitespace-nowrap", size === "lg" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
+                    <div className={size === "md" ? "col-span-2" : "col-span-2 sm:col-span-1"}>
                         <dt className="text-xs text-muted-foreground">Value now</dt>
                         <dd className={cn("font-semibold font-mono tabular-nums text-foreground", size === "lg" ? "text-2xl" : "text-lg")}>
                             {money(t.market_value, t.currency)}

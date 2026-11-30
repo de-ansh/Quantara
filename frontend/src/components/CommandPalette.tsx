@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { useWatchlist } from "@/hooks/useWatchlist"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 interface StockItem {
     ticker: string
@@ -147,7 +148,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
             selectableItems.push({
                 id: `stock-res-${s.ticker}`,
                 type: "stock-research",
-                title: `${s.ticker} — ${s.name}`,
+                title: `${cleanTickerDisplay(s.ticker)} — ${s.name}`,
                 subtitle: `Price: ${s.price} | Cap: ${s.cap} | Risk: ${s.risk == null ? "unrated" : `${s.risk.toFixed(1)}/100`}`,
                 badge: s.signal,
                 href: `/research/${s.ticker}`,
@@ -173,7 +174,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
             selectableItems.push({
                 id: `watch-${w.ticker}`,
                 type: "core",
-                title: `${w.ticker} — ${w.name}`,
+                title: `${cleanTickerDisplay(w.ticker)} — ${w.name}`,
                 subtitle: `${w.price} · Risk ${w.risk?.toFixed(0) ?? "—"}`,
                 badge: "WATCHLIST",
                 href: `/research/${w.ticker}`,

@@ -27,7 +27,7 @@ export default function RetirementGoal({ values, invested, saved }: { values: Re
                     </Button>
                     {saved && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Forget goal</Button>}
                     <span className="text-xs text-muted-foreground" aria-live="polite">
-                        {save.isError ? "Couldn't save the goal." : saved?.saved_on ? `Saved on ${saved.saved_on}; your age moves on by itself.` : "Save it to see these figures each time you come back."}
+                        {save.isError ? "Couldn't save the goal." : saved?.saved_on ? `Saved on ${new Date(`${saved.saved_on}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}; your age moves on by itself.` : "Save it to see these figures each time you come back."}
                     </span>
                 </div>
             </div>

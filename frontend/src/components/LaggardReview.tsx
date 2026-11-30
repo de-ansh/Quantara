@@ -30,7 +30,7 @@ export default function LaggardReview() {
                                         <tr className="text-xs text-muted-foreground">
                                             <th scope="col" className="py-1 pr-4 text-left font-medium">Holding</th>
                                             <th scope="col" className="py-1 pr-4 text-right font-medium">Behind</th>
-                                            <th scope="col" className="py-1 pr-4 text-right font-medium">Value</th>
+                                            <th scope="col" className="hidden sm:table-cell py-1 pr-4 text-right font-medium">Value</th>
                                             <th scope="col" className="py-1 text-right font-medium">Gain or loss</th>
                                         </tr>
                                     </thead>
@@ -45,9 +45,9 @@ export default function LaggardReview() {
                                                     </span>
                                                 </td>
                                                 <td className={cn("py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap", g.behind >= 10 && "text-q-risk-high")}>{g.behind.toFixed(1)} pts</td>
-                                                <td className="py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(g.value, "INR")}</td>
+                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(g.value, "INR")}</td>
                                                 <td className={cn("py-1.5 text-right font-mono tabular-nums whitespace-nowrap", tone(g.gain))}>
-                                                    {money(g.gain, "INR", true)} <span className="text-xs">{pct(g.gain_pct)}</span>
+                                                    {money(g.gain, "INR", true)} <span className="block sm:inline text-xs">{pct(g.gain_pct)}</span>
                                                 </td>
                                             </tr>
                                         ))}

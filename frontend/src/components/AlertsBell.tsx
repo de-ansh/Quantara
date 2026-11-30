@@ -12,6 +12,7 @@ import {
 import { cn, timeAgo } from "@/lib/utils"
 import api from "@/lib/api"
 import { useAuth } from "@/context/AuthContext"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 interface WatchlistAlert {
     id: number
@@ -83,7 +84,7 @@ export default function AlertsBell() {
                                     className={cn("flex items-start justify-between gap-2 px-3 py-2 text-xs hover:bg-muted", a.unread && "bg-primary/5")}
                                 >
                                     <span>
-                                        <span className="font-bold font-mono text-foreground">{a.ticker}</span>{" "}
+                                        <span className="font-bold text-foreground">{cleanTickerDisplay(a.ticker)}</span>{" "}
                                         <span className="text-muted-foreground">
                                             {a.kind === "price"
                                                 ? a.message ?? a.signal_type.replace(/_/g, " ")

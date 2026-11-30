@@ -5,7 +5,7 @@ import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { Button } from "@/components/ui/button"
 import { cn, timeAgo } from "@/lib/utils"
-import { getCurrencySymbol } from "@/lib/currency"
+import { cleanTickerDisplay, getCurrencySymbol } from "@/lib/currency"
 import { apiErrorDetail } from "@/lib/api"
 import { fileAsCsv, parseHoldingsCsv } from "@/lib/holdingsCsv"
 import PortfolioTotals from "@/components/PortfolioTotals"
@@ -347,7 +347,7 @@ function PortfolioCard({ portfolio, totals, onEdit }: { portfolio: Portfolio; to
                             {portfolio.positions.map((pos, i) => (
                                 <li key={pos.ticker} className="flex items-center gap-1.5">
                                     <span className={cn("size-2 rounded-full", SEGMENT_COLORS[i % SEGMENT_COLORS.length])} aria-hidden="true" />
-                                    <span className="text-foreground font-medium">{pos.ticker}</span>
+                                    <span className="text-foreground font-medium">{cleanTickerDisplay(pos.ticker)}</span>
                                     <span className="font-mono tabular-nums text-muted-foreground">{(pos.weight * 100).toFixed(1)}%</span>
                                 </li>
                             ))}
