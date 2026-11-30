@@ -445,18 +445,18 @@ test('signals read in words and filter by type and by what I own', async ({ page
   ] } }));
   await page.goto('/signals');
   const list = page.getByRole('region', { name: /signal/ });
-  await expect(list.getByRole('row', { name: /TCS\.NS/ })).toContainText('Bulk/block deals: net buying of 0.44% of the company');
-  await expect(list.getByRole('row', { name: /TCS\.NS/ })).toContainText('Positive');
-  await expect(list.getByRole('row', { name: /OTHER\.NS/ })).toContainText('Promoters have pledged 40.7% of their shares');
+  await expect(list.getByRole('row', { name: /TCS/ })).toContainText('Bulk/block deals: net buying of 0.44% of the company');
+  await expect(list.getByRole('row', { name: /TCS/ })).toContainText('Positive');
+  await expect(list.getByRole('row', { name: /OTHER/ })).toContainText('Promoters have pledged 40.7% of their shares');
   await expect(page.getByRole('button', { name: 'US insider buying' })).toHaveCount(0);  // no chip without data
 
   await page.getByRole('button', { name: 'Promoter pledges' }).click();
-  await expect(list.getByRole('row', { name: /TCS\.NS/ })).toHaveCount(0);
+  await expect(list.getByRole('row', { name: /TCS/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.getByLabel('Only stocks I hold or watch').check();  // TCS.NS is on the watchlist
-  await expect(list.getByRole('row', { name: /TCS\.NS/ })).toContainText('(yours)');
-  await expect(list.getByRole('row', { name: /OTHER\.NS/ })).toHaveCount(0);
+  await expect(list.getByRole('row', { name: /TCS/ })).toContainText('(yours)');
+  await expect(list.getByRole('row', { name: /OTHER/ })).toHaveCount(0);
 });
 
 test('a stock page explains its key numbers in words', async ({ page }) => {

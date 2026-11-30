@@ -12,6 +12,7 @@ import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { Button } from "@/components/ui/button"
 import type { ApiSignal } from "@/types/api"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 const KINDS: { type: string; label: string }[] = [
     { type: "large_deal", label: "Bulk & block deals" },
@@ -96,7 +97,7 @@ export default function Signals() {
                                         <tr key={s.id} className="hover:bg-muted/40">
                                             <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(s.timestamp)}</td>
                                             <th scope="row" className="px-2 py-2 text-left font-medium whitespace-nowrap">
-                                                <Link to={`/research/${s.ticker}`} className="text-foreground hover:text-primary">{s.ticker}</Link>
+                                                <Link to={`/research/${s.ticker}`} className="text-foreground hover:text-primary">{cleanTickerDisplay(s.ticker)}</Link>
                                                 {mine.has(s.ticker) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(yours)</span>}
                                             </th>
                                             <td className="px-2 py-2 text-foreground">{signalSummary(s)}</td>

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { useSignals } from "@/hooks/useSignals"
 import { cn } from "@/lib/utils"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 const DIRECTION = {
     BULLISH: { word: "Positive", dot: "bg-q-risk-low" },
@@ -32,7 +33,7 @@ export default function SignalsPanel() {
                                 </span>
                             </div>
                             <p className="mt-0.5 text-foreground">
-                                {s.ticker && <Link to={`/research/${s.ticker}`} className="font-medium hover:text-primary">{s.ticker}</Link>}
+                                {s.ticker && <Link to={`/research/${s.ticker}`} className="font-medium hover:text-primary">{cleanTickerDisplay(s.ticker)}</Link>}
                                 {s.ticker ? " · " : ""}{s.summary ?? s.text}
                             </p>
                         </li>

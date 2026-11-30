@@ -5,7 +5,7 @@ import { Download, RefreshCw, Search } from "lucide-react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import apiClient from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { isIndianAsset } from "@/lib/currency"
+import { cleanTickerDisplay, isIndianAsset } from "@/lib/currency"
 import { exportToCsv } from "@/lib/export"
 import { useQuickTickers } from "@/hooks/useStockUniverse"
 import PageHeader from "@/components/PageHeader"
@@ -302,7 +302,7 @@ export default function Risk() {
                                             {corrData!.peers.map(p => (
                                                 <tr key={p.ticker} className="hover:bg-muted/40">
                                                     <th scope="row" className="px-4 py-2 text-left font-normal">
-                                                        <Link to={`/risk/${p.ticker}`} className="font-medium text-foreground hover:text-primary">{p.ticker}</Link>
+                                                        <Link to={`/risk/${p.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(p.ticker)}</Link>
                                                         <span className="block text-xs text-muted-foreground">{p.sector}</span>
                                                     </th>
                                                     <td className="px-2 py-2 text-muted-foreground">{p.relationship}</td>

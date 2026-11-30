@@ -48,7 +48,7 @@ export default function DividendIncome() {
                                     <thead>
                                         <tr className="text-xs text-muted-foreground">
                                             <th scope="col" className="py-1 pr-4 text-left font-medium">Stock</th>
-                                            <th scope="col" className="py-1 pr-4 text-right font-medium">Per share</th>
+                                            <th scope="col" className="hidden sm:table-cell py-1 pr-4 text-right font-medium">Per share</th>
                                             <th scope="col" className="py-1 pr-4 text-right font-medium">Yield</th>
                                             <th scope="col" className="py-1 text-right font-medium">A year</th>
                                         </tr>
@@ -60,7 +60,7 @@ export default function DividendIncome() {
                                                     <Link to={`/research/${p.ticker}`} className="hover:underline">{p.name}</Link>
                                                     <span className="block text-xs text-muted-foreground">{p.payments === 1 ? "1 payment" : `${p.payments} payments`}, last ex {shortDay(p.last_ex_date)}</span>
                                                 </td>
-                                                <td className="py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(p.per_share, p.currency)}</td>
+                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right font-mono tabular-nums whitespace-nowrap">{money(p.per_share, p.currency)}</td>
                                                 <td className="py-1.5 pr-4 text-right font-mono tabular-nums">{yieldText(p.yield_pct)}</td>
                                                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{money(p.income, p.currency)}</td>
                                             </tr>

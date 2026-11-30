@@ -268,7 +268,7 @@ test('a portfolio imports its tradebook and the plan shows the tax split, the wa
   await expect(balance).toContainText('Short-term +₹10.00 · long-term +₹50.00');
   await expect(balance).toContainText('part turns long-term on');
   await expect(balance).toContainText('₹1,250.00');
-  await expect(balance).toContainText(/₹1,?00,000\.00 of long-term gains is still tax-free/);  // grouping follows the browser locale
+  await expect(balance).toContainText('₹1,00,000 of long-term gains is still tax-free');  // Indian grouping, no paise from a lakh up
 });
 
 test('the balance check shows the biggest exposures counting what funds own', async ({ page }) => {

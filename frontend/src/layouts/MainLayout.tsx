@@ -285,7 +285,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
                 {/* Content Viewport */}
                 <main className="flex-1 overflow-y-auto bg-background/50 relative flex flex-col custom-scrollbar">
-                    <div className="flex-1">
+                    <div className="flex-1 pb-20">{/* room to scroll content clear of the chat button */}
                         {children}
                     </div>
 

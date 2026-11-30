@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils"
 import { dayPct as movePct, money, pct, sumTotals, tone } from "@/lib/money"
 import DayChange from "@/components/DayChange"
 import PortfolioTotals from "@/components/PortfolioTotals"
-import { shortDay, staleNav } from "@/lib/format"
+import { fundName, shortDay, staleNav } from "@/lib/format"
 import { usePortfolioUpdates, type HoldingPerformance, type HoldingUpdate, type PortfolioUpdates } from "@/hooks/usePortfolios"
+import { cleanTickerDisplay } from "@/lib/currency"
 
 const TONE = { good: "bg-q-risk-low", bad: "bg-q-risk-high", neutral: "bg-muted-foreground" } as const
 
@@ -75,12 +76,12 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
                             <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-3">
                                 {h.kind === "fund" ? (
                                     <span className="text-sm font-medium text-foreground sm:truncate">
-                                        {h.name}
+                                        {fundName(h.name)}
                                         {staleNav(h.price_date) && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{staleNav(h.price_date)}</span>}
                                     </span>
                                 ) : (
                                     <Link to={`/research/${h.ticker}`} className="text-sm font-medium text-foreground hover:text-primary sm:truncate">
-                                        {h.ticker} <span className="font-normal text-muted-foreground">{h.name !== h.ticker ? h.name : ""}</span>
+                                        {cleanTickerDisplay(h.ticker)} <span className="font-normal text-muted-foreground">{h.name !== h.ticker ? h.name : ""}</span>
                                     </Link>
                                 )}
                                 <span className="flex justify-end gap-3 text-xs font-mono tabular-nums shrink-0">
