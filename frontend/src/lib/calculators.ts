@@ -1,4 +1,5 @@
 /** Investment calculators: plain compounding maths, no data or API. */
+import type { RetirementGoal as Goal } from "@/hooks/usePortfolios"
 
 export interface CalcField { key: string; label: string; initial: number }
 export interface CalcRow { label: string; value: string }
@@ -10,7 +11,7 @@ export interface Calculator {
     note?: string  // assumptions shown under the result
 }
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`
+export const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`
 
 /** Future value of `n` equal payments made at the start of each period. */
 const annuityDue = (payment: number, rate: number, n: number) =>
@@ -26,6 +27,27 @@ export function retirement({ age, retireAge, lifeAge, expense, inflation, preRet
         : expenseAtRetirement * ((1 - Math.pow(1 + realMonthly, -months)) / realMonthly) * (1 + realMonthly)
     return { corpus, sip: corpus / annuityDue(1, preReturn / 1200, (retireAge - age) * 12), expenseAtRetirement }
 }
+
+/** Where today's investments plus the SIP you do now land by retirement, and the SIP that reaches the corpus given
+ *  what you already have (0 when today's investments get there on their own). */
+export function goalProgress(values: Record<string, number>, invested: number) {
+    const { corpus } = retirement(values)
+    const months = (values.retireAge - values.age) * 12, rate = values.preReturn / 1200
+    const grown = invested * Math.pow(1 + rate, months)
+    const perRupee = annuityDue(1, rate, months)
+    const projected = grown + values.monthlyNow * perRupee
+    return { corpus, projected, needed: perRupee > 0 ? Math.max(0, (corpus - grown) / perRupee) : 0, onTrack: projected >= corpus }
+}
+
+// The Retirement calculator's fields <-> a saved goal
+export const toGoal = (v: Record<string, number>): Goal => ({
+    age: v.age, retire_age: v.retireAge, life_age: v.lifeAge, expense: v.expense, inflation: v.inflation,
+    pre_return: v.preReturn, post_return: v.postReturn, monthly_now: v.monthlyNow,
+})
+export const fromGoal = (g: Goal): Record<string, number> => ({
+    age: g.age, retireAge: g.retire_age, lifeAge: g.life_age, expense: g.expense, inflation: g.inflation,
+    preReturn: g.pre_return, postReturn: g.post_return, monthlyNow: g.monthly_now,
+})
 
 export const CALCULATORS: Calculator[] = [
     {
@@ -123,6 +145,7 @@ export const CALCULATORS: Calculator[] = [
             { key: "inflation", label: "Inflation (% a year)", initial: 6 },
             { key: "preReturn", label: "Return before retiring (% a year)", initial: 12 },
             { key: "postReturn", label: "Return after retiring (% a year)", initial: 8 },
+            { key: "monthlyNow", label: "You invest each month now (₹)", initial: 0 },
         ],
         compute: v => {
             const { corpus, sip, expenseAtRetirement } = retirement(v)
