@@ -10,6 +10,7 @@ import { apiErrorDetail } from "@/lib/api"
 import { fileAsCsv, parseHoldingsCsv } from "@/lib/holdingsCsv"
 import PortfolioTotals from "@/components/PortfolioTotals"
 import BalanceCheck from "@/components/BalanceCheck"
+import DividendIncome from "@/components/DividendIncome"
 import { sumTotals } from "@/lib/money"
 import {
     matchFunds,
@@ -426,6 +427,7 @@ export default function Portfolios() {
                 )}
 
             {valued.length > 1 && <BalanceCheck id="all" />}
+            {valued.length > 0 && <DividendIncome />}
         </div>
     )
 }
