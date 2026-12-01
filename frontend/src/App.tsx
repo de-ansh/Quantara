@@ -5,7 +5,7 @@ import { AuthProvider } from "@/context/AuthContext"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import TickerGate from "@/components/TickerGate"
 import MainLayout from "@/layouts/MainLayout"
-import ProtectedRoute from "@/components/ProtectedRoute"
+import ProtectedRoute, { GuestRoute } from "@/components/ProtectedRoute"
 import RouteErrorBoundary from "@/components/ErrorBoundary"
 
 const queryClient = new QueryClient({
@@ -78,8 +78,8 @@ function App() {
                   <Route path="/shared/:token" element={<ProtectedRoute><SharedChat /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                   <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/register" element={<Register />} />
+                  <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+                  <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
                   <Route path="/reset-password" element={<ResetPassword />} />
                 </Routes>
               </Suspense>

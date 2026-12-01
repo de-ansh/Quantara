@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate, Link } from "react-router-dom"
+import { Link } from "react-router-dom"
 import AuthLayout, { AuthError, AuthField } from "@/components/AuthLayout"
 import { Button } from "@/components/ui/button"
 import { api, apiErrorDetail } from "@/lib/api"
@@ -7,7 +7,6 @@ import { useAuth } from "@/context/AuthContext"
 import type { User as AuthUser } from "@/types"
 
 export default function Register() {
-    const navigate = useNavigate()
     const { login } = useAuth()
     const [formData, setFormData] = useState({
         email: "",
@@ -40,8 +39,7 @@ export default function Register() {
             })
             const user: AuthUser = { ...profile, id: String(profile.id) }
 
-            login(data.access_token, user)
-            navigate("/")
+            login(data.access_token, user)  // GuestRoute then sends them on to where they were headed
         } catch (err) {
             setError(apiErrorDetail(err) ?? ((err instanceof Error && err.message) || "Failed to register. Please try again."))
         } finally {
