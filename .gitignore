@@ -41,3 +41,8 @@ backend/.backtest-cache/
 
 # context-mode plugin session data
 .github/context-mode/
+
+# Agent skills installed locally with `npx skills add` (per-machine, not part of the app)
+.agents/
+.claude/
+skills-lock.json
