@@ -852,6 +852,78 @@ async def get_dividends(current_user: CurrentUser, db: DBSession) -> DividendInc
         upcoming=upcoming, funds=sum(1 for h in holdings if h.kind == "fund"))
 
 
+class PlanStep(BaseModel):
+    action: str = Field(..., description="buy, sell or review")
+    kind: str = Field(..., description="stock or fund")
+    code: str = Field(..., description="ticker, or a fund's scheme code")
+    name: str
+    amount: float | None = Field(None, description="rupees to buy or sell; null for a review")
+    where: list[str] = Field(default_factory=list, description="portfolios holding it; empty for something new")
+    why: str
+
+
+class ActionPlan(BaseModel):
+    monthly: float | None = Field(None, description="the month's SIP; null until one is given or saved")
+    basis: str | None = Field(None, description="what the SIP aims at")
+    steps: list[PlanStep]
+    review_count: int = Field(0, description="holdings that trail their peers, all of them")
+
+
+REVIEW_STEPS = 5
+
+
+@router.get("/action-plan", response_model=ActionPlan)
+async def get_action_plan(
+    current_user: CurrentUser, db: DBSession, monthly: float | None = Query(None, gt=0, le=1e8),
+) -> ActionPlan:
+    """This month's checklist across every portfolio: where the SIP goes, trims for a company over your limit, and
+    what to look at again (rated Avoid, furthest behind its peers). No sells just to fix the mix: the SIP does that
+    without tax. `monthly` defaults to the SIP saved with your retirement goal."""
+    progress = await get_retirement_goal(current_user, db)
+    goal = progress.goal
+    monthly = monthly or (goal.monthly_now if goal and goal.monthly_now > 0 else None)
+    portfolios = (await db.execute(select(Portfolio).where(Portfolio.user_id == int(current_user["id"])))).scalars().all()
+    holdings, held_in = await _merged(db, portfolios)
+    names = {h.ticker: h.name for h in holdings}
+    steps: list[PlanStep] = []
+    basis = None
+    balance = await get_all_balance(current_user, db, 0)
+    trims = [f for f in balance.flags if f.kind == "stock" and f.ticker and f.amount]
+    flagged = {f.ticker for f in balance.flags if f.kind == "verdict" and f.ticker}
+    no_buy = flagged | {f.ticker for f in trims}  # never add to what the plan says to trim or look at again
+    if monthly:
+        years = float(goal.retire_age - goal.age) if goal else 30.0  # no goal: far enough out that nothing is eased
+        sip = await get_sip_plan(current_user, db, monthly, years)
+        basis = sip.basis
+        for c in sip.classes:
+            if c.amount < 1:
+                continue
+            picks = [p for p in c.picks if p.code not in no_buy]
+            kept = sum(p.amount for p in picks)
+            steps += [PlanStep(action="buy", kind=p.kind, code=p.code, name=p.name, amount=round(p.amount * c.amount / kept),
+                               where=held_in.get(p.code, []), why=f"{c.asset_class}, this month's SIP")
+                      for p in picks if kept and p.amount * c.amount / kept >= 1]
+            if not picks:
+                best = c.suggestions[0] if c.suggestions else None
+                steps.append(PlanStep(
+                    action="buy", kind="fund", code=best.code if best else c.asset_class,
+                    name=best.name if best else f"a {c.asset_class} fund", amount=round(c.amount),
+                    why=f"{c.asset_class}: nothing you hold fits yet" + (
+                        f"; {len(c.suggestions)} funds to consider on the SIP plan" if c.suggestions else "")))
+    steps += [PlanStep(action="sell", kind="stock", code=f.ticker, name=names.get(f.ticker, f.ticker), amount=round(f.amount),
+                       where=held_in.get(f.ticker, []), why="above your one-company limit; trims it back to the limit")
+              for f in trims if f.ticker and f.amount]
+    review = await get_laggards(current_user, db)
+    for ticker in sorted(flagged):
+        steps.append(PlanStep(action="review", kind="stock", code=ticker, name=names.get(ticker, ticker),
+                              where=held_in.get(ticker, []), why="rated Avoid for your risk profile"))
+    steps += [PlanStep(action="review", kind=g.kind, code=g.code, name=g.name, where=g.held_in,
+                       why=f"{g.behind:.0f} points a year behind {g.peers}"
+                           + (f"; selling now books a ₹{-(g.gain or 0):,.0f} loss that offsets gains" if (g.gain or 0) < 0 else ""))
+              for g in review.laggards if g.code not in flagged][:REVIEW_STEPS]
+    return ActionPlan(monthly=monthly, basis=basis, steps=steps, review_count=len(review.laggards))
+
+
 @router.get("/exposure/{ticker}", response_model=StockExposure)
 async def get_stock_exposure(ticker: str, current_user: CurrentUser, db: DBSession) -> StockExposure:
     """How much of one company you own through your funds, across all portfolios."""

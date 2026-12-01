@@ -322,6 +322,32 @@ export const useSaveRetirementGoal = () => {
     });
 };
 
+export interface PlanStep {
+    action: 'buy' | 'sell' | 'review';
+    kind: 'stock' | 'fund';
+    code: string;
+    name: string;
+    amount: number | null;
+    where: string[]; // portfolios holding it; empty for something new
+    why: string;
+}
+
+export interface ActionPlan {
+    monthly: number | null; // null until given or saved with the retirement goal
+    basis: string | null;
+    steps: PlanStep[];
+    review_count: number;
+}
+
+/** This month's checklist across every portfolio; `monthly` overrides the SIP saved with the retirement goal. */
+export const useActionPlan = (monthly?: number) => {
+    return useQuery({
+        queryKey: ['portfolioBalance', 'plan', monthly ?? null],
+        queryFn: async () => (await apiClient.get<ActionPlan>('/portfolio/action-plan', { params: monthly ? { monthly } : {} })).data,
+        placeholderData: prev => prev,
+    });
+};
+
 /** Save the target mix (null: back to the risk profile's starting point); every portfolio's check uses it. */
 export const useSaveTargetMix = () => {
     const queryClient = useQueryClient();
