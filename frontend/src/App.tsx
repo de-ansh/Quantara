@@ -38,6 +38,7 @@ const Concalls = lazy(() => import("@/pages/Concalls"))
 const Deals = lazy(() => import("@/pages/Deals"))
 const Events = lazy(() => import("@/pages/Events"))
 const Calculators = lazy(() => import("@/pages/Calculators"))
+const Plan = lazy(() => import("@/pages/Plan"))
 const TaxHarvest = lazy(() => import("@/pages/TaxHarvest"))
 const SharedChat = lazy(() => import("@/pages/SharedChat"))
 const Settings = lazy(() => import("@/pages/Settings"))
@@ -72,6 +73,7 @@ function App() {
                   <Route path="/concalls" element={<ProtectedRoute><Concalls /></ProtectedRoute>} />
                   <Route path="/deals" element={<ProtectedRoute><Deals /></ProtectedRoute>} />
                   <Route path="/calculators" element={<ProtectedRoute><Calculators /></ProtectedRoute>} />
+                  <Route path="/plan" element={<ProtectedRoute><Plan /></ProtectedRoute>} />
                   <Route path="/tax" element={<ProtectedRoute><TaxHarvest /></ProtectedRoute>} />
                   <Route path="/shared/:token" element={<ProtectedRoute><SharedChat /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
