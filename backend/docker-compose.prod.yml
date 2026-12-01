@@ -1,0 +1,56 @@
+# Production override for a single server (e.g. an Oracle Cloud free ARM VM). See DEPLOY.md.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Needs POSTGRES_PASSWORD and DOMAIN in backend/.env (compose reads it for ${...} below).
+# Only Caddy is reachable from outside: it serves the app on HTTPS, and the database,
+# Redis, backend and frontend ports stay on the internal Docker network.
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  db-backup:
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+  backend:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production  # Secure cookies, no /docs
+      DATABASE_URL: postgresql+asyncpg://quantara:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/quantara
+      FRONTEND_URL: https://${DOMAIN:?set DOMAIN in .env}
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
+      # Trust Caddy's X-Forwarded-For so the sign-in rate limit sees real client IPs,
+      # not Caddy's. Safe because nothing but Caddy can reach the backend.
+      FORWARDED_ALLOW_IPS: "*"
+
+  frontend:
+    build:
+      args:
+        VITE_API_BASE_URL: /api/v1  # same origin: Caddy routes /api to the backend
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: quantara-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # the TLS certificates; keep it so restarts don't re-request them
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  caddy_data:
+  caddy_config:
