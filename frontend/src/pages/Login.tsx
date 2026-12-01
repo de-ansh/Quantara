@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate, Link } from "react-router-dom"
+import { Link } from "react-router-dom"
 import AuthLayout, { AuthError, AuthField } from "@/components/AuthLayout"
 import { Button } from "@/components/ui/button"
 import { api, apiErrorDetail } from "@/lib/api"
@@ -7,7 +7,6 @@ import { useAuth } from "@/context/AuthContext"
 import type { User } from "@/types"
 
 export default function Login() {
-    const navigate = useNavigate()
     const { login } = useAuth()
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
@@ -35,8 +34,7 @@ export default function Login() {
             })
             const user: User = { ...profile, id: String(profile.id) }
 
-            login(data.access_token, user)
-            navigate("/")
+            login(data.access_token, user)  // GuestRoute then sends them on to where they were headed
         } catch (err) {
             if (apiErrorDetail(err) === "two_factor_required") {
                 setNeedsCode(true)

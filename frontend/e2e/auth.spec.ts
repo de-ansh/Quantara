@@ -134,3 +134,35 @@ test('an expired session (refresh rejected) returns to login', async ({ page }) 
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => localStorage.getItem('quantara_user'))).toBeNull();
 });
+
+test('someone already signed in is sent past the sign-in and sign-up pages', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' })));
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route =>
+    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+
+  await page.goto('/login');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/register');
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/reset-password?token=example');  // a reset link still opens while signed in
+  await expect(page).toHaveURL(/\/reset-password/);
+});
+
+test('signing in returns you to the page you asked for', async ({ page }) => {
+  await page.route('**/api/v1/**', route => route.fulfill({ status: 401, json: { detail: 'Not authenticated' } }));
+  await page.goto('/calculators');
+  await expect(page).toHaveURL(/\/login/);
+
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route =>
+    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'tok', token_type: 'bearer' } }));
+  await page.route('**/api/v1/users/me', route => route.fulfill({ json: { id: 1, email: 'analyst@quantara.com' } }));
+  await page.locator('#email').fill('analyst@quantara.com');
+  await page.locator('#password').fill('example-password');
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/calculators$/);
+});
