@@ -81,7 +81,7 @@ export default function Plan() {
                     return (
                         <Panel key={sec.action} id={`plan-${sec.action}`} title={sec.title}
                             description={sec.action === "buy" && data.monthly ? `${money(data.monthly, "INR")} SIP, aimed at ${data.basis}.`
-                                : sec.action === "review" && data.review_count > rows.length ? `The ${rows.length} furthest behind of ${data.review_count} that trail their peers; the rest are on the Portfolios page.`
+                                : sec.action === "review" && data.review_count > rows.length ? `The ${rows.length} most pressing of ${data.review_count}: rated Avoid and behind their peers first. The rest are in the balance check and laggards on the Portfolios page.`
                                 : undefined}
                             action={total > 0 ? <span className="text-sm tabular-nums text-muted-foreground">{money(total, "INR")}</span> : undefined}>
                             {rows.length ? (

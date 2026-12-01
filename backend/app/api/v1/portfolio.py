@@ -866,10 +866,10 @@ class ActionPlan(BaseModel):
     monthly: float | None = Field(None, description="the month's SIP; null until one is given or saved")
     basis: str | None = Field(None, description="what the SIP aims at")
     steps: list[PlanStep]
-    review_count: int = Field(0, description="holdings that trail their peers, all of them")
+    review_count: int = Field(0, description="holdings to look at again, all of them; steps hold the first REVIEW_STEPS")
 
 
-REVIEW_STEPS = 5
+REVIEW_STEPS = 8
 
 
 @router.get("/action-plan", response_model=ActionPlan)
@@ -914,14 +914,17 @@ async def get_action_plan(
                        where=held_in.get(f.ticker, []), why="above your one-company limit; trims it back to the limit")
               for f in trims if f.ticker and f.amount]
     review = await get_laggards(current_user, db)
-    for ticker in sorted(flagged):
-        steps.append(PlanStep(action="review", kind="stock", code=ticker, name=names.get(ticker, ticker),
-                              where=held_in.get(ticker, []), why="rated Avoid for your risk profile"))
-    steps += [PlanStep(action="review", kind=g.kind, code=g.code, name=g.name, where=g.held_in,
-                       why=f"{g.behind:.0f} points a year behind {g.peers}"
-                           + (f"; selling now books a ₹{-(g.gain or 0):,.0f} loss that offsets gains" if (g.gain or 0) < 0 else ""))
-              for g in review.laggards if g.code not in flagged][:REVIEW_STEPS]
-    return ActionPlan(monthly=monthly, basis=basis, steps=steps, review_count=len(review.laggards))
+    lagging = {g.code: g for g in review.laggards}
+    # One line per holding with every reason; both reasons first, then the furthest behind, then Avoid alone
+    to_review = sorted(flagged | set(lagging), key=lambda t: (-(t in flagged) - (t in lagging), -(lagging[t].behind if t in lagging else 0)))
+    for t in to_review[:REVIEW_STEPS]:
+        g = lagging.get(t)
+        why = (["rated Avoid for your risk profile"] if t in flagged else []) + ([
+            f"{g.behind:.0f} point{'' if round(g.behind) == 1 else 's'} a year behind {g.peers}"
+            + (f"; selling now books a ₹{-(g.gain or 0):,.0f} loss that offsets gains" if (g.gain or 0) < 0 else "")] if g else [])
+        steps.append(PlanStep(action="review", kind=g.kind if g else "stock", code=t, name=g.name if g else names.get(t, t),
+                              where=g.held_in if g else held_in.get(t, []), why="; ".join(why)))
+    return ActionPlan(monthly=monthly, basis=basis, steps=steps, review_count=len(to_review))
 
 
 @router.get("/exposure/{ticker}", response_model=StockExposure)

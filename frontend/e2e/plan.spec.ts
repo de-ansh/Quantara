@@ -27,7 +27,7 @@ test('the monthly plan lists buys, sells and reviews, takes a new amount and rem
   await expect(buy).toContainText('gold: nothing you hold fits yet · new');
   await expect(page.getByRole('region', { name: 'Sell' })).toContainText('Example Big₹4,850.00');
   const review = page.getByRole('region', { name: 'Look again' });
-  await expect(review).toContainText('The 1 furthest behind of 7 that trail their peers');
+  await expect(review).toContainText('The 1 most pressing of 7: rated Avoid and behind their peers first.');
   await expect(review.getByRole('link', { name: 'Example Lagger' })).toHaveAttribute('href', '/research/LAG.NS');
 
   await page.getByLabel('Investing this month (₹)').fill('20000');

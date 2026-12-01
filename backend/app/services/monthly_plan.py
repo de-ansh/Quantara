@@ -46,6 +46,9 @@ def plan_text(plan: "ActionPlan", today: date) -> str:
             amount = f"{_rupees(s.amount)} " if s.amount else ""
             where = f" (in {', '.join(s.where)})" if s.where else " (new)" if action == "buy" else ""
             lines.append(f"☐ {amount}{s.name}{where}: {s.why}")
+    shown = sum(1 for s in plan.steps if s.action == "review")
+    if plan.review_count > shown:
+        lines.append(f"…and {plan.review_count - shown} more on the Portfolios page (balance check and laggards)")
     if len(lines) == 1 + (not plan.monthly):
         lines.append("Nothing to do this month.")
     lines.append("\n_Quantara doesn't place orders; this is research, not advice._")

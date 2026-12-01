@@ -78,6 +78,8 @@ def test_plan_text_is_a_checklist_by_action():
     assert "☐ ₹5,000 a gold fund (new): gold" in text
     assert "☐ ₹1,23,456 Example Big (in Kite): above your one-company limit" in text
     assert "☐ Example Lagger (in Kite): 14 points a year behind Banks stocks" in text
+    more = monthly_plan.plan_text(plan.model_copy(update={"review_count": 9}), date(2030, 1, 1))
+    assert "…and 8 more on the Portfolios page" in more
     empty = monthly_plan.plan_text(ActionPlan(monthly=None, steps=[]), date(2030, 1, 1))
     assert "Save what you invest each month" in empty and "Nothing to do this month." in empty
 
