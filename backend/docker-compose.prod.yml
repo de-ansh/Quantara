@@ -20,6 +20,7 @@ services:
     ports: !reset []
     environment:
       ENVIRONMENT: production  # Secure cookies, no /docs
+      DEBUG: "false"  # a copied dev .env may say true, which logs every SQL query
       DATABASE_URL: postgresql+asyncpg://quantara:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/quantara
       FRONTEND_URL: https://${DOMAIN:?set DOMAIN in .env}
       CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
