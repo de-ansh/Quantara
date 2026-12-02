@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.core.dependencies import CurrentUser, DBSession, RedisClient, enforce_rate_limit
 from app.core.logging import get_logger
 from app.models.shared_chat import SharedChat
+from app.services import chat_actions
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -53,7 +54,7 @@ Don't repeat that elsewhere.
 numbers. No headings, tables or links.
 - Tickers: Yahoo form (TCS.NS for NSE, SYMBOL.BO for BSE, plain for US). A bare symbol is looked up on \
 NSE first, then BSE, then US; say which listing you used. Use find_ticker when the user names a company \
-or a symbol could mean more than one listing."""
+or a symbol could mean more than one listing.""" + chat_actions.PROMPT
 
 TOOLS: list[ChatCompletionToolParam] = [
     {"type": "function", "function": {
@@ -73,6 +74,7 @@ TOOLS: list[ChatCompletionToolParam] = [
                        "gain or loss so far and today's move (funds move once a day, by NAV).",
         "parameters": {"type": "object", "properties": {}},
     }},
+    *chat_actions.TOOLS,
 ]
 
 
@@ -210,13 +212,21 @@ async def my_holdings(user: dict, db: Any) -> dict:
     }
 
 
-async def _run_tool(name: str, args: dict, user: dict, db: Any) -> dict:
+async def _run_tool(name: str, args: dict, user: dict, db: Any, redis: Any, turn: str) -> dict:
     if name == "stock_snapshot" and args.get("ticker"):
         return await stock_snapshot(str(args["ticker"]), user, db)
     if name == "find_ticker" and args.get("query"):
         return await find_ticker(str(args["query"]), user, db)
     if name == "my_holdings":
         return await my_holdings(user, db)
+    if name == "my_plan":
+        return await chat_actions.my_plan(user, db)
+    if name == "propose_change":
+        return await chat_actions.propose_change(args, user, db, redis, turn)
+    if name == "apply_change":
+        return await chat_actions.apply_change(user, db, redis, turn)
+    if name == "discard_changes":
+        return await chat_actions.discard_changes(user, redis)
     return {"error": f"unknown tool or missing arguments: {name}"}
 
 
@@ -243,7 +253,8 @@ async def _start(request: ChatRequest, user: dict, redis: Any) -> tuple[list[Cha
 
 
 async def _answer_tool_calls(
-    calls: list[dict[str, str]], messages: list[ChatCompletionMessageParam], user: dict, db: Any, tickers: list[str]
+    calls: list[dict[str, str]], messages: list[ChatCompletionMessageParam], user: dict, db: Any, tickers: list[str],
+    redis: Any, turn: str,
 ) -> None:
     """Append the assistant's tool calls and each tool's result to the conversation."""
     messages.append({"role": "assistant", "content": None, "tool_calls": [
@@ -254,7 +265,7 @@ async def _answer_tool_calls(
             args = json.loads(c["arguments"] or "{}")
         except json.JSONDecodeError:
             args = {}
-        result = await _run_tool(c["name"], args, user, db)
+        result = await _run_tool(c["name"], args, user, db, redis, turn)
         if c["name"] == "stock_snapshot" and "stock" in result:
             tickers.append(result["stock"]["ticker"])  # the listing actually looked up
         messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, default=str)})
@@ -265,6 +276,7 @@ async def chat(request: ChatRequest, current_user: CurrentUser, db: DBSession, r
     """One assistant turn; the client sends the whole conversation each time (nothing is stored)."""
     messages, client = await _start(request, current_user, redis)
     tickers: list[str] = []
+    turn = secrets.token_hex(4)  # a change proposed in this turn can only be applied in a later one
     try:
         for _ in range(MAX_TOOL_ROUNDS + 1):
             resp = await client.chat.completions.create(
@@ -275,7 +287,7 @@ async def chat(request: ChatRequest, current_user: CurrentUser, db: DBSession, r
                 return ChatResponse(reply=msg.content or "", tickers=list(dict.fromkeys(tickers))[:MAX_CHARTS])
             calls = [{"id": c.id, "name": c.function.name, "arguments": c.function.arguments}
                      for c in msg.tool_calls if c.type == "function"]  # the only kind of tool offered
-            await _answer_tool_calls(calls, messages, current_user, db, tickers)
+            await _answer_tool_calls(calls, messages, current_user, db, tickers, redis, turn)
     except OpenAIError as e:
         logger.error(f"Chat LLM call failed: {e}")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The assistant is unavailable right now") from e
@@ -296,6 +308,7 @@ async def chat_stream(
 
     async def answer() -> AsyncIterator[str]:
         tickers: list[str] = []
+        turn = secrets.token_hex(4)
         try:
             for _ in range(MAX_TOOL_ROUNDS + 1):
                 stream = await client.chat.completions.create(
@@ -316,7 +329,7 @@ async def chat_stream(
                 if not calls:
                     yield _trailer(tickers)
                     return
-                await _answer_tool_calls(list(calls.values()), messages, current_user, db, tickers)
+                await _answer_tool_calls(list(calls.values()), messages, current_user, db, tickers, redis, turn)
             yield "\n\nI needed too many lookups for that; please ask a narrower question."
         except OpenAIError as e:  # headers are already sent, so the failure goes into the text
             logger.error(f"Chat LLM stream failed: {e}")
