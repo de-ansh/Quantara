@@ -89,6 +89,25 @@ git pull && dc up -d --build backend frontend
 
 Migrations run on backend start.
 
+## Auto deploy
+
+A systemd timer on the server checks `main` every 3 minutes. When it has moved and the merged
+PR's CI passed, it backs up the database to `backups/quantara-*-predeploy.dump`, rebuilds, and
+waits for the backend to report healthy and the site to answer. If that fails it rolls back to
+the previous commit (code only: a migration the new commit ran stays applied). Each deploy,
+refusal or rollback posts one line to `SLACK_WEBHOOK_URL` when that is set.
+
+Install once, on the server:
+
+```bash
+sudo cp ~/Quantara/backend/deploy/quantara-deploy.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now quantara-deploy.timer
+```
+
+Watch it: `journalctl -u quantara-deploy -f`. Deploy now instead of waiting:
+`sudo systemctl start quantara-deploy`. Pause: `sudo systemctl stop quantara-deploy.timer`.
+Nothing logs in from outside, so no deploy key or secret is stored in GitHub.
+
 ## Backups
 
 Dumps stay on the VM's disk for 14 days. Copy them off now and then, for example
