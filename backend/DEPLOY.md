@@ -109,6 +109,28 @@ Watch it: `journalctl -u quantara-deploy -f`. Deploy now instead of waiting:
 `sudo systemctl start quantara-deploy`. Pause: `sudo systemctl stop quantara-deploy.timer`.
 Nothing logs in from outside, so no deploy key or secret is stored in GitHub.
 
+## Health alerts
+
+`deploy/healthcheck.py` runs every 5 minutes. It checks each site in `/srv/ops/health.conf` (and its
+certificate), disk and memory, every container (unhealthy, exited or restarting), failed systemd units
+and the age of the newest backups, and posts to `SLACK_WEBHOOK_URL`: once when a problem has shown up
+on two runs in a row, every 6 hours while it lasts, and once when it clears. The config holds the
+server's addresses, so it stays on the server:
+
+```
+site https://<DOMAIN>/ 200          # expected status; redirects aren't followed
+backup /home/ubuntu/Quantara/backend/backups/quantara-*.dump 26   # hours
+unit quantara-deploy.service
+```
+
+Install once: `sudo cp ~/Quantara/backend/deploy/quantara-health.{service,timer} /etc/systemd/system/ &&
+sudo systemctl daemon-reload && sudo systemctl enable --now quantara-health.timer`. See what it sees:
+`python3 ~/Quantara/backend/deploy/healthcheck.py --dry-run`.
+
+When the whole server is down nothing on it can report that, so `.github/workflows/uptime.yml` also
+calls the sites from GitHub every 15 minutes and fails (GitHub emails you) when one doesn't answer as
+expected. Its addresses are in the `UPTIME_CHECKS` repository secret, one `url=status` per line.
+
 ## Backups
 
 Dumps stay on the VM's disk for 14 days. Copy them off now and then, for example

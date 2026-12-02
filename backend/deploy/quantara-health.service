@@ -1,0 +1,11 @@
+# Installed by DEPLOY.md ("Health alerts"). One round of checks; the timer repeats it.
+[Unit]
+Description=Check the server's sites, containers, disk and backups
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+StateDirectory=quantara-health
+ExecStart=/usr/bin/python3 /home/ubuntu/Quantara/backend/deploy/healthcheck.py
