@@ -91,7 +91,7 @@ Migrations run on backend start.
 
 ## Auto deploy
 
-A systemd timer on the server checks `main` every 3 minutes. When it has moved and the merged
+A systemd timer on the server checks `main` every 10 minutes. When it has moved and the merged
 PR's CI passed, it backs up the database to `backups/quantara-*-predeploy.dump`, rebuilds, and
 waits for the backend to report healthy and the site to answer. If that fails it rolls back to
 the previous commit (code only: a migration the new commit ran stays applied). Each deploy,
