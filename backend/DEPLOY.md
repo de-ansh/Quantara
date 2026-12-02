@@ -82,6 +82,18 @@ With a new `SECRET_KEY`, everyone signs in again. Stored broker credentials need
 `CREDENTIAL_ENCRYPTION_KEY` as before (or, if you never set one, your old `SECRET_KEY`) or they
 can't be read; re-enter them otherwise.
 
+## Inviting someone
+
+Sign-up is invite-only (`INVITE_ONLY`, on by default). Create a single-use link, valid for 7 days:
+
+```bash
+cd ~/Quantara/backend
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python -m app.services.invites --note "for Alex"
+```
+
+Send them the printed `/register?invite=...` link. `--days N` changes how long it works. Existing accounts are
+unaffected; set `INVITE_ONLY=false` in `.env` to open sign-up again.
+
 ## Updating
 
 ```bash

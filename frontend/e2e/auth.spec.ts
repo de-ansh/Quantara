@@ -166,3 +166,25 @@ test('signing in returns you to the page you asked for', async ({ page }) => {
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/calculators$/);
 });
+
+test('sign-up sends the code from the invite link, and asks for one without it', async ({ page }) => {
+  let sent: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, json: { detail: 'no session' } }));
+  await page.route('**/api/v1/auth/register', async route => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { access_token: 'tok', token_type: 'bearer' } });
+  });
+  await page.route('**/api/v1/users/me', route => route.fulfill({ json: { id: 5, email: 'friend@example.com' } }));
+  await page.route('**/api/v1/**', route => route.fallback());
+
+  await page.goto('/register');
+  await expect(page.getByText('Sign-up is by invitation')).toBeVisible();
+
+  await page.goto('/register?invite=example-code');
+  await expect(page.getByText('Sign-up is by invitation')).toHaveCount(0);
+  await page.getByLabel('Email').fill('friend@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Example-pass-123');
+  await page.getByLabel('Confirm password').fill('Example-pass-123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect.poll(() => sent).toMatchObject({ email: 'friend@example.com', invite: 'example-code' });
+});

@@ -26,6 +26,7 @@ from app.core.two_factor import (
     verify_totp,
 )
 from app.models.user import User
+from app.services.invites import take_invite
 from app.services.notify import notify_slack, slack_configured
 
 router = APIRouter()
@@ -49,6 +50,7 @@ class RegisterRequest(BaseModel):
 
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
+    invite: str | None = Field(None, max_length=64, description="code from an invite link; needed when sign-up is invite-only")
 
 
 class ChangePasswordRequest(BaseModel):
@@ -221,6 +223,13 @@ async def register(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A user with this email address already exists.",
+        )
+
+    # Checked last, so a mistyped email or a taken one doesn't use the invite up
+    if settings.invite_only and not await take_invite(redis, request.invite or ""):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign-up is by invitation. Open the invite link you were sent, or ask for a new one.",
         )
 
     # Hash password
