@@ -88,8 +88,12 @@ Sign-up is invite-only (`INVITE_ONLY`, on by default). Create a single-use link,
 
 ```bash
 cd ~/Quantara/backend
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python -m app.services.invites --note "for Alex"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend /app/.venv/bin/python -m app.services.invites --note "for Alex"
 ```
+
+(The image's plain `python` lacks the app's packages; `/app/.venv/bin/python` has them.) A shortcut for
+the server, once: `sudo install -m 755 ~/Quantara/backend/deploy/quantara-invite /usr/local/bin/`, then
+`quantara-invite --note "for Alex"`.
 
 Send them the printed `/register?invite=...` link. `--days N` changes how long it works. Existing accounts are
 unaffected; set `INVITE_ONLY=false` in `.env` to open sign-up again.
