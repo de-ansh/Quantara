@@ -11,3 +11,7 @@
 		reverse_proxy frontend:80
 	}
 }
+
+# Other sites on this server (one file each, kept out of git because they can hold secrets).
+# No matching file is fine: Caddy logs a warning and serves Quantara as usual.
+import /etc/caddy/sites/*.caddy
