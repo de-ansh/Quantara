@@ -46,3 +46,6 @@ backend/.backtest-cache/
 .agents/
 .claude/
 skills-lock.json
+
+# Extra Caddy sites on the server (may contain password hashes)
+backend/sites/*.caddy

@@ -46,6 +46,7 @@ services:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro  # extra sites, see sites/README.md
       - caddy_data:/data  # the TLS certificates; keep it so restarts don't re-request them
       - caddy_config:/config
     depends_on:
