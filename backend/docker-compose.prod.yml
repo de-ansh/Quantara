@@ -49,6 +49,7 @@ services:
       - ./sites:/etc/caddy/sites:ro  # extra sites, see sites/README.md
       - caddy_data:/data  # the TLS certificates; keep it so restarts don't re-request them
       - caddy_config:/config
+    networks: [default, edge]
     depends_on:
       - backend
       - frontend
@@ -56,3 +57,9 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  # Shared only by Caddy and other apps' web containers (sites/README.md). Create once on the
+  # server: docker network create edge
+  edge:
+    external: true
