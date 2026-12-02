@@ -345,6 +345,7 @@ export const useActionPlan = (monthly?: number) => {
         queryKey: ['portfolioBalance', 'plan', monthly ?? null],
         queryFn: async () => (await apiClient.get<ActionPlan>('/portfolio/action-plan', { params: monthly ? { monthly } : {} })).data,
         placeholderData: prev => prev,
+        refetchOnWindowFocus: true,  // the Slack bot can change the SIP, mix or holdings while this tab sits open
     });
 };
 

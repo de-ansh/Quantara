@@ -66,6 +66,10 @@ user made (a buy or sell of a stock, or of a mutual fund they already hold). Use
 summary it returns in one or two lines, and ask the user to confirm. Call apply_change only after they \
 say yes in their next message; if they say no, call discard_changes.
 - After applying, say what changed and the 2-3 plan steps that moved because of it.
+- Only these four kinds of change exist. If the user asks for anything else (for example which fund the \
+plan buys, skipping a step, or editing the plan directly), say plainly that you can't change that yet and \
+what they can do instead; never propose a different change in its place. If propose_change says there is \
+nothing to change, tell the user it is already set that way.
 - Use my_plan when the user asks what to do this month or what their plan is."""
 
 
@@ -154,7 +158,10 @@ async def _check(args: dict, user: dict, db: Any) -> dict:
         if not (u and u.retirement_goal):
             return {"error": "the monthly SIP is saved with the retirement goal, and none is saved yet; "
                              "the user can set one on the Calculators page"}
-        return {"kind": kind, "amount": amount, "before": u.retirement_goal.get("monthly_now")}
+        before = u.retirement_goal.get("monthly_now")
+        if before is not None and abs(float(before) - amount) < 0.5:
+            return {"error": f"the monthly SIP is already {amount:g}; nothing to change"}
+        return {"kind": kind, "amount": amount, "before": before}
     if kind == "target_mix":
         current = await get_target_mix(user, db)
         try:
@@ -162,8 +169,10 @@ async def _check(args: dict, user: dict, db: Any) -> dict:
                             max_stock=current.max_stock, max_sector=current.max_sector)
         except ValidationError as e:
             return {"error": e.errors()[0]["msg"]}
-        return {"kind": kind, **mix.model_dump(exclude={"is_default", "basis"}),
-                "before": current.model_dump(include={"equity", "debt", "gold", "cash"})}
+        before = current.model_dump(include={"equity", "debt", "gold", "cash"})
+        if not current.is_default and all(abs(getattr(mix, k) - v) < 0.01 for k, v in before.items()):
+            return {"error": "the target mix is already exactly that; nothing to change"}
+        return {"kind": kind, **mix.model_dump(exclude={"is_default", "basis"}), "before": before}
     if kind == "risk_profile":
         level = args.get("risk_level")
         if level not in ("Conservative", "Moderate", "Aggressive"):
@@ -172,6 +181,9 @@ async def _check(args: dict, user: dict, db: Any) -> dict:
         horizon = args.get("horizon_months", user.get("investment_horizon"))
         if tol is None or not 0 <= float(tol) <= 100 or horizon is None or int(horizon) < 1:
             return {"error": "also give volatility_tolerance (0-100) and horizon_months (1 or more)"}
+        if (level, float(tol), int(horizon)) == (user.get("risk_level"), float(user.get("volatility_tolerance") or -1),
+                                                 int(user.get("investment_horizon") or -1)):
+            return {"error": "the risk profile is already exactly that; nothing to change"}
         return {"kind": kind, "risk_level": level, "volatility_tolerance": float(tol), "horizon_months": int(horizon),
                 "before": {k: user.get(k) for k in ("risk_level", "volatility_tolerance", "investment_horizon")}}
     if kind == "trade":
