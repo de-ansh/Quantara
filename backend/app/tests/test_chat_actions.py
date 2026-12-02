@@ -233,3 +233,58 @@ async def test_a_change_to_the_current_value_is_refused(db_session, redis):
         out = await chat_actions.propose_change(args, user, db_session, redis, "t1")
         assert "nothing to change" in out["error"], args
     assert "nothing is pending" in (await chat_actions.apply_change(user, db_session, redis, "t2"))["error"]
+
+
+@pytest.mark.asyncio
+async def test_choosing_a_fund_for_a_class_redirects_that_class_of_the_plan(db_session, redis, monkeypatch):
+    from app.services import price_service, stock_lookup
+
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    monkeypatch.setattr(stock_lookup, "last_close", lambda t: None)
+    today = date.today()
+    db_session.add_all([
+        MutualFund(scheme_code=300001, name="Example Corporate Bond Fund - Direct Plan - Growth",
+                   category="Debt Scheme - Corporate Bond Fund", nav=20.0, nav_date=today),
+        MutualFund(scheme_code=300002, name="Example Corporate Bond Fund - Regular Plan - Growth",
+                   category="Debt Scheme - Corporate Bond Fund", nav=19.0, nav_date=today),
+        MutualFund(scheme_code=300003, name="Example Flexi Cap Fund - Direct Plan - Growth",
+                   category="Equity Scheme - Flexi Cap Fund", nav=50.0, nav_date=today),
+        MutualFund(scheme_code=300004, name="Example Flexi Cap Fund - Direct Plan - IDCW",
+                   category="Equity Scheme - Flexi Cap Fund", nav=30.0, nav_date=today),
+        MutualFund(scheme_code=300005, name="Another Flexi Cap Fund - Direct Plan - Growth",
+                   category="Equity Scheme - Flexi Cap Fund", nav=40.0, nav_date=today),
+    ])
+    await db_session.commit()
+    user = await _user(db_session, retirement_goal=GOAL,
+                       target_mix={"equity": 70, "debt": 20, "gold": 5, "cash": 5, "max_stock": 20, "max_sector": 35})
+
+    def buys(plan):
+        return {s["name"]: s for s in plan["steps"] if s["action"] == "buy"}
+
+    before = buys(await chat_actions.my_plan(user, db_session))
+    assert "a debt fund" in before  # nothing held in debt: no fund named yet
+
+    # A name that fits several plans picks the Direct Growth one
+    p = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "fund": "example corporate bond"},
+                                          user, db_session, redis, "t1")
+    assert p["change"]["scheme_code"] == 300001 and p["change"]["before"] is None
+    applied = await chat_actions.apply_change(user, db_session, redis, "t2")
+    after = buys(applied["plan_now"])
+    chosen = after["Example Corporate Bond Fund - Direct Plan - Growth"]
+    assert "a debt fund" not in after and chosen["why"] == "debt, this month's SIP, the fund you chose"
+    assert chosen["amount"] == before["a debt fund"]["amount"]  # the class's whole SIP
+
+    wrong = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "fund": "example flexi cap"},
+                                              user, db_session, redis, "t3")
+    assert "is an equity fund, not debt" in wrong["error"]
+    vague = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "equity", "fund": "flexi cap"},
+                                              user, db_session, redis, "t3")
+    assert "more than one fund matches" in vague["error"] and "Another Flexi Cap" in vague["error"]
+    again = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "fund": "example corporate bond"},
+                                              user, db_session, redis, "t3")
+    assert "nothing to change" in again["error"]
+
+    await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "reset": True}, user, db_session, redis, "t4")
+    reset = await chat_actions.apply_change(user, db_session, redis, "t5")
+    assert "a debt fund" in buys(reset["plan_now"])
+    assert (await db_session.get(User, int(user["id"]))).sip_funds is None

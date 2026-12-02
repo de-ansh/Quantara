@@ -35,6 +35,8 @@ class User(Base):
     target_mix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # The Retirement calculator's inputs, saved to track progress against
     retirement_goal: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # asset class -> AMFI scheme code the monthly SIP buys in that class, instead of what is held
+    sip_funds: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # External Credentials & Overrides
     openai_api_key: Mapped[str | None] = mapped_column(
