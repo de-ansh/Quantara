@@ -217,3 +217,19 @@ async def test_the_chat_endpoint_refuses_to_apply_in_the_proposing_turn(client, 
     db_session.expire_all()
     assert (await db_session.get(User, 1)).retirement_goal["monthly_now"] == 10000
     assert "propose_change" in EagerOpenAI.sent[0][0]["content"]  # the prompt explains the two steps
+
+
+@pytest.mark.asyncio
+async def test_a_change_to_the_current_value_is_refused(db_session, redis):
+    user = await _user(db_session, retirement_goal=GOAL, risk_level="Moderate", volatility_tolerance=50,
+                       investment_horizon=120, target_mix={"equity": 70, "debt": 21, "gold": 6, "cash": 3,
+                                                           "max_stock": 20, "max_sector": 35})
+    same = [
+        {"kind": "monthly_sip", "amount": 10000},
+        {"kind": "target_mix", "equity": 70, "debt": 21, "gold": 6, "cash": 3},
+        {"kind": "risk_profile", "risk_level": "Moderate"},
+    ]
+    for args in same:
+        out = await chat_actions.propose_change(args, user, db_session, redis, "t1")
+        assert "nothing to change" in out["error"], args
+    assert "nothing is pending" in (await chat_actions.apply_change(user, db_session, redis, "t2"))["error"]
