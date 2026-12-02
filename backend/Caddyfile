@@ -1,14 +1,16 @@
 # HTTPS front door for docker-compose.prod.yml. Caddy gets and renews the
 # Let's Encrypt certificate for $DOMAIN by itself.
+# Container names, not service names: other apps on the edge network may also have a service
+# called "backend" or "frontend", and Docker would resolve the name to theirs as well.
 {$DOMAIN} {
 	encode zstd gzip
 
 	handle /api/* {
-		reverse_proxy backend:8000
+		reverse_proxy quantara-backend:8000
 	}
 
 	handle {
-		reverse_proxy frontend:80
+		reverse_proxy quantara-frontend:80
 	}
 }
 

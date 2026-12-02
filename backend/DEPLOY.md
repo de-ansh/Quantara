@@ -55,6 +55,7 @@ CREDENTIAL_ENCRYPTION_KEY=<python3 -c "import base64,os;print(base64.urlsafe_b64
 ## 4. Start
 
 ```bash
+docker network create edge   # once: Caddy's network for other apps (sites/README.md)
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
