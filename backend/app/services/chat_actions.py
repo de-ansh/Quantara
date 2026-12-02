@@ -1,0 +1,262 @@
+"""Changes the chat assistant can make for the user (web chat and the Slack bot), and the plan they feed.
+
+A change is two steps. propose_change validates it and keeps it pending for the user; apply_change
+saves the pending changes, but only those proposed in an earlier turn, so the user has sent a
+message (their confirmation) in between. The assistant can't propose and apply in one go.
+Pending changes live on the server: the next turn's conversation is only the visible text.
+"""
+
+import json
+from typing import Any
+
+from openai.types.chat import ChatCompletionToolParam
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from app.models.portfolio import Portfolio, PortfolioFund, PortfolioPosition
+from app.models.user import User
+
+PENDING_TTL = 1800  # proposals wait 30 minutes for the user's yes
+
+TOOLS: list[ChatCompletionToolParam] = [
+    {"type": "function", "function": {
+        "name": "my_plan",
+        "description": "This month's action plan, worked out from the user's data right now: where the "
+                       "monthly SIP goes, trims, and holdings to look at again.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
+        "name": "propose_change",
+        "description": "Check a change the user asked for and keep it pending. Nothing is saved: show the "
+                       "user the summary and ask them to confirm. A new proposal for the same thing replaces "
+                       "the pending one. kind and its fields: monthly_sip {amount}; "
+                       "target_mix {equity, debt, gold, cash} in % adding to 100; risk_profile {risk_level, "
+                       "volatility_tolerance?, horizon_months?}; trade {side, quantity, ticker for a stock or "
+                       "fund for a held mutual fund's name, price? (default: latest), portfolio? (name, needed "
+                       "when there is more than one)}.",
+        "parameters": {"type": "object", "properties": {
+            "kind": {"type": "string", "enum": ["monthly_sip", "target_mix", "risk_profile", "trade"]},
+            "amount": {"type": "number"},
+            "equity": {"type": "number"}, "debt": {"type": "number"},
+            "gold": {"type": "number"}, "cash": {"type": "number"},
+            "risk_level": {"type": "string", "enum": ["Conservative", "Moderate", "Aggressive"]},
+            "volatility_tolerance": {"type": "number"}, "horizon_months": {"type": "integer"},
+            "side": {"type": "string", "enum": ["buy", "sell"]},
+            "quantity": {"type": "number"}, "ticker": {"type": "string"}, "fund": {"type": "string"},
+            "price": {"type": "number"}, "portfolio": {"type": "string"},
+        }, "required": ["kind"]},
+    }},
+    {"type": "function", "function": {
+        "name": "apply_change",
+        "description": "Save the changes proposed earlier in this conversation, only after the user has "
+                       "replied yes to them. Returns what was saved and the updated plan.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
+        "name": "discard_changes",
+        "description": "Drop every pending change, when the user says no or changes their mind.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+]
+
+PROMPT = """
+Changing things for the user:
+- You can change the monthly SIP amount, the target asset mix, the risk profile, and record a trade the \
+user made (a buy or sell of a stock, or of a mutual fund they already hold). Use propose_change, show the \
+summary it returns in one or two lines, and ask the user to confirm. Call apply_change only after they \
+say yes in their next message; if they say no, call discard_changes.
+- After applying, say what changed and the 2-3 plan steps that moved because of it.
+- Use my_plan when the user asks what to do this month or what their plan is."""
+
+
+def _key(user: dict) -> str:
+    return f"chat:pending:{user['id']}"  # hash: what the change is about -> {"change", "turn"}
+
+
+def _slot(change: dict) -> str:
+    """What a change is about; a newer proposal for the same thing replaces the older one."""
+    if change["kind"] != "trade":
+        return str(change["kind"])
+    return f"trade:{change['portfolio_id']}:{change.get('ticker') or change.get('scheme_code')}"
+
+
+async def my_plan(user: dict, db: Any) -> dict:
+    from app.api.v1.portfolio import get_action_plan
+
+    plan = await get_action_plan(user, db, None)
+    return plan.model_dump(mode="json") | (
+        {} if plan.monthly else {"note": "no monthly SIP saved yet, so the plan has no buys; it can be set here"})
+
+
+async def _portfolio(user: dict, db: Any, name: str | None) -> Portfolio | str:
+    portfolios: list[Portfolio] = list(
+        (await db.execute(select(Portfolio).where(Portfolio.user_id == int(user["id"])))).scalars().all())
+    if not portfolios:
+        return "the user has no portfolio yet; they can create one on the Portfolios page"
+    if name:
+        hits = [p for p in portfolios if name.strip().lower() in p.name.lower()]
+        if len(hits) == 1:
+            return hits[0]
+    elif len(portfolios) == 1:
+        return portfolios[0]
+    return f"say which portfolio: {', '.join(p.name for p in portfolios)}"
+
+
+async def _check_trade(args: dict, user: dict, db: Any) -> dict:
+    from app.services.stock_lookup import get_or_track_stock
+
+    side, qty = args.get("side"), float(args.get("quantity") or 0)
+    if side not in ("buy", "sell") or qty <= 0:
+        return {"error": "a trade needs side (buy or sell) and a quantity above 0"}
+    pf = await _portfolio(user, db, args.get("portfolio"))
+    if isinstance(pf, str):
+        return {"error": pf}
+    price = args.get("price")
+    if args.get("fund"):
+        want = str(args["fund"]).strip().lower()
+        hits = [f for f in pf.funds if want in f.fund.name.lower()]
+        if len(hits) != 1:
+            names = "; ".join(f.fund.name for f in pf.funds) or "none"
+            return {"error": f"name one fund held in {pf.name} (for a new fund, add it on the Portfolios "
+                             f"page). Held: {names}"}
+        f = hits[0]
+        if side == "sell" and qty > f.units + 1e-9:
+            return {"error": f"only {f.units:g} units of {f.fund.name} are held in {pf.name}"}
+        price = float(price) if price else f.fund.nav
+        return {"portfolio_id": pf.id, "portfolio": pf.name, "scheme_code": f.scheme_code, "name": f.fund.name,
+                "side": side, "quantity": qty, "price": price, "held_before": f.units}
+    if not args.get("ticker"):
+        return {"error": "a trade needs a ticker (stock) or fund (held mutual fund name)"}
+    stock = await get_or_track_stock(db, str(args["ticker"]))
+    if stock is None:
+        return {"error": f"{args['ticker']} is not a listed security; try find_ticker"}
+    pos = next((p for p in pf.positions if p.ticker == stock.ticker), None)
+    held = pos.shares if pos else 0.0
+    if side == "sell" and qty > held + 1e-9:
+        return {"error": f"only {held:g} shares of {stock.ticker} are held in {pf.name}"}
+    price = float(price) if price else stock.price
+    if not price or price <= 0:
+        return {"error": f"no latest price for {stock.ticker}; ask the user what price they traded at"}
+    return {"portfolio_id": pf.id, "portfolio": pf.name, "ticker": stock.ticker, "name": stock.name or stock.ticker,
+            "side": side, "quantity": qty, "price": price, "held_before": held}
+
+
+async def _check(args: dict, user: dict, db: Any) -> dict:
+    """The change as it would be saved, or {"error": ...}."""
+    from app.api.v1.portfolio import TargetMix, get_target_mix
+
+    kind = args.get("kind")
+    if kind == "monthly_sip":
+        amount = float(args.get("amount") or 0)
+        if not 0 < amount <= 1e8:
+            return {"error": "the monthly SIP must be above 0"}
+        u = await db.get(User, int(user["id"]))
+        if not (u and u.retirement_goal):
+            return {"error": "the monthly SIP is saved with the retirement goal, and none is saved yet; "
+                             "the user can set one on the Calculators page"}
+        return {"kind": kind, "amount": amount, "before": u.retirement_goal.get("monthly_now")}
+    if kind == "target_mix":
+        current = await get_target_mix(user, db)
+        try:
+            mix = TargetMix(**{k: float(args.get(k) or 0) for k in ("equity", "debt", "gold", "cash")},
+                            max_stock=current.max_stock, max_sector=current.max_sector)
+        except ValidationError as e:
+            return {"error": e.errors()[0]["msg"]}
+        return {"kind": kind, **mix.model_dump(exclude={"is_default", "basis"}),
+                "before": current.model_dump(include={"equity", "debt", "gold", "cash"})}
+    if kind == "risk_profile":
+        level = args.get("risk_level")
+        if level not in ("Conservative", "Moderate", "Aggressive"):
+            return {"error": "risk_level must be Conservative, Moderate or Aggressive"}
+        tol = args.get("volatility_tolerance", user.get("volatility_tolerance"))
+        horizon = args.get("horizon_months", user.get("investment_horizon"))
+        if tol is None or not 0 <= float(tol) <= 100 or horizon is None or int(horizon) < 1:
+            return {"error": "also give volatility_tolerance (0-100) and horizon_months (1 or more)"}
+        return {"kind": kind, "risk_level": level, "volatility_tolerance": float(tol), "horizon_months": int(horizon),
+                "before": {k: user.get(k) for k in ("risk_level", "volatility_tolerance", "investment_horizon")}}
+    if kind == "trade":
+        checked = await _check_trade(args, user, db)
+        return checked if "error" in checked else {"kind": kind, **checked}
+    return {"error": f"unknown kind: {kind}"}
+
+
+async def propose_change(args: dict, user: dict, db: Any, redis: Any, turn: str) -> dict:
+    change = await _check(args, user, db)
+    await db.rollback()  # checking may have flushed a newly tracked stock; nothing is saved until apply
+    if "error" in change:
+        return change
+    await redis.hset(_key(user), _slot(change), json.dumps({"change": change, "turn": turn}))
+    await redis.expire(_key(user), PENDING_TTL)
+    return {"change": change, "saved": False,
+            "next": "show this to the user and ask them to confirm; apply only after their yes"}
+
+
+async def _apply(change: dict, user: dict, db: Any) -> None:
+    from app.api.v1.audit import create_audit_log
+    from app.services.stock_lookup import get_or_track_stock
+
+    u = await db.get(User, int(user["id"]))
+    kind = change["kind"]
+    if kind == "monthly_sip":
+        u.retirement_goal = {**u.retirement_goal, "monthly_now": change["amount"]}
+    elif kind == "target_mix":
+        u.target_mix = {k: change[k] for k in ("equity", "debt", "gold", "cash", "max_stock", "max_sector")}
+    elif kind == "risk_profile":
+        u.risk_level, u.volatility_tolerance, u.investment_horizon = (
+            change["risk_level"], change["volatility_tolerance"], change["horizon_months"])
+        user.update(risk_level=u.risk_level, volatility_tolerance=u.volatility_tolerance,
+                    investment_horizon=u.investment_horizon)  # the plan below reads the profile from here
+    else:  # trade: holdings change by the quantity; a buy moves the average cost, a sell keeps it
+        qty, price, sign = change["quantity"], change["price"], 1 if change["side"] == "buy" else -1
+        if "scheme_code" in change:
+            row = (await db.execute(select(PortfolioFund).where(
+                PortfolioFund.portfolio_id == change["portfolio_id"],
+                PortfolioFund.scheme_code == change["scheme_code"]))).scalar_one()
+            if sign > 0:
+                row.cost_basis = (row.units * row.cost_basis + qty * price) / (row.units + qty)
+            row.units += sign * qty
+            if row.units <= 1e-9:
+                await db.delete(row)
+        else:
+            await get_or_track_stock(db, change["ticker"])  # the position's ticker must be a stocks row
+            row = (await db.execute(select(PortfolioPosition).where(
+                PortfolioPosition.portfolio_id == change["portfolio_id"],
+                PortfolioPosition.ticker == change["ticker"]))).scalar_one_or_none()
+            if row is None:
+                row = PortfolioPosition(portfolio_id=change["portfolio_id"], ticker=change["ticker"],
+                                        shares=0.0, cost_basis=0.0, weight=0.0)
+                db.add(row)
+            if sign > 0:
+                row.cost_basis = (row.shares * row.cost_basis + qty * price) / (row.shares + qty)
+            row.shares += sign * qty
+            if row.shares <= 1e-9:
+                await db.delete(row)
+    await db.commit()  # expires u; the audit row uses the id from the user dict
+    await create_audit_log(db, user_id=int(user["id"]), action="chat_change", entity=kind, data=change)
+
+
+async def apply_change(user: dict, db: Any, redis: Any, turn: str) -> dict:
+    pending = {slot: json.loads(raw) for slot, raw in (await redis.hgetall(_key(user))).items()}
+    ready = {slot: p["change"] for slot, p in pending.items() if p["turn"] != turn}
+    if not ready:
+        return {"error": "not saved: nothing is pending from an earlier message. Propose the change, show it, "
+                         "and wait for the user's reply" if not pending else
+                         "not saved: the user hasn't confirmed yet. Show the change and wait for their reply"}
+    saved, refused = [], []
+    for slot, change in ready.items():
+        await redis.hdel(_key(user), slot)
+        if change["kind"] == "trade":  # re-check against holdings now: a sale can't exceed what's held
+            recheck = await _check({**change, "fund": change.get("name") if "scheme_code" in change else None}, user, db)
+            if "error" in recheck:
+                await db.rollback()
+                refused.append({"change": change, "error": recheck["error"]})
+                continue
+        await _apply(change, user, db)
+        saved.append(change)
+    return {"saved": saved, "not_saved": refused, "plan_now": await my_plan(user, db)}
+
+
+async def discard_changes(user: dict, redis: Any) -> dict:
+    dropped = await redis.hlen(_key(user))
+    await redis.delete(_key(user))
+    return {"discarded": dropped}
