@@ -575,6 +575,33 @@ class TechnicalsResponse(BaseModel):
     notes: list[str]
 
 
+class LiveQuote(BaseModel):
+    ticker: str
+    name: str | None = None
+    price: float | None = None
+    previous_close: float | None = None
+    change_pct: float | None = None
+    as_of: datetime | None = Field(None, description="when the price is from (UTC)")
+    minutes_old: int | None = Field(None, description="over ~15: market closed or delayed, the last traded price")
+    quote: str | None = Field(None, description='"live at 11:42 IST" or "last traded at 15:29 IST on 02 Dec"')
+    live: bool = Field(..., description="false: no fresh quote right now, this is the last stored price")
+
+
+QUOTES_PER_HOUR = 600  # the stock page asks every 15 s while the market is open
+
+
+@router.get("/stocks/{ticker}/quote", response_model=LiveQuote)
+async def get_live_quote(ticker: str, current_user: CurrentUser, db: DBSession, redis: RedisClient) -> LiveQuote:
+    """The price right now (Yahoo's latest one-minute bar) and today's move; also updates the stored price."""
+    from app.services.live_quote import live_quote
+
+    await enforce_rate_limit(redis, f"quote:{current_user['id']}", QUOTES_PER_HOUR, 3600)
+    quote = await live_quote(db, ticker)
+    if "error" in quote:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, quote["error"])
+    return LiveQuote(**quote)
+
+
 @router.get("/stocks/{ticker}/history", response_model=PriceHistoryResponse)
 async def get_price_history(
     ticker: str,

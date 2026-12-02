@@ -17,11 +17,13 @@ import KeyNumbers from "@/components/stock/KeyNumbers"
 import YourPosition from "@/components/stock/YourPosition"
 import ResearchReport from "@/components/stock/ResearchReport"
 import { useResearch } from "@/hooks/useResearch"
+import { quotePrice, quoteTime, useLiveQuote } from "@/hooks/useLiveQuote"
 
 /** One stock: what it is and costs, the call, how risky it is, how it has moved, and the research behind it. */
 export default function StockDetail() {
     const ticker = (useParams().ticker || "").toUpperCase()
     const { data: report } = useResearch(ticker)
+    const { data: quote, open } = useLiveQuote(ticker)
 
     const { data: stock, isLoading } = useQuery({
         queryKey: ["stockMetadata", ticker],
@@ -62,12 +64,19 @@ export default function StockDetail() {
                         <WatchlistButton ticker={ticker} className="[&_svg]:size-5" />
                     </h1>
                     <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-                        <span className="text-4xl font-semibold tracking-tight tabular-nums text-foreground">{stock?.price ?? "—"}</span>
-                        <DayChange pct={stock?.change_pct} className="text-base" />
+                        <span className="text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+                            {quote?.price != null ? quotePrice(quote.price, ticker) : stock?.price ?? "—"}</span>
+                        <DayChange pct={quote?.price != null ? quote.change_pct : stock?.change_pct} className="text-base" />
+                        {quote?.live && open && (
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Live price">
+                                <span className="size-1.5 rounded-full bg-q-risk-low animate-pulse" aria-hidden="true" />Live
+                            </span>
+                        )}
                     </p>
                     <p className="text-xs text-muted-foreground">
                         Market cap {stock?.cap && stock.cap !== "N/A" ? stock.cap : "—"}
-                        {stock?.price_updated_at && ` · price from ${timeAgo(stock.price_updated_at)}`}
+                        {quote?.as_of ? ` · price as of ${quoteTime(quote.as_of)}${quote.live ? "" : " (no fresh quote right now)"}`
+                            : stock?.price_updated_at && ` · price from ${timeAgo(stock.price_updated_at)}`}
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2 text-sm">

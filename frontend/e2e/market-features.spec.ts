@@ -475,3 +475,25 @@ test('a stock page explains its key numbers in words', async ({ page }) => {
   await expect(numbers).toContainText('Moves about 0.8× as much as the market');
   await expect(page.getByRole('link', { name: 'Full risk breakdown' })).toHaveAttribute('href', '/risk/TCS.NS');
 });
+
+test('the stock page shows the live price, refreshing while the market is open', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/api/v1/market/status', route => route.fulfill({ json: {
+    vix: { value: 13, change_percent: 0, status: 'calm' }, alerts: [], us_market: null,
+    india_market: { name: 'India', index_name: 'NIFTY 50', index_value: 24000, index_change: '+0.1%', vix: 13, status: 'OPEN',
+      secondary_index_name: null, secondary_index_value: null, secondary_index_change: null },
+  } }));
+  let asked = 0;
+  await page.route('**/api/v1/stocks/EXAMPLE.NS/quote', route => {
+    asked += 1;
+    return route.fulfill({ json: { ticker: 'EXAMPLE.NS', name: 'Example Foods', price: 1234.5 + asked, previous_close: 1200,
+      change_pct: 3, as_of: '2030-01-02T04:15:00Z', live: true } });
+  });
+
+  await page.goto('/research/EXAMPLE.NS');
+  await expect(page.getByLabel('Live price')).toBeVisible();
+  await expect(page.getByText('price as of 09:45 IST')).toBeVisible();  // 04:15 UTC
+  const first = asked;
+  await expect(page.getByText(`₹1,${234 + first}.50`)).toBeVisible();
+  await expect(page.getByText(`₹1,${235 + first}.50`)).toBeVisible({ timeout: 20_000 });  // asked again ~15 s later
+});
