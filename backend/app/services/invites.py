@@ -1,7 +1,7 @@
 """Invite-only sign-up: single-use codes kept in Redis for a few days.
 
-Create one on the server:
-    docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python -m app.services.invites
+Create one on the server (`quantara-invite` there wraps this; see DEPLOY.md):
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend /app/.venv/bin/python -m app.services.invites
 It prints a /register?invite=... link for whoever should get an account.
 """
 
@@ -43,7 +43,7 @@ async def _main() -> None:
     finally:
         await redis.aclose()
     print(f"{settings.frontend_url.rstrip('/')}/register?invite={code}")
-    print(f"Works once, for {args.days} days.")
+    print(f"Works once, for {args.days} day{'' if args.days == 1 else 's'}.")
 
 
 if __name__ == "__main__":

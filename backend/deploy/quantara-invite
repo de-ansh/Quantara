@@ -1,0 +1,4 @@
+#!/bin/sh
+# Prints a single-use sign-up link (DEPLOY.md, "Inviting someone"). Options: --days N, --note TEXT.
+cd /home/ubuntu/Quantara/backend && exec docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T backend /app/.venv/bin/python -m app.services.invites "$@"
