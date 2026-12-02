@@ -7,12 +7,15 @@ Pending changes live on the server: the next turn's conversation is only the vis
 """
 
 import json
+from datetime import date, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 from openai.types.chat import ChatCompletionToolParam
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from app.models.mutual_fund import MutualFund
 from app.models.portfolio import Portfolio, PortfolioFund, PortfolioPosition
 from app.models.user import User
 
@@ -31,11 +34,15 @@ TOOLS: list[ChatCompletionToolParam] = [
                        "user the summary and ask them to confirm. A new proposal for the same thing replaces "
                        "the pending one. kind and its fields: monthly_sip {amount}; "
                        "target_mix {equity, debt, gold, cash} in % adding to 100; risk_profile {risk_level, "
-                       "volatility_tolerance?, horizon_months?}; trade {side, quantity, ticker for a stock or "
+                       "volatility_tolerance?, horizon_months?}; sip_fund {asset_class, fund (a mutual fund's name) or "
+                       "reset: true}: the fund that class's monthly SIP goes into instead of what is held; "
+                       "trade {side, quantity, ticker for a stock or "
                        "fund for a held mutual fund's name, price? (default: latest), portfolio? (name, needed "
                        "when there is more than one)}.",
         "parameters": {"type": "object", "properties": {
-            "kind": {"type": "string", "enum": ["monthly_sip", "target_mix", "risk_profile", "trade"]},
+            "kind": {"type": "string", "enum": ["monthly_sip", "target_mix", "risk_profile", "sip_fund", "trade"]},
+            "asset_class": {"type": "string", "enum": ["equity", "debt", "gold", "cash"]},
+            "reset": {"type": "boolean"},
             "amount": {"type": "number"},
             "equity": {"type": "number"}, "debt": {"type": "number"},
             "gold": {"type": "number"}, "cash": {"type": "number"},
@@ -61,13 +68,14 @@ TOOLS: list[ChatCompletionToolParam] = [
 
 PROMPT = """
 Changing things for the user:
-- You can change the monthly SIP amount, the target asset mix, the risk profile, and record a trade the \
-user made (a buy or sell of a stock, or of a mutual fund they already hold). Use propose_change, show the \
+- You can change the monthly SIP amount, the target asset mix, the risk profile, which fund an asset \
+class's SIP goes into (sip_fund; reset: true goes back to splitting it across what they hold), and record a \
+trade the user made (a buy or sell of a stock, or of a mutual fund they already hold). Use propose_change, show the \
 summary it returns in one or two lines, and ask the user to confirm. Call apply_change only after they \
 say yes in their next message; if they say no, call discard_changes.
 - After applying, say what changed and the 2-3 plan steps that moved because of it.
-- Only these four kinds of change exist. If the user asks for anything else (for example which fund the \
-plan buys, skipping a step, or editing the plan directly), say plainly that you can't change that yet and \
+- Only these kinds of change exist. If the user asks for anything else (for example skipping a step or \
+editing the plan directly), say plainly that you can't change that yet and \
 what they can do instead; never propose a different change in its place. If propose_change says there is \
 nothing to change, tell the user it is already set that way.
 - Use my_plan when the user asks what to do this month or what their plan is."""
@@ -79,6 +87,8 @@ def _key(user: dict) -> str:
 
 def _slot(change: dict) -> str:
     """What a change is about; a newer proposal for the same thing replaces the older one."""
+    if change["kind"] == "sip_fund":
+        return f"sip_fund:{change['asset_class']}"
     if change["kind"] != "trade":
         return str(change["kind"])
     return f"trade:{change['portfolio_id']}:{change.get('ticker') or change.get('scheme_code')}"
@@ -145,6 +155,53 @@ async def _check_trade(args: dict, user: dict, db: Any) -> dict:
             "side": side, "quantity": qty, "price": price, "held_before": held}
 
 
+async def _find_fund(db: Any, user: dict, text: str) -> MutualFund | str:
+    """The scheme the user means: every word in its name, a live NAV; one they hold, else the Direct Growth plan."""
+    words = [w for w in text.replace("-", " ").split() if len(w) > 1]
+    if not words:
+        return "name the fund"
+    q = select(MutualFund).where(MutualFund.nav_date >= date.today() - timedelta(days=30))
+    for w in words:
+        q = q.where(MutualFund.name.ilike(f"%{w}%"))
+    hits: list[MutualFund] = list((await db.execute(q.limit(50))).scalars().all())
+    held = {f.scheme_code for p in (await db.execute(select(Portfolio).where(Portfolio.user_id == int(user["id"])))).scalars()
+            for f in p.funds}
+    for pick in ([f for f in hits if f.scheme_code in held],
+                 [f for f in hits if "direct" in f.name.lower() and "growth" in f.name.lower()
+                  and "idcw" not in f.name.lower()]):
+        if len(pick) == 1:
+            return pick[0]
+    if not hits:
+        return f"no fund with a current NAV matches {text!r}"
+    names = sorted({f.name for f in hits})[:6]
+    return "more than one fund matches; ask which: " + "; ".join(names)
+
+
+async def _check_sip_fund(args: dict, user: dict, db: Any) -> dict:
+    from app.services.portfolio_balance import CLASSES, asset_class
+
+    cls = args.get("asset_class")
+    if cls not in CLASSES:
+        return {"error": "asset_class must be equity, debt, gold or cash"}
+    u = await db.get(User, int(user["id"]))
+    current = (u.sip_funds or {}).get(cls)
+    before = (await db.get(MutualFund, int(current))).name if current else None
+    if args.get("reset"):
+        if not current:
+            return {"error": f"no fund is chosen for {cls}; the SIP is already split across what they hold"}
+        return {"kind": "sip_fund", "asset_class": cls, "scheme_code": None, "name": None, "before": before}
+    fund = await _find_fund(db, user, str(args.get("fund") or ""))
+    if isinstance(fund, str):
+        return {"error": fund}
+    kind = asset_class(SimpleNamespace(name=fund.name, sector=fund.category))  # type: ignore[arg-type]
+    if kind != cls:
+        return {"error": f"{fund.name} is {'an' if kind[0] in 'aeiou' else 'a'} {kind} fund, not {cls}"}
+    if current and int(current) == fund.scheme_code:
+        return {"error": f"{fund.name} is already the {cls} fund; nothing to change"}
+    return {"kind": "sip_fund", "asset_class": cls, "scheme_code": fund.scheme_code, "name": fund.name,
+            "category": fund.category, "before": before}
+
+
 async def _check(args: dict, user: dict, db: Any) -> dict:
     """The change as it would be saved, or {"error": ...}."""
     from app.api.v1.portfolio import TargetMix, get_target_mix
@@ -186,6 +243,8 @@ async def _check(args: dict, user: dict, db: Any) -> dict:
             return {"error": "the risk profile is already exactly that; nothing to change"}
         return {"kind": kind, "risk_level": level, "volatility_tolerance": float(tol), "horizon_months": int(horizon),
                 "before": {k: user.get(k) for k in ("risk_level", "volatility_tolerance", "investment_horizon")}}
+    if kind == "sip_fund":
+        return await _check_sip_fund(args, user, db)
     if kind == "trade":
         checked = await _check_trade(args, user, db)
         return checked if "error" in checked else {"kind": kind, **checked}
@@ -213,6 +272,11 @@ async def _apply(change: dict, user: dict, db: Any) -> None:
         u.retirement_goal = {**u.retirement_goal, "monthly_now": change["amount"]}
     elif kind == "target_mix":
         u.target_mix = {k: change[k] for k in ("equity", "debt", "gold", "cash", "max_stock", "max_sector")}
+    elif kind == "sip_fund":
+        choices = {k: v for k, v in (u.sip_funds or {}).items() if k != change["asset_class"]}
+        if change["scheme_code"]:
+            choices[change["asset_class"]] = change["scheme_code"]
+        u.sip_funds = choices or None
     elif kind == "risk_profile":
         u.risk_level, u.volatility_tolerance, u.investment_horizon = (
             change["risk_level"], change["volatility_tolerance"], change["horizon_months"])

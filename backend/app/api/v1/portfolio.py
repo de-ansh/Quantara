@@ -618,6 +618,7 @@ class SipHolding(BaseModel):
     years: int | None = None
     peers: str | None = Field(None, description="who it's compared with")
     overlap: str | None = Field(None, description="a fund much like another you hold: which, and how alike")
+    chosen: bool = Field(False, description="the fund you chose for this class; it takes the class's whole SIP")
 
 
 class SipClass(BaseModel):
@@ -756,14 +757,25 @@ async def get_sip_plan(
                              TrackRecord(f.return_3y_pct or 0, found[1], 3, f"{group} funds") if found else None)
                 for f in best]
 
+    user = await db.get(User, int(current_user["id"]))
+    chosen = {c: await db.get(MutualFund, int(code)) for c, code in ((user.sip_funds or {}) if user else {}).items()}
+
+    def sip_class(line: SipLine) -> SipClass:
+        out = SipClass(asset_class=line.asset_class, target_pct=line.target_pct, amount=line.amount,
+                       picks=[_sip_holding(p.code, p.kind, p.name, p.amount, p.record).model_copy(
+                           update={"overlap": alike.get(p.code)}) for p in line.picks],
+                       skipped=[_sip_holding(p.code, p.kind, p.name, 0, p.record) for p in line.skipped],
+                       suggestions=suggestions(line))
+        if fund := chosen.get(line.asset_class):  # your pick replaces the split across what you hold
+            code = str(fund.scheme_code)
+            out.picks = [_sip_holding(code, "fund", fund.name, line.amount, records.get(code)).model_copy(
+                update={"chosen": True, "overlap": alike.get(code)})]
+            out.suggestions = []
+        return out
+
     return SipPlan(
         monthly=monthly, years=years, target=TargetMix(**vars(target)), basis=basis,
-        classes=[SipClass(asset_class=line.asset_class, target_pct=line.target_pct, amount=line.amount,
-                          picks=[_sip_holding(p.code, p.kind, p.name, p.amount, p.record).model_copy(
-                              update={"overlap": alike.get(p.code)}) for p in line.picks],
-                          skipped=[_sip_holding(p.code, p.kind, p.name, 0, p.record) for p in line.skipped],
-                          suggestions=suggestions(line))
-                 for line in sip_plan(holdings, target, monthly, look, records)],
+        classes=[sip_class(line) for line in sip_plan(holdings, target, monthly, look, records)],
     )
 
 
@@ -898,10 +910,13 @@ async def get_action_plan(
         for c in sip.classes:
             if c.amount < 1:
                 continue
-            picks = [p for p in c.picks if p.code not in no_buy]
+            picks = [p for p in c.picks if p.code not in no_buy or p.chosen]  # your own pick stays, flagged or not
             kept = sum(p.amount for p in picks)
             steps += [PlanStep(action="buy", kind=p.kind, code=p.code, name=p.name, amount=round(p.amount * c.amount / kept),
-                               where=held_in.get(p.code, []), why=f"{c.asset_class}, this month's SIP")
+                               where=held_in.get(p.code, []),
+                               why=f"{c.asset_class}, this month's SIP" + (
+                                   ", the fund you chose" + ("; it's also on your review list" if p.code in no_buy else "")
+                                   if p.chosen else ""))
                       for p in picks if kept and p.amount * c.amount / kept >= 1]
             if not picks:
                 best = c.suggestions[0] if c.suggestions else None

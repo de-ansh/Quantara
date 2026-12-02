@@ -225,6 +225,7 @@ export interface SipHolding {
     years: number | null;
     peers: string | null; // who it's compared with
     overlap?: string | null; // a fund much like another you hold
+    chosen?: boolean; // the fund you chose for this class (through the assistant); takes the whole class
 }
 
 /** Where a monthly retirement SIP goes across your target mix and the funds you hold (under the balance key, so a
