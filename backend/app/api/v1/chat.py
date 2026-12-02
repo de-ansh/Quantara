@@ -54,13 +54,22 @@ Don't repeat that elsewhere.
 numbers. No headings, tables or links.
 - Tickers: Yahoo form (TCS.NS for NSE, SYMBOL.BO for BSE, plain for US). A bare symbol is looked up on \
 NSE first, then BSE, then US; say which listing you used. Use find_ticker when the user names a company \
-or a symbol could mean more than one listing.""" + chat_actions.PROMPT
+or a symbol could mean more than one listing.
+- A company named in passing ("what about Swiggy?") is a request for its details: look it up.
+- Prices: give the price with the quote field's own words ("live at 11:42 IST" or "last traded at 15:29 IST on \
+02 Dec"); never say "currently" or "right now" for a "last traded" quote, and don't convert as_of yourself.""" + chat_actions.PROMPT
 
 TOOLS: list[ChatCompletionToolParam] = [
     {"type": "function", "function": {
         "name": "stock_snapshot",
         "description": "Everything Quantara shows for one stock: price and fundamentals, 1-month/1-year "
                        "price moves, risk breakdown and stress scenarios, verdict, research report, signals.",
+        "parameters": {"type": "object", "properties": {"ticker": {"type": "string"}}, "required": ["ticker"]},
+    }},
+    {"type": "function", "function": {
+        "name": "live_price",
+        "description": "A stock's price right now, today's move and the time of the quote. Use it for price "
+                       "or \"how is it doing now\" questions; stock_snapshot already includes it.",
         "parameters": {"type": "object", "properties": {"ticker": {"type": "string"}}, "required": ["ticker"]},
     }},
     {"type": "function", "function": {
@@ -141,6 +150,7 @@ async def stock_snapshot(ticker: str, user: dict, db: Any) -> dict:
     from app.api.v1.risk import get_stock_risk_analysis
     from app.models.research import ResearchReport
     from app.models.signal import Signal
+    from app.services.live_quote import live_quote
     from app.services.stock_lookup import resolve_ticker
 
     ticker = await resolve_ticker(db, ticker) or ticker.strip().upper()  # "ITC" means ITC.NS, not a US symbol
@@ -149,7 +159,8 @@ async def stock_snapshot(ticker: str, user: dict, db: Any) -> dict:
     if item is None:
         return {"error": f"{ticker} is not a listed security; try find_ticker"}
 
-    snap: dict[str, Any] = {"stock": item.model_dump(exclude={"status", "signal"}, mode="json")}
+    snap: dict[str, Any] = {"stock": item.model_dump(exclude={"status", "signal"}, mode="json"),
+                            "live_quote": await live_quote(db, ticker)}
     history = (await get_price_history(ticker, user, range="1Y")).points
     if history:
         closes = [p.close for p in history]
@@ -215,6 +226,10 @@ async def my_holdings(user: dict, db: Any) -> dict:
 async def _run_tool(name: str, args: dict, user: dict, db: Any, redis: Any, turn: str) -> dict:
     if name == "stock_snapshot" and args.get("ticker"):
         return await stock_snapshot(str(args["ticker"]), user, db)
+    if name == "live_price" and args.get("ticker"):
+        from app.services.live_quote import live_quote
+
+        return await live_quote(db, str(args["ticker"]))
     if name == "find_ticker" and args.get("query"):
         return await find_ticker(str(args["query"]), user, db)
     if name == "my_holdings":
