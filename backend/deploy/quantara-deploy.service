@@ -1,0 +1,11 @@
+# Installed by DEPLOY.md ("Auto deploy"). Runs one deploy check; the timer repeats it.
+[Unit]
+Description=Deploy Quantara when main moves
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/Quantara/backend/deploy/autodeploy.sh
+TimeoutStartSec=30min

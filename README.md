@@ -306,6 +306,8 @@ Sign-in keeps the access token in memory and the refresh token in an `HttpOnly; 
 
 The UI's origin must also be listed in `CORS_ORIGINS`.
 
+To run it on a server with HTTPS (UI and API on one domain behind Caddy), see [backend/DEPLOY.md](backend/DEPLOY.md).
+
 ## 🧪 Testing
 
 ### Backend Tests
