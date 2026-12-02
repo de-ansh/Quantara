@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     slack_users: str = ""
     # Public URL of the web UI, used to build password-reset links
     frontend_url: str = "http://localhost:5173"
+    # Sign-up needs a single-use invite link (python -m app.services.invites); false lets anyone register
+    invite_only: bool = True
 
     # Sentry DSN for error monitoring (unset: off)
     sentry_dsn: str | None = None

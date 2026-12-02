@@ -77,6 +77,14 @@ async def _sec_unavailable(self: object, request: httpx.Request) -> httpx.Respon
 
 
 @pytest.fixture(autouse=True)
+def _open_sign_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tests register freely; test_invites.py turns invite-only back on."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "invite_only", False)
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
     """Tests must not depend on Yahoo, SEC or OpenAI being reachable."""
     import curl_cffi.requests

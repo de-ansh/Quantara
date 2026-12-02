@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import AuthLayout, { AuthError, AuthField } from "@/components/AuthLayout"
 import { Button } from "@/components/ui/button"
 import { api, apiErrorDetail } from "@/lib/api"
@@ -8,6 +8,7 @@ import type { User as AuthUser } from "@/types"
 
 export default function Register() {
     const { login } = useAuth()
+    const invite = useSearchParams()[0].get("invite") ?? ""  // from the invite link: sign-up is by invitation
     const [formData, setFormData] = useState({
         email: "",
         password: "",
@@ -30,7 +31,8 @@ export default function Register() {
         try {
             const { data } = await api.post<{ access_token: string }>("/auth/register", {
                 email: formData.email,
-                password: formData.password
+                password: formData.password,
+                invite: invite || undefined,
             })
 
             // Token isn't stored yet, so pass it explicitly to fetch the real profile
@@ -55,7 +57,8 @@ export default function Register() {
     }
 
     return (
-        <AuthLayout title="Create an account" description="Everything you save stays private to your account.">
+        <AuthLayout title="Create an account" description={invite ? "Everything you save stays private to your account."
+            : "Sign-up is by invitation: open the invite link you were sent."}>
             <form onSubmit={handleRegister} className="space-y-4">
                 <AuthField id="email" name="email" label="Email" type="email" autoComplete="email" placeholder="you@example.com"
                     value={formData.email} onChange={handleChange} required />
