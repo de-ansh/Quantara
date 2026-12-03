@@ -1,117 +1,54 @@
 import * as React from "react"
-
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const Table = React.forwardRef<
-  HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
-    <table
-      ref={ref}
-      className={cn("w-full caption-bottom text-sm", className)}
-      {...props}
-    />
-  </div>
-))
-Table.displayName = "Table"
+/** Data tables. Numbers right-aligned in tabular figures; a sticky first column keeps the name in view when a wide
+ *  table scrolls sideways; sortable headers announce their order. Wrap the <table> in <Table> for the scroll box. */
+export function Table({ className, children, label, ...props }: React.TableHTMLAttributes<HTMLTableElement> & { label?: string }) {
+    return (
+        <div className="relative w-full overflow-x-auto" role={label ? "region" : undefined} aria-label={label} tabIndex={label ? 0 : undefined}>
+            <table className={cn("w-full border-collapse text-sm", className)} {...props}>{children}</table>
+        </div>
+    )
+}
 
-const TableHeader = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
-))
-TableHeader.displayName = "TableHeader"
+export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
+    return <thead className={cn("border-b border-border text-xs text-muted-foreground", className)} {...props} />
+}
 
-const TableBody = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn("[&_tr:last-child]:border-0", className)}
-    {...props}
-  />
-))
-TableBody.displayName = "TableBody"
+export function TBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
+    return <tbody className={cn("divide-y divide-border/70", className)} {...props} />
+}
 
-const TableFooter = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tfoot
-    ref={ref}
-    className={cn(
-      "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-      className
-    )}
-    {...props}
-  />
-))
-TableFooter.displayName = "TableFooter"
+export function Tr({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
+    return <tr className={cn("transition-colors hover:bg-muted/40", className)} {...props} />
+}
 
-const TableRow = React.forwardRef<
-  HTMLTableRowElement,
-  React.HTMLAttributes<HTMLTableRowElement>
->(({ className, ...props }, ref) => (
-  <tr
-    ref={ref}
-    className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
-      className
-    )}
-    {...props}
-  />
-))
-TableRow.displayName = "TableRow"
+type Align = "left" | "right" | "center"
+const ALIGN: Record<Align, string> = { left: "text-left", right: "text-right", center: "text-center" }
+const STICKY = "sticky left-0 z-[1] bg-card"
 
-const TableHead = React.forwardRef<
-  HTMLTableCellElement,
-  React.ThHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <th
-    ref={ref}
-    className={cn(
-      "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
-      className
-    )}
-    {...props}
-  />
-))
-TableHead.displayName = "TableHead"
+export type SortDir = "asc" | "desc" | null
 
-const TableCell = React.forwardRef<
-  HTMLTableCellElement,
-  React.TdHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <td
-    ref={ref}
-    className={cn("p-4 align-middle [&:has([role=checkbox])]:pr-0", className)}
-    {...props}
-  />
-))
-TableCell.displayName = "TableCell"
+export function Th({ className, align = "left", numeric, sticky, sort, onSort, children, ...props }: React.ThHTMLAttributes<HTMLTableCellElement> & {
+    align?: Align; numeric?: boolean; sticky?: boolean
+    /** This column's current sort, when the table is sorted by it. Pass onSort to make the header clickable. */
+    sort?: SortDir; onSort?: () => void
+}) {
+    const a = numeric ? "right" : align
+    const Icon = sort === "asc" ? ArrowUp : sort === "desc" ? ArrowDown : ChevronsUpDown
+    return (
+        <th scope="col" aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : onSort ? "none" : undefined}
+            className={cn("whitespace-nowrap px-3 py-2 font-medium first:pl-4 last:pr-4", ALIGN[a], sticky && STICKY, className)} {...props}>
+            {onSort ? (
+                <button type="button" onClick={onSort} className={cn("inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", a === "right" && "flex-row-reverse", sort && "text-foreground")}>
+                    {children}<Icon className={cn("size-3.5", !sort && "opacity-40")} aria-hidden="true" />
+                </button>
+            ) : children}
+        </th>
+    )
+}
 
-const TableCaption = React.forwardRef<
-  HTMLTableCaptionElement,
-  React.HTMLAttributes<HTMLTableCaptionElement>
->(({ className, ...props }, ref) => (
-  <caption
-    ref={ref}
-    className={cn("mt-4 text-sm text-muted-foreground", className)}
-    {...props}
-  />
-))
-TableCaption.displayName = "TableCaption"
-
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
+export function Td({ className, align = "left", numeric, sticky, ...props }: React.TdHTMLAttributes<HTMLTableCellElement> & { align?: Align; numeric?: boolean; sticky?: boolean }) {
+    return <td className={cn("px-3 py-2.5 align-middle first:pl-4 last:pr-4", ALIGN[numeric ? "right" : align], numeric && "whitespace-nowrap tabular-nums", sticky && STICKY, className)} {...props} />
 }

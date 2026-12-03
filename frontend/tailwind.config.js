@@ -54,6 +54,7 @@ module.exports = {
         'q-primary': "hsl(var(--primary))",
         'q-risk-high': "hsl(var(--q-risk))",
         'q-risk-low': "hsl(var(--q-positive))",
+        'q-warning': "hsl(var(--q-warning))",
         'q-surface': "hsl(var(--q-surface))",
         'q-border': "hsl(var(--q-border))",
       },
