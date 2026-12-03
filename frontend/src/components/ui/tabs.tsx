@@ -14,7 +14,8 @@ export function Tabs<V extends string>({ value, onValueChange, items, label, chi
             <RTabs.List aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]">
                 {items.map(t => (
                     <RTabs.Trigger key={t.value} value={t.value}
-                        ref={el => { if (el && t.value === value) el.scrollIntoView({ block: "nearest", inline: "nearest" }) }}
+                        // only the strip scrolls, so a tab set lower on a page never pulls the page down to it
+                        ref={el => { const list = el?.parentElement; if (el && list && t.value === value && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, el.offsetLeft - list.offsetLeft - 16) }}
                         className="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-sm">
                         {t.label}
                         {t.count != null && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{t.count}</span>}

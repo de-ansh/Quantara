@@ -1,22 +1,26 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import apiClient from "@/lib/api"
-import { useNavigate } from "react-router-dom"
-import {
-    Search,
-    ChevronDown,
-    Download,
-    List,
-    Grid,
-    Clock,
-    X,
-    Globe,
-} from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { ChevronLeft, ChevronRight, Clock, Download, Grid, List, Search, SlidersHorizontal, X } from "lucide-react"
 import { cn, timeAgo } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { exportToCsv } from "@/lib/export"
 import { cleanTickerDisplay, isIndianAsset, getMarketLabel } from "@/lib/currency"
+import { verdictTone } from "@/lib/tone"
+import PageHeader from "@/components/PageHeader"
+import Panel from "@/components/Panel"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Change } from "@/components/ui/data"
+import { Dialog, DialogClose, DialogTitle, DialogTrigger, SheetContent } from "@/components/ui/dialog"
+import { EmptyState, Notice, SkeletonRows } from "@/components/ui/feedback"
+import { Field, Input, SearchInput } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
+import { Slider } from "@/components/ui/slider"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Segmented } from "@/components/ui/tabs"
+import { Tip } from "@/components/ui/tooltip"
 import WatchlistButton from "@/components/WatchlistButton"
 import type { StockSearchItem } from "@/types/api"
 import DayChange from "@/components/DayChange"
@@ -86,26 +90,20 @@ const SORTS = [
     { value: "risk", label: "Risk (low first)" },
 ]
 
-const pctCell = (v: number | null | undefined) => {
-    if (v == null) return "—"
-    const shown = Number(v.toFixed(1)) // colour what is shown: -0.04 reads "0.0%", not a red "-0.0%"
-    return <span className={shown > 0 ? "text-green-500" : shown < 0 ? "text-red-500" : ""}>{shown > 0 ? "+" : ""}{(shown || 0).toFixed(1)}%</span>
-}
+const pct1 = (v: number | null | undefined) => (v == null ? "—" : `${v.toFixed(1)}%`)
 
 const riskTone = (risk: number | null) =>
-    risk == null ? "bg-muted/40 text-muted-foreground border-border" :
-        risk < 33.3 ? "bg-green-500/10 text-green-400 border-green-500/20" :
-            risk < 66.7 ? "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" :
-                "bg-red-500/10 text-red-400 border-red-500/20"
+    risk == null ? "neutral" : risk < 33.3 ? "positive" : risk < 66.7 ? "warning" : "negative"
 
 // Research-quality bands from the backend's to_search_item
 const signalTone = (signal: string) =>
-    signal === "Strong" || signal === "High" ? "text-green-500" :
-        signal === "Weak" ? "text-red-500" :
-            signal === "Neutral" ? "text-foreground" : "text-muted-foreground"
+    signal === "Strong" || signal === "High" ? "positive" : signal === "Weak" ? "negative" : "neutral"
+
+const MARKETS = [{ value: "india", label: "India" }, { value: "us", label: "US" }, { value: "all", label: "All" }] as const
+const SIGNALS = [{ key: "inflow", label: "Institutions buying" }, { key: "insider", label: "Insiders buying" }, { key: "sentiment", label: "Options or sentiment spike" }]
 
 export default function ResearchExplorer() {
-    const [view, setView] = useState("list")
+    const [view, setView] = useState<"list" | "grid">("list")
     const navigate = useNavigate()
 
     // Filter states
@@ -148,7 +146,6 @@ export default function ResearchExplorer() {
         setSelectedSignals(_signals ? _signals.split(",") : [])
     }
     const activeFundamentals = Object.entries(fundamentals).filter(([, v]) => v !== undefined && v.trim() !== "" && !Number.isNaN(Number(v)))
-    const [filtersOpen, setFiltersOpen] = useState(false)
     // Page resets whenever the filters change (derived during render, no effect needed)
     const filterKey = JSON.stringify([query, selectedMarket, peLimit, betaLimit, selectedSignals, activeFundamentals, sort])
     const [pageState, setPageState] = useState({ key: filterKey, page: 0 })
@@ -267,549 +264,231 @@ export default function ResearchExplorer() {
         )
     }
 
+    const filterCount = activeFundamentals.length + (peLimit < 50 ? 1 : 0) + (betaLimit < 2.0 ? 1 : 0) + selectedSignals.length
+    const stockLink = (ticker: string) => (
+        <Link to={`/research/${ticker}`} onClick={e => e.stopPropagation()} className="font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
+            {cleanTickerDisplay(ticker)}
+        </Link>
+    )
+    const priceCell = (row: StockSearchItem) => row.price === "N/A" && row.tracked === false
+        ? <span className="text-muted-foreground">Open to load</span>
+        : <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap"><span className="font-medium text-foreground">{row.price}</span><DayChange pct={row.change_pct} className="text-xs" /></span>
+
     return (
-        <div className="flex flex-col h-full overflow-hidden bg-background transition-colors">
-            <h1 className="sr-only">Find stocks</h1>
-            <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden">
-                {/* Sidebar: Filters (collapsible panel on phones) */}
-                <aside className={cn(
-                    "w-full md:w-72 border-b md:border-b-0 md:border-r border-border bg-card flex-col shrink-0 md:overflow-y-auto no-scrollbar",
-                    filtersOpen ? "flex" : "hidden md:flex"
-                )}>
-                    <div className="p-4 border-b border-border flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-foreground">Filters</h2>
-                        <button 
-                            onClick={handleResetAll}
-                            className="text-xs text-primary hover:underline font-medium"
-                        >
-                            Reset
-                        </button>
-                    </div>
+        <div className="mx-auto max-w-[1600px] space-y-4 p-4 md:p-6">
+            <PageHeader title="Find stocks" description="Screen Indian and US stocks by quality, growth, valuation, momentum and risk." />
 
-                    {/* Market / Exchange Filter */}
-                    <details className="border-b border-border group" open>
-                        <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted list-none transition-colors">
-                            <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                                <Globe className="size-3.5 text-primary" /> Market
-                            </span>
-                            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-4 pb-4 space-y-1.5">
-                            {[
-                                { key: "all" as const, label: "All markets", icon: "🌐" },
-                                { key: "india" as const, label: "India (NSE/BSE)", icon: "🇮🇳" },
-                                { key: "us" as const, label: "US (NYSE/NASDAQ)", icon: "🇺🇸" }
-                            ].map((m) => (
-                                <button
-                                    key={m.key}
-                                    type="button"
-                                    onClick={() => setSelectedMarket(m.key)}
-                                    className={cn(
-                                        "w-full flex items-center justify-between px-3 py-2 rounded text-xs transition-colors text-left",
-                                        selectedMarket === m.key
-                                            ? "bg-primary text-white font-bold"
-                                            : "hover:bg-muted text-muted-foreground"
-                                    )}
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <span>{m.icon}</span>
-                                        <span>{m.label}</span>
-                                    </span>
-                                    {selectedMarket === m.key && (
-                                        <span className="size-1.5 rounded-full bg-white animate-pulse" />
-                                    )}
-                                </button>
-                            ))}
+            <div className="flex flex-wrap items-center gap-2">
+                <SearchInput aria-label="Filter by name or ticker" value={query} onValueChange={setQuery} placeholder="Name or ticker…" className="w-full sm:w-64" />
+                <Segmented label="Market" value={selectedMarket} onValueChange={setSelectedMarket} items={[...MARKETS]} />
+                <Select aria-label="Sort by" value={sort || "ticker"} onValueChange={v => setSort(v === "ticker" ? "" : v)} className="w-48"
+                    options={SORTS.map(o => ({ value: o.value || "ticker", label: o.label }))} />
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" size="sm"><SlidersHorizontal aria-hidden="true" />Filters{filterCount > 0 && <Badge variant="info" className="ml-0.5 px-1.5">{filterCount}</Badge>}</Button>
+                    </DialogTrigger>
+                    <SheetContent aria-describedby={undefined}>
+                        <div className="border-b border-border px-5 py-4">
+                            <DialogTitle className="text-base">Filters</DialogTitle>
                         </div>
-                    </details>
-
-                    <details className="border-b border-border group" open>
-                        <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted list-none transition-colors">
-                            <span className="text-xs font-medium text-foreground">Fundamentals</span>
-                            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-4 pb-4 space-y-3">
-                            <form
-                                className="flex gap-1.5"
-                                onSubmit={e => { e.preventDefault(); if (screenName.trim()) saveScreen.mutate() }}
-                            >
-                                <input
-                                    aria-label="Name for this screen"
-                                    value={screenName}
-                                    maxLength={60}
-                                    onChange={e => setScreenName(e.target.value)}
-                                    placeholder="Save these filters as…"
-                                    className="h-8 flex-1 min-w-0 px-2 bg-background border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                                />
-                                <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!screenName.trim() || saveScreen.isPending}>Save</Button>
-                            </form>
-                            {saveScreen.isError && <p role="alert" className="text-[11px] text-q-risk-high">Could not save this screen.</p>}
-                            {savedScreens.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Saved screens">
-                                    {savedScreens.map(s => (
-                                        <span key={s.id} className="inline-flex items-center border border-primary/40 rounded-sm text-[11px]">
-                                            <button type="button" onClick={() => loadScreen(s)} className="px-2 py-1 hover:bg-muted">{s.name}</button>
-                                            <button type="button" aria-label={`Delete ${s.name}`} onClick={() => deleteScreen.mutate(s.id)} className="px-1 py-1 text-muted-foreground hover:text-foreground"><X className="size-3" /></button>
-                                        </span>
+                        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+                            <section className="space-y-3" aria-labelledby="f-fund">
+                                <h3 id="f-fund" className="text-sm font-semibold text-foreground">Fundamentals and technicals</h3>
+                                <div className="grid grid-cols-2 gap-3">
+                                    {FUNDAMENTALS.map(f => (
+                                        <Field key={f.key} label={<span className="text-xs font-normal text-muted-foreground">{f.label}</span>}>
+                                            <Input type="number" inputMode="decimal" step="any" placeholder="Any" className="h-8"
+                                                value={fundamentals[f.key] ?? ""} onChange={e => setFundamentals(prev => ({ ...prev, [f.key]: e.target.value }))} />
+                                        </Field>
                                     ))}
                                 </div>
-                            )}
-                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset screens">
-                                {PRESETS.map(p => (
-                                    <button
-                                        key={p.label}
-                                        type="button"
-                                        onClick={() => { setFundamentals(p.filters); setSort(p.sort) }}
-                                        className="text-[11px] px-2 py-1 border border-border rounded-sm hover:bg-muted hover:border-primary/50"
-                                    >
-                                        {p.label}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="grid grid-cols-2 gap-2">
-                                {FUNDAMENTALS.map(f => (
-                                    <label key={f.key} className="flex flex-col gap-1 text-[11px] text-muted-foreground">
-                                        {f.label}
-                                        <input
-                                            type="number"
-                                            inputMode="decimal"
-                                            step="any"
-                                            value={fundamentals[f.key] ?? ""}
-                                            onChange={e => setFundamentals(prev => ({ ...prev, [f.key]: e.target.value }))}
-                                            placeholder="Any"
-                                            className="h-8 px-2 bg-background border border-border rounded-sm text-xs text-foreground tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
-                                        />
-                                    </label>
-                                ))}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground">Covers the Nifty 500 and any stock you've opened. Ratios and returns from Yahoo, daily; ROCE and 3-year CAGR from annual statements, weekly; promoter holding from NSE filings, quarterly; RSI, moving averages, 52-week range and traded value from daily closes, refreshed once a day. Blank means no data, and that stock is left out of a filter.</p>
-                        </div>
-                    </details>
-
-                    <details className="border-b border-border group" open>
-                        <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted list-none transition-colors">
-                            <span className="text-xs font-medium text-foreground">Valuation Limits</span>
-                            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-4 pb-4 space-y-6">
-                            <div className="space-y-3">
-                                <div className="flex justify-between items-center text-[11px] tabular-nums">
-                                    <span className="text-muted-foreground/80">MAX P/E Ratio</span>
-                                    <span className="text-foreground font-bold">{peLimit === 50 ? "Any" : `${peLimit}.0x`}</span>
+                                <p className="text-xs text-muted-foreground">Covers the Nifty 500 and any stock you've opened. Ratios and returns from Yahoo, daily; ROCE and 3-year CAGR from annual statements, weekly; promoter holding from NSE filings, quarterly; RSI, moving averages, 52-week range and traded value from daily closes. Blank means no data, and that stock is left out of a filter.</p>
+                            </section>
+                            <section className="space-y-4" aria-labelledby="f-limits">
+                                <h3 id="f-limits" className="text-sm font-semibold text-foreground">Valuation and risk</h3>
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Max P/E</span><span className="font-medium tabular-nums">{peLimit === 50 ? "Any" : `${peLimit}x`}</span></div>
+                                    <Slider label="Max P/E" value={peLimit} onValueChange={setPeLimit} min={5} max={50} valueText={peLimit === 50 ? "Any" : `${peLimit} times earnings`} />
                                 </div>
-                                <input
-                                    type="range"
-                                    min="5"
-                                    max="50"
-                                    value={peLimit}
-                                    onChange={(e) => setPeLimit(Number(e.target.value))}
-                                    className="w-full h-[2px] bg-border appearance-none cursor-pointer accent-primary"
-                                />
-                            </div>
-                        </div>
-                    </details>
-
-                    <details className="border-b border-border group" open>
-                        <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted list-none transition-colors">
-                            <span className="text-xs font-medium text-foreground">Risk Limits</span>
-                            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-4 pb-4 space-y-6">
-                            <div className="space-y-3">
-                                <div className="flex justify-between items-center text-[11px] tabular-nums">
-                                    <span className="text-muted-foreground/80">MAX Beta</span>
-                                    <span className="text-foreground font-bold">{betaLimit === 2.0 ? "Any" : betaLimit.toFixed(2)}</span>
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Max beta</span><span className="font-medium tabular-nums">{betaLimit === 2.0 ? "Any" : betaLimit.toFixed(2)}</span></div>
+                                    <Slider label="Max beta" value={betaLimit} onValueChange={setBetaLimit} min={0.5} max={2.0} step={0.05} valueText={betaLimit === 2.0 ? "Any" : betaLimit.toFixed(2)} />
                                 </div>
-                                <input
-                                    type="range"
-                                    min="0.5"
-                                    max="2.0"
-                                    step="0.05"
-                                    value={betaLimit}
-                                    onChange={(e) => setBetaLimit(Number(e.target.value))}
-                                    className="w-full h-[2px] bg-border appearance-none cursor-pointer accent-primary"
-                                />
-                            </div>
+                            </section>
+                            <section className="space-y-2" aria-labelledby="f-signals">
+                                <h3 id="f-signals" className="text-sm font-semibold text-foreground">Signals</h3>
+                                {SIGNALS.map(sig => <Checkbox key={sig.key} label={sig.label} checked={selectedSignals.includes(sig.key)} onCheckedChange={() => handleSignalToggle(sig.key)} />)}
+                            </section>
+                            <section className="space-y-2" aria-labelledby="f-save">
+                                <h3 id="f-save" className="text-sm font-semibold text-foreground">Save this screen</h3>
+                                <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (screenName.trim()) saveScreen.mutate() }}>
+                                    <Input aria-label="Name for this screen" value={screenName} maxLength={60} onChange={e => setScreenName(e.target.value)} placeholder="Name…" className="h-8" />
+                                    <Button type="submit" size="sm" variant="outline" disabled={!screenName.trim()} loading={saveScreen.isPending}>Save</Button>
+                                </form>
+                                {saveScreen.isError && <Notice tone="error">Couldn't save this screen.</Notice>}
+                            </section>
                         </div>
-                    </details>
-
-                    <details className="border-b border-border group" open>
-                        <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted list-none transition-colors">
-                            <span className="text-xs font-medium text-foreground">Signals</span>
-                            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-4 pb-4 space-y-2">
-                            {[
-                                { key: "inflow", label: "Institutions buying" },
-                                { key: "insider", label: "Insider Buying" },
-                                { key: "sentiment", label: "Options/Sentiment Spike" }
-                            ].map((signal) => (
-                                <label key={signal.key} className="flex items-center gap-3 p-2 rounded hover:bg-muted cursor-pointer transition-colors">
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedSignals.includes(signal.key)}
-                                        onChange={() => handleSignalToggle(signal.key)}
-                                        className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0"
-                                    />
-                                    <span className="text-xs text-muted-foreground font-medium">{signal.label}</span>
-                                </label>
-                            ))}
+                        <div className="flex justify-between gap-2 border-t border-border px-5 py-3">
+                            <Button variant="ghost" size="sm" onClick={handleResetAll}>Reset all</Button>
+                            <DialogClose asChild><Button size="sm">Show {totalCount.toLocaleString("en-IN")} stocks</Button></DialogClose>
                         </div>
-                    </details>
-                </aside>
-
-                {/* Main Workspace */}
-                <main className="flex-1 flex flex-col min-w-0">
-                    {/* Results Top Bar */}
-                    <div className="min-h-14 py-2 border-b border-border px-3 md:px-6 flex flex-wrap items-center justify-between gap-2 bg-card/50 transition-colors">
-                        <div className="flex items-center gap-2 md:gap-4 flex-grow max-w-lg min-w-0">
-                            <button
-                                type="button"
-                                onClick={() => setFiltersOpen(o => !o)}
-                                aria-expanded={filtersOpen}
-                                className="md:hidden text-xs font-bold border border-border rounded-sm px-2 py-1 shrink-0"
-                            >
-                                Filters
-                            </button>
-                            <h2 className="text-sm font-semibold text-foreground select-none">
-                                {isLoading ? "Loading…" : `${totalCount.toLocaleString("en-IN")} stocks`}
-                            </h2>
-                            {stillLoading > 25 && (
-                                <span role="status" className="hidden lg:inline text-[11px] text-muted-foreground whitespace-nowrap" title="New stocks get their fundamentals and call over the next few hours">
-                                    Data still loading for {stillLoading.toLocaleString()} stocks
-                                </span>
-                            )}
-                            <span className="h-4 w-px bg-border" />
-                            <div className="relative flex-1 group">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <input
-                                    type="text"
-                                    placeholder="Filter by name or ticker"
-                                    value={query}
-                                    onChange={(e) => setQuery(e.target.value)}
-                                    className="w-full bg-muted/50 border border-border rounded pl-9 pr-4 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary transition-all text-foreground"
-                                />
-                            </div>
-                            <label className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
-                                Sort
-                                <select
-                                    value={sort}
-                                    onChange={e => setSort(e.target.value)}
-                                    className="h-7 bg-muted/50 border border-border rounded px-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                                >
-                                    {SORTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                </select>
-                            </label>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => handleExport(false)}
-                                className="flex items-center gap-2 px-3 py-1.5 border border-border hover:bg-muted rounded text-xs font-bold transition-colors text-foreground/80"
-                            >
-                                <Download className="size-3.5" />
-                                Export
-                            </button>
-                            <div className="flex border border-border rounded overflow-hidden">
-                                <button
-                                    onClick={() => setView("list")}
-                                    className={cn("p-1.5 transition-colors", view === "list" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted")}
-                                >
-                                    <List className="size-4" />
-                                </button>
-                                <button
-                                    onClick={() => setView("grid")}
-                                    className={cn("p-1.5 transition-colors", view === "grid" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted")}
-                                >
-                                    <Grid className="size-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Bulk Selection Bar */}
-                    {selectedTickers.length > 0 && (
-                        <div className="bg-primary/10 border-b border-primary/20 px-6 py-2.5 flex items-center justify-between text-xs tabular-nums shrink-0 animate-in fade-in">
-                            <div className="flex items-center gap-3">
-                                <span className="font-bold text-foreground">
-                                    {selectedTickers.length} of {results.length} Assets Selected
-                                </span>
-                                <button
-                                    onClick={() => setSelectedTickers([])}
-                                    className="text-muted-foreground hover:text-foreground underline text-[11px] flex items-center gap-1"
-                                >
-                                    <X className="size-3" /> Clear
-                                </button>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleExport(true)}
-                                    className="h-7 text-xs font-medium bg-background"
-                                >
-                                    <Download className="size-3 mr-1" />
-                                    Export Selected ({selectedTickers.length})
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={selectedTickers.length < 2 || selectedTickers.length > 4}
-                                    title="Select 2–4 stocks to compare side by side"
-                                    onClick={() => navigate(`/compare?tickers=${selectedTickers.join(",")}`)}
-                                    className="h-7 text-xs font-medium bg-background"
-                                >
-                                    Compare (2–4)
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={() => navigate(`/simulation?tickers=${selectedTickers.join(",")}`)}
-                                    className="h-7 text-xs font-medium"
-                                >
-                                    Simulate Selected
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-
-                    {dataFiltersOn && (
-                        <p role="note" className="px-6 py-2 text-xs text-muted-foreground border-b border-border bg-muted/30">
-                            These filters cover tracked stocks: every NSE share plus any other stock you've opened. Clear them to browse
-                            every {selectedMarket === "india" ? "Indian " : selectedMarket === "us" ? "US " : ""}listing.
-                        </p>
-                    )}
-
-                    {/* Results Content Area: List Table or Card Grid */}
-                    <div className="flex-1 overflow-auto no-scrollbar bg-background">
-                        {isLoading && results.length === 0 ? (
-                            <div className="h-64 flex items-center justify-center text-sm text-muted-foreground">
-                                FETCHING_DB_RECORDS...
-                            </div>
-                        ) : view === "grid" ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-6">
-                                {results.map((row) => {
-                                    const isSelected = selectedTickers.includes(row.ticker)
-                                    return (
-                                        <div
-                                            key={row.ticker}
-                                            onClick={() => navigate(`/research/${row.ticker}`)}
-                                            className={cn(
-                                                "bg-card border rounded-md p-4 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer flex flex-col justify-between space-y-3 relative group",
-                                                isSelected ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "border-border"
-                                            )}
-                                        >
-                                            <div className="flex items-start justify-between">
-                                                <div className="flex items-center gap-2.5">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isSelected}
-                                                        onChange={(e) => {
-                                                            e.stopPropagation()
-                                                            handleToggleSelect(row.ticker)
-                                                        }}
-                                                        onClick={(e) => e.stopPropagation()}
-                                                        className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0 cursor-pointer"
-                                                    />
-                                                    <div>
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="text-[15px] font-semibold text-foreground">{cleanTickerDisplay(row.ticker)}</span>
-                                                            <WatchlistButton ticker={row.ticker} />
-                                                            <span className={cn(
-                                                                "text-[10px] font-bold px-1 py-0.2 rounded border uppercase tabular-nums",
-                                                                isIndianAsset(row.ticker) ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                                                            )}>
-                                                                {row.exchange ?? getMarketLabel(row.ticker)}
-                                                            </span>
-                                                            {row.status !== "neutral" && (
-                                                                <span className={cn(
-                                                                    "text-[10px] font-bold tabular-nums px-1 py-0.2 rounded",
-                                                                    row.status === "up" ? "text-green-400 bg-green-500/10" : "text-rose-400 bg-rose-500/10"
-                                                                )}>
-                                                                    {row.status === "up" ? "▲" : "▼"}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <div className="text-[11px] text-muted-foreground truncate max-w-[140px] font-medium">
-                                                            {row.name || row.sector || "Equity Asset"}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <Badge
-                                                    variant="outline"
-                                                    className={cn(
-                                                        "text-[10px] tabular-nums font-bold px-1.5 py-0.5",
-                                                        riskTone(row.risk)
-                                                    )}
-                                                >
-                                                    RISK {row.risk == null ? "—" : Math.round(row.risk)}
-                                                </Badge>
-                                            </div>
-
-                                            <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums py-2 border-y border-border/40">
-                                                <div>
-                                                    <div className="text-muted-foreground text-[10px]">Price</div>
-                                                    <div className="font-bold text-foreground text-xs">{row.price === "N/A" && row.tracked === false ? "Open to load" : <>{row.price} <DayChange pct={row.change_pct} className="text-[11px]" /></>}</div>
-                                                </div>
-                                                <div className="text-right">
-                                                    <div className="text-muted-foreground text-[10px]">Market Cap</div>
-                                                    <div className="font-bold text-foreground text-xs">{row.cap}</div>
-                                                </div>
-                                                <div>
-                                                    <div className="text-muted-foreground text-[10px]">Signal</div>
-                                                    <div className={cn("font-bold truncate text-xs", signalTone(row.signal))}>
-                                                        {row.tracked === false ? "—" : row.signal}
-                                                    </div>
-                                                </div>
-                                                <div className="text-right">
-                                                    <div className="text-muted-foreground text-[10px]">Sector</div>
-                                                    <div className="font-bold text-foreground text-xs truncate">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></div>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => navigate(`/research/${row.ticker}`)}
-                                                    className="flex-1 h-7 text-xs font-medium border-border hover:bg-muted"
-                                                >
-                                                    Research
-                                                </Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => navigate(`/risk/${row.ticker}`)}
-                                                    className="flex-1 h-7 text-xs font-medium border-border hover:bg-muted"
-                                                >
-                                                    Risk
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        ) : (
-                            <table className="w-full border-collapse text-left">
-                                <thead className="sticky top-0 bg-card z-10 transition-colors">
-                                    <tr className="border-b border-border">
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground w-12">
-                                            <input
-                                                type="checkbox"
-                                                checked={results.length > 0 && selectedTickers.length === results.length}
-                                                onChange={handleSelectAll}
-                                                className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0 cursor-pointer"
-                                            />
-                                        </th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Stock</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Price</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Market cap</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Buy / Hold / Weak numbers, from the stock's numbers; open the stock for the full call">Verdict</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">ROE</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">ROCE</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Change in promoter holding from the previous quarter">Promoter change</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">1-year return</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="14-day RSI: above 70 overbought, below 30 oversold">RSI</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Price vs its 52-week high">From 52-wk high</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground" title="Traded value in the last session">Traded</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Risk</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Signals</th>
-                                        <th className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-muted-foreground">Sector</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border tabular-nums text-xs">
-                                    {results.map((row, i: number) => (
-                                        <tr 
-                                            key={i} 
-                                            onClick={() => navigate(`/research/${row.ticker}`)}
-                                            className={cn(
-                                                "hover:bg-muted/30 transition-colors group cursor-pointer",
-                                                selectedTickers.includes(row.ticker) && "bg-primary/5"
-                                            )}
-                                        >
-                                            <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedTickers.includes(row.ticker)}
-                                                    onChange={() => handleToggleSelect(row.ticker)}
-                                                    className="size-3.5 rounded-sm bg-background border-border text-primary focus:ring-0 cursor-pointer"
-                                                />
-                                            </td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-foreground">
-                                                <div className="flex items-center gap-2">
-                                                    <span>{cleanTickerDisplay(row.ticker)}</span>
-                                                    <span className={cn(
-                                                        "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tabular-nums",
-                                                        isIndianAsset(row.ticker) ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                                                    )}>
-                                                        {row.exchange ?? getMarketLabel(row.ticker)}
-                                                    </span>
-                                                    <WatchlistButton ticker={row.ticker} />
-                                                </div>
-                                                <div className="text-[11px] font-sans font-medium text-muted-foreground truncate max-w-[260px]">{row.name}</div>
-                                            </td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-foreground/90 font-bold">
-                                                {row.price === "N/A" && row.tracked === false
-                                                    ? <span className="font-sans font-normal text-muted-foreground">Open to load</span>
-                                                    : <>{row.price} <DayChange pct={row.change_pct} className="text-[11px] ml-1" /></>}
-                                            </td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.cap}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap">{row.call ? <span className={cn("font-bold", row.call === "Buy" ? "text-green-500" : row.call === "Avoid" ? "text-slate-500" : "text-amber-500")}>{dataCallLabel(row.call)}</span> : "—"}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.roe_pct == null ? "—" : `${row.roe_pct.toFixed(1)}%`}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.roce_pct == null ? "—" : `${row.roce_pct.toFixed(1)}%`}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap">{row.promoter_change_pp == null ? "—" : <span className={row.promoter_change_pp > 0 ? "text-green-500" : row.promoter_change_pp < 0 ? "text-red-500" : ""}>{row.promoter_change_pp > 0 ? "+" : ""}{row.promoter_change_pp.toFixed(2)} pts</span>}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap">{pctCell(row.return_1y_pct)}</td>
-                                            <td className={cn("px-6 py-4", row.rsi_14 == null ? "text-muted-foreground" : row.rsi_14 >= 70 ? "text-red-500" : row.rsi_14 <= 30 ? "text-green-500" : "text-muted-foreground")}>{row.rsi_14 == null ? "—" : Math.round(row.rsi_14)}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.from_high_52w_pct == null ? "—" : `${row.from_high_52w_pct.toFixed(1)}%`}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.turnover_1d == null ? "—" : traded(row.turnover_1d, row.ticker)}</td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap">
-                                                <span className={cn(
-                                                    "px-2 py-0.5 rounded border",
-                                                    riskTone(row.risk)
-                                                )}>
-                                                    {row.risk == null ? "—" : Math.round(row.risk)}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap">
-                                                <span className={cn("font-bold", signalTone(row.signal))}>
-                                                    {row.tracked === false ? "—" : row.signal}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        )}
-                    </div>
-
-                    {totalCount > PAGE_SIZE && (
-                        <nav aria-label="Results pages" className="flex items-center justify-between pt-4 text-xs tabular-nums">
-                            <span className="text-muted-foreground">
-                                {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} of {totalCount}
-                            </span>
-                            <div className="flex gap-2">
-                                <button type="button" onClick={() => setPage(page - 1)} disabled={page === 0}
-                                    className="px-3 py-1.5 border border-border rounded-sm hover:bg-muted disabled:opacity-40">
-                                    Prev
-                                </button>
-                                <button type="button" onClick={() => setPage(page + 1)} disabled={(page + 1) * PAGE_SIZE >= totalCount}
-                                    className="px-3 py-1.5 border border-border rounded-sm hover:bg-muted disabled:opacity-40">
-                                    Next
-                                </button>
-                            </div>
-                        </nav>
-                    )}
-                </main>
+                    </SheetContent>
+                </Dialog>
+                <div className="ml-auto flex items-center gap-2">
+                    <Segmented label="View" value={view} onValueChange={setView}
+                        items={[{ value: "list", label: <><List className="size-4" aria-hidden="true" /><span className="sr-only">Table</span></> }, { value: "grid", label: <><Grid className="size-4" aria-hidden="true" /><span className="sr-only">Cards</span></> }]} />
+                    <Button variant="outline" size="sm" onClick={() => handleExport(false)} disabled={results.length === 0}><Download aria-hidden="true" />Export</Button>
+                </div>
             </div>
 
-            <footer className="h-8 flex items-center border-t border-border bg-card px-6 shrink-0 z-20 transition-colors">
-                <div className="flex-1 flex items-center justify-between gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                        <Clock className="size-3" /> Prices updated: {latestPriceAt ? timeAgo(latestPriceAt) : "—"}
-                    </span>
-                    <p className="truncate hidden lg:block">Research insights only. Not investment advice.</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-medium text-muted-foreground">Quick screens</span>
+                <div role="group" aria-label="Preset screens" className="contents">
+                    {PRESETS.map(p => <Button key={p.label} variant="outline" size="xs" onClick={() => { setFundamentals(p.filters); setSort(p.sort) }}>{p.label}</Button>)}
                 </div>
-            </footer>
+                {savedScreens.length > 0 && (
+                    <div role="group" aria-label="Saved screens" className="contents">
+                        {savedScreens.map(s => (
+                            <span key={s.id} className="inline-flex items-center rounded-md border border-primary/40 bg-primary/5">
+                                <Button variant="ghost" size="xs" className="text-primary" onClick={() => loadScreen(s)}>{s.name}</Button>
+                                <Button variant="ghost" size="icon-sm" className="size-6" aria-label={`Delete ${s.name}`} onClick={() => deleteScreen.mutate(s.id)}><X aria-hidden="true" /></Button>
+                            </span>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {dataFiltersOn && (
+                <Notice tone="info">
+                    These filters cover tracked stocks: every NSE share plus any other stock you've opened. Clear them to browse
+                    every {selectedMarket === "india" ? "Indian " : selectedMarket === "us" ? "US " : ""}listing.
+                </Notice>
+            )}
+
+            {selectedTickers.length > 0 && (
+                <div role="region" aria-label="Selected stocks" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
+                    <span className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">{selectedTickers.length} selected</span>
+                        <Button variant="link" size="xs" onClick={() => setSelectedTickers([])}>Clear</Button>
+                    </span>
+                    <span className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" onClick={() => handleExport(true)}><Download aria-hidden="true" />Export {selectedTickers.length}</Button>
+                        <Tip label="Select 2 to 4 stocks to compare side by side">
+                            <span><Button variant="outline" size="sm" disabled={selectedTickers.length < 2 || selectedTickers.length > 4}
+                                onClick={() => navigate(`/compare?tickers=${selectedTickers.join(",")}`)}>Compare</Button></span>
+                        </Tip>
+                        <Button size="sm" onClick={() => navigate(`/simulation?tickers=${selectedTickers.join(",")}`)}>Simulate</Button>
+                    </span>
+                </div>
+            )}
+
+            <Panel id="screener-results" title={isLoading ? "Stocks" : `${totalCount.toLocaleString("en-IN")} stocks`}
+                description={stillLoading > 25 ? `Data still loading for ${stillLoading.toLocaleString("en-IN")} newly tracked stocks; their calls arrive over the next few hours.` : undefined}>
+                {isLoading && results.length === 0 ? <SkeletonRows rows={8} />
+                    : results.length === 0 ? (
+                        <EmptyState icon={Search} title="No stocks match" action={<Button variant="outline" size="sm" onClick={handleResetAll}>Reset filters</Button>}>
+                            Loosen a filter or clear the search.
+                        </EmptyState>
+                    ) : view === "grid" ? (
+                        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            {results.map(row => (
+                                <article key={row.ticker} aria-label={cleanTickerDisplay(row.ticker)}
+                                    className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/50", selectedTickers.includes(row.ticker) ? "border-primary bg-primary/5" : "border-border")}>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                                <Checkbox aria-label={`Select ${cleanTickerDisplay(row.ticker)}`} checked={selectedTickers.includes(row.ticker)} onCheckedChange={() => handleToggleSelect(row.ticker)} />
+                                                {stockLink(row.ticker)}
+                                                <Badge>{row.exchange ?? getMarketLabel(row.ticker)}</Badge>
+                                                <WatchlistButton ticker={row.ticker} />
+                                            </div>
+                                            <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.name || row.sector || "—"}</p>
+                                        </div>
+                                        <Badge variant={riskTone(row.risk)}>Risk {row.risk == null ? "—" : Math.round(row.risk)}</Badge>
+                                    </div>
+                                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border/60 py-2.5 text-xs">
+                                        <div><dt className="text-muted-foreground">Price</dt><dd className="mt-0.5">{priceCell(row)}</dd></div>
+                                        <div className="text-right"><dt className="text-muted-foreground">Market cap</dt><dd className="mt-0.5 font-medium tabular-nums">{row.cap}</dd></div>
+                                        <div><dt className="text-muted-foreground">Verdict</dt><dd className="mt-0.5">{row.call ? <Badge variant={verdictTone(row.call)}>{dataCallLabel(row.call)}</Badge> : "—"}</dd></div>
+                                        <div className="text-right"><dt className="text-muted-foreground">Sector</dt><dd className="mt-0.5 truncate">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></dd></div>
+                                    </dl>
+                                    <div className="flex gap-2">
+                                        <Button asChild variant="outline" size="xs" className="flex-1"><Link to={`/research/${row.ticker}`}>Research</Link></Button>
+                                        <Button asChild variant="outline" size="xs" className="flex-1"><Link to={`/risk/${row.ticker}`}>Risk</Link></Button>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    ) : (
+                        <Table label="Screener results">
+                            <THead><tr>
+                                <Th sticky className="w-[260px] min-w-[220px]">
+                                    <span className="flex items-center gap-3">
+                                        <Checkbox aria-label="Select all on this page" checked={results.length > 0 && selectedTickers.length === results.length} onCheckedChange={handleSelectAll} />Stock
+                                    </span>
+                                </Th>
+                                <Th numeric>Price</Th><Th numeric>Market cap</Th>
+                                <Th><Tip label="Buy, Hold or Weak numbers, from the stock's numbers; open the stock for the full call"><span className="underline decoration-dotted underline-offset-4">Verdict</span></Tip></Th>
+                                <Th numeric>ROE</Th><Th numeric>ROCE</Th>
+                                <Th numeric><Tip label="Change in promoter holding from the previous quarter"><span className="underline decoration-dotted underline-offset-4">Promoter Δ</span></Tip></Th>
+                                <Th numeric>1Y return</Th>
+                                <Th numeric><Tip label="14-day RSI: above 70 overbought, below 30 oversold"><span className="underline decoration-dotted underline-offset-4">RSI</span></Tip></Th>
+                                <Th numeric>From 52w high</Th>
+                                <Th numeric><Tip label="Traded value in the last session"><span className="underline decoration-dotted underline-offset-4">Traded</span></Tip></Th>
+                                <Th>Risk</Th><Th>Research</Th><Th>Sector</Th>
+                            </tr></THead>
+                            <TBody>
+                                {results.map(row => (
+                                    <Tr key={row.ticker} onClick={() => navigate(`/research/${row.ticker}`)}
+                                        className={cn("cursor-pointer", selectedTickers.includes(row.ticker) && "bg-primary/5")}>
+                                        <Td sticky>
+                                            <div className="flex items-center gap-3">
+                                                <span onClick={e => e.stopPropagation()}>
+                                                    <Checkbox aria-label={`Select ${cleanTickerDisplay(row.ticker)}`} checked={selectedTickers.includes(row.ticker)} onCheckedChange={() => handleToggleSelect(row.ticker)} />
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                                                        {stockLink(row.ticker)}
+                                                        <Badge className="px-1.5 text-[10px]">{row.exchange ?? getMarketLabel(row.ticker)}</Badge>
+                                                        <WatchlistButton ticker={row.ticker} />
+                                                    </div>
+                                                    <div className="max-w-[220px] truncate text-xs text-muted-foreground">{row.name}</div>
+                                                </div>
+                                            </div>
+                                        </Td>
+                                        <Td numeric>{priceCell(row)}</Td>
+                                        <Td numeric className="text-muted-foreground">{row.cap}</Td>
+                                        <Td>{row.call ? <Badge variant={verdictTone(row.call)}>{dataCallLabel(row.call)}</Badge> : "—"}</Td>
+                                        <Td numeric className="text-muted-foreground">{pct1(row.roe_pct)}</Td>
+                                        <Td numeric className="text-muted-foreground">{pct1(row.roce_pct)}</Td>
+                                        <Td numeric>{row.promoter_change_pp == null ? "—" : <span className={row.promoter_change_pp > 0 ? "text-q-risk-low" : row.promoter_change_pp < 0 ? "text-q-risk-high" : ""}>{row.promoter_change_pp > 0 ? "+" : ""}{row.promoter_change_pp.toFixed(2)} pts</span>}</Td>
+                                        <Td numeric>{row.return_1y_pct == null ? "—" : <Change value={row.return_1y_pct} />}</Td>
+                                        <Td numeric className={row.rsi_14 == null ? "text-muted-foreground" : row.rsi_14 >= 70 ? "text-q-risk-high" : row.rsi_14 <= 30 ? "text-q-risk-low" : "text-muted-foreground"}>{row.rsi_14 == null ? "—" : Math.round(row.rsi_14)}</Td>
+                                        <Td numeric className="text-muted-foreground">{pct1(row.from_high_52w_pct)}</Td>
+                                        <Td numeric className="whitespace-nowrap text-muted-foreground">{row.turnover_1d == null ? "—" : traded(row.turnover_1d, row.ticker)}</Td>
+                                        <Td><Badge variant={riskTone(row.risk)}>{row.risk == null ? "—" : Math.round(row.risk)}</Badge></Td>
+                                        <Td>{row.tracked === false ? "—" : <Badge variant={signalTone(row.signal)}>{row.signal}</Badge>}</Td>
+                                        <Td className="whitespace-nowrap text-muted-foreground">{row.sector ?? "—"}<YourSectorTag sector={row.sector} /></Td>
+                                    </Tr>
+                                ))}
+                            </TBody>
+                        </Table>
+                    )}
+                {totalCount > PAGE_SIZE && (
+                    <nav aria-label="Results pages" className="flex items-center justify-between border-t border-border px-4 py-3 text-xs tabular-nums">
+                        <span className="text-muted-foreground">{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} of {totalCount.toLocaleString("en-IN")}</span>
+                        <span className="flex gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setPage(page - 1)} disabled={page === 0}><ChevronLeft aria-hidden="true" />Prev</Button>
+                            <Button variant="outline" size="sm" onClick={() => setPage(page + 1)} disabled={(page + 1) * PAGE_SIZE >= totalCount}>Next<ChevronRight aria-hidden="true" /></Button>
+                        </span>
+                    </nav>
+                )}
+            </Panel>
+
+            <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5"><Clock className="size-3" aria-hidden="true" />Prices updated {latestPriceAt ? timeAgo(latestPriceAt) : "—"}</span>
+                <span>Research insights only. Not investment advice.</span>
+            </p>
         </div>
     )
 }

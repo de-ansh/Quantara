@@ -1,10 +1,13 @@
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { useQueries, useQuery } from "@tanstack/react-query"
-import { Plus, X } from "lucide-react"
+import { GitCompare, Plus, X } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
 import { Button } from "@/components/ui/button"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { Input } from "@/components/ui/field"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import WatchlistButton from "@/components/WatchlistButton"
 import { useQuickTickers } from "@/hooks/useStockUniverse"
 import { cn } from "@/lib/utils"
@@ -25,7 +28,7 @@ const pct = (fraction: number | undefined) => fmt(fraction === undefined ? undef
 
 /** Correlation cell tint: red for strong co-movement, green for diversifying. */
 const corrClass = (c: number) =>
-    c >= 0.7 ? "bg-q-risk-high/15 text-q-risk-high" : c >= 0.4 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-q-risk-low/15 text-q-risk-low"
+    c >= 0.7 ? "bg-q-risk-high/15 text-q-risk-high" : c >= 0.4 ? "bg-q-warning/15 text-q-warning" : "bg-q-risk-low/15 text-q-risk-low"
 
 export default function Compare() {
     const [searchParams, setSearchParams] = useSearchParams()
@@ -83,104 +86,91 @@ export default function Compare() {
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
             <PageHeader title="Compare" description={`Risk side by side for up to ${MAX_TICKERS} stocks, and how closely they move together.`} />
 
-            <div className="space-y-2">
+            <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                     {tickers.map(t => (
-                        <span key={t} className="flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1 text-sm font-medium">
-                            {t}
-                            <button type="button" aria-label={`Remove ${t}`} onClick={() => setTickers(tickers.filter(x => x !== t))}
-                                className="text-muted-foreground hover:text-foreground">
-                                <X className="size-3.5" />
-                            </button>
+                        <span key={t} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-card pl-3 pr-1 text-sm font-medium">
+                            {cleanTickerDisplay(t)}
+                            <Button variant="ghost" size="icon-sm" className="size-7" aria-label={`Remove ${t}`} onClick={() => setTickers(tickers.filter(x => x !== t))}><X aria-hidden="true" /></Button>
                         </span>
                     ))}
                     {tickers.length < MAX_TICKERS && (
-                        <form onSubmit={e => { e.preventDefault(); void addTicker(input) }} className="flex gap-1.5">
-                            <input value={input} onChange={e => setInput(e.target.value)} placeholder="Add a stock, e.g. ITC" aria-label="Add ticker"
-                                className="bg-background border border-border text-sm px-2 py-1.5 rounded-md w-44 outline-none focus:border-primary" />
-                            <Button type="submit" size="sm" aria-label="Add" className="gap-1"><Plus className="size-4" /> Add</Button>
+                        <form onSubmit={e => { e.preventDefault(); void addTicker(input) }} className="flex gap-2">
+                            <Input value={input} onChange={e => setInput(e.target.value)} placeholder="Add a stock, e.g. ITC" aria-label="Add ticker" className="w-48" />
+                            <Button type="submit" size="sm" aria-label="Add"><Plus aria-hidden="true" />Add</Button>
                         </form>
                     )}
                 </div>
                 {tickers.length < MAX_TICKERS && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 text-xs font-medium text-muted-foreground">Popular</span>
                         {quickTickers.filter(t => !tickers.includes(t)).slice(0, 16).map(t => (
-                            <button key={t} type="button" onClick={() => void addTicker(t)} aria-label={`Add ${t}`}
-                                className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                                + {cleanTickerDisplay(t)}
-                            </button>
+                            <Button key={t} variant="outline" size="xs" onClick={() => void addTicker(t)} aria-label={`Add ${t}`}>
+                                <Plus aria-hidden="true" />{cleanTickerDisplay(t)}
+                            </Button>
                         ))}
                     </div>
                 )}
             </div>
 
             {tickers.length < 2 ? (
-                <Panel id="compare-empty" title="Pick stocks"><PanelMessage>Pick at least two stocks to compare.</PanelMessage></Panel>
+                <Panel id="compare-empty" title="Pick stocks">
+                    <EmptyState icon={GitCompare} title="Pick at least two stocks">Add up to {MAX_TICKERS} to see their risk side by side and how closely they move together.</EmptyState>
+                </Panel>
             ) : (
                 <>
                     <Panel id="compare-risk" title="Risk side by side" description="Scores run 0 (lowest risk) to 100 (highest)">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="text-xs text-muted-foreground">
-                                        <th scope="col" className="text-left px-4 py-2 font-medium">Measure</th>
-                                        {tickers.map((t, i) => (
-                                            <th key={t} scope="col" className="text-right px-4 py-2 font-medium">
-                                                <span className="inline-flex items-center gap-1">
-                                                    <Link to={`/research/${t}`} className="text-foreground hover:text-primary">{t}</Link>
-                                                    <WatchlistButton ticker={t} />
-                                                </span>
-                                                {risks[i].isLoading && <span className="block text-xs font-normal">Loading…</span>}
-                                                {risks[i].isError && <span className="block text-xs font-normal text-q-risk-high">Couldn't load</span>}
-                                            </th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                    {rows.map(row => (
-                                        <tr key={row.label}>
-                                            <th scope="row" className="text-left px-4 py-2 font-normal text-muted-foreground">{row.label}</th>
-                                            {tickers.map((t, i) => (
-                                                <td key={t} className={cn("text-right px-4 py-2 text-foreground", !row.text && "tabular-nums")}>{row.value(i, t)}</td>
-                                            ))}
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <Table>
+                            <THead><tr>
+                                <Th sticky>Measure</Th>
+                                {tickers.map((t, i) => (
+                                    <Th key={t} numeric>
+                                        <span className="inline-flex items-center gap-1">
+                                            <Link to={`/research/${t}`} className="text-foreground hover:text-primary">{cleanTickerDisplay(t)}</Link>
+                                            <WatchlistButton ticker={t} />
+                                        </span>
+                                        {risks[i].isLoading && <span className="block text-xs font-normal">Loading…</span>}
+                                        {risks[i].isError && <span className="block text-xs font-normal text-q-risk-high">Couldn't load</span>}
+                                    </Th>
+                                ))}
+                            </tr></THead>
+                            <TBody>
+                                {rows.map(row => (
+                                    <Tr key={row.label}>
+                                        <Td sticky className="text-muted-foreground">{row.label}</Td>
+                                        {tickers.map((t, i) => <Td key={t} numeric={!row.text} align={row.text ? "right" : undefined} className="text-foreground">{row.value(i, t)}</Td>)}
+                                    </Tr>
+                                ))}
+                            </TBody>
+                        </Table>
                     </Panel>
 
                     <Panel id="compare-corr" title="How they move together"
                         description="1.00 means they move exactly together. Red (0.70 and up) moves together, amber is in between, green (below 0.40) helps diversify. From one year of daily returns.">
-                        {loadingSim ? <PanelSkeleton rows={tickers.length} /> : !sim ? <PanelMessage alert>Couldn't work out how they move together.</PanelMessage> : (
-                            <div className="p-4 overflow-x-auto">
-                                <table className="text-sm">
-                                    <thead>
-                                        <tr>
-                                            <td />
-                                            {tickers.map(t => <th key={t} scope="col" className="px-3 py-1 text-xs font-medium text-muted-foreground">{t}</th>)}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                        {loadingSim ? <PanelSkeleton rows={tickers.length} /> : !sim ? <div className="p-4"><Notice tone="error">Couldn't work out how they move together.</Notice></div> : (
+                            <div className="space-y-3 p-4">
+                                <Table className="w-auto">
+                                    <THead><tr><Th><span className="sr-only">Stock</span></Th>{tickers.map(t => <Th key={t} align="center">{cleanTickerDisplay(t)}</Th>)}</tr></THead>
+                                    <TBody className="divide-y-0">
                                         {tickers.map(a => (
                                             <tr key={a}>
-                                                <th scope="row" className="pr-3 py-1 text-left text-xs font-medium text-muted-foreground">{a}</th>
+                                                <Td className="text-xs font-medium text-muted-foreground">{cleanTickerDisplay(a)}</Td>
                                                 {tickers.map(b => {
                                                     const c = sim.correlation_matrix?.[a]?.[b]
                                                     return (
-                                                        <td key={b} className={cn("px-3 py-1.5 text-center tabular-nums rounded-sm", c !== undefined && a !== b && corrClass(c))}>
-                                                            {c === undefined ? "—" : c.toFixed(2)}
-                                                        </td>
+                                                        <Td key={b} align="center" className="p-0.5">
+                                                            <span className={cn("block min-w-16 rounded-md px-3 py-2 tabular-nums", c !== undefined && a !== b ? corrClass(c) : "text-muted-foreground")}>
+                                                                {c === undefined ? "—" : c.toFixed(2)}
+                                                            </span>
+                                                        </Td>
                                                     )
                                                 })}
                                             </tr>
                                         ))}
-                                    </tbody>
-                                </table>
+                                    </TBody>
+                                </Table>
                                 {sim.estimated_tickers?.length > 0 && (
-                                    <p role="note" className="mt-3 text-xs text-muted-foreground">
-                                        No price history for {sim.estimated_tickers.join(", ")}, so their figures are typical values for that kind of asset.
-                                    </p>
+                                    <Notice tone="info">No price history for {sim.estimated_tickers.join(", ")}, so their figures are typical values for that kind of asset.</Notice>
                                 )}
                             </div>
                         )}
