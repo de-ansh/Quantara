@@ -4,17 +4,23 @@ import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { useRecommendations } from "@/hooks/useRecommendations"
 import { riskWord } from "@/components/dashboard/riskWord"
 import YourSectorTag from "@/components/YourSectorTag"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Tip } from "@/components/ui/tooltip"
+import { useSort } from "@/hooks/useSort"
 
-const COLUMNS: [string, string][] = [
-    ["Match", "Overall fit for your profile, out of 100"],
-    ["Risk", "How risky the stock is, out of 100 (higher is riskier)"],
-    ["Research", "Quality of the business from AI research, out of 100"],
-    ["Signals", "Recent market signals: deals, pledges, stake changes"],
+type Key = "score" | "risk" | "research" | "signal"
+const COLUMNS: [string, string, Key][] = [
+    ["Match", "Overall fit for your profile, out of 100", "score"],
+    ["Risk", "How risky the stock is, out of 100 (higher is riskier)", "risk"],
+    ["Research", "Quality of the business from AI research, out of 100", "research"],
+    ["Signals", "Recent market signals: deals, pledges, stake changes", "signal"],
 ]
+const SIGNAL = { up: 1, neutral: 0, down: -1 } as Record<string, number>
 
 /** Stocks that score best for the user's risk profile. */
 export default function IdeasPanel({ riskLevel }: { riskLevel: string }) {
     const { data: ideas = [], isLoading, isError } = useRecommendations()
+    const { rows, header } = useSort(ideas, (o, k: Key) => (k === "signal" ? SIGNAL[o.signal] ?? 0 : o[k]))
     return (
         <Panel id="ideas" title={`Ideas for a ${riskLevel.toLowerCase()} investor`}
             description="Ranked by research quality, recent signals and how well the risk fits you. A starting point, not a buy list.">
@@ -22,32 +28,30 @@ export default function IdeasPanel({ riskLevel }: { riskLevel: string }) {
             {isLoading ? <PanelSkeleton /> : isError ? <PanelMessage alert>Couldn't load ideas.</PanelMessage> : ideas.length === 0 ? (
                 <PanelMessage>No ideas yet. They appear once enough stocks have research reports.</PanelMessage>
             ) : (
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="text-xs text-muted-foreground">
-                                <th scope="col" className="px-4 py-2 font-medium text-left">Stock</th>
-                                {COLUMNS.map(([name, help]) => (
-                                    <th key={name} scope="col" title={help} className="px-3 py-2 font-medium text-right cursor-help underline decoration-dotted underline-offset-4">{name}</th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                            {ideas.map(o => (
-                                <tr key={o.ticker} className="hover:bg-muted/40">
-                                    <th scope="row" className="px-4 py-2 text-left font-medium">
-                                        <Link to={`/research/${o.ticker}`} className="text-foreground hover:text-primary">{o.ticker}</Link>
-                                        <YourSectorTag sector={o.sector} />
-                                    </th>
-                                    <td className="px-3 py-2 text-right tabular-nums font-semibold">{o.score}</td>
-                                    <td className="px-3 py-2 text-right text-xs">{riskWord(o.risk)} <span className="text-muted-foreground tabular-nums">· {Number.isFinite(o.risk) ? o.risk.toFixed(1) : "—"}</span></td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{o.research}</td>
-                                    <td className="px-3 py-2 text-right text-xs">{o.signal === "up" ? "Strong" : o.signal === "down" ? "Weak" : "Neutral"}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <Table label="Ideas">
+                    <THead><tr>
+                        <Th>Stock</Th>
+                        {COLUMNS.map(([name, help, key]) => (
+                            <Th key={name} numeric {...header(key)}>
+                                <Tip label={help}><span className="underline decoration-dotted underline-offset-4">{name}</span></Tip>
+                            </Th>
+                        ))}
+                    </tr></THead>
+                    <TBody>
+                        {rows.map(o => (
+                            <Tr key={o.ticker}>
+                                <Td>
+                                    <Link to={`/research/${o.ticker}`} className="font-medium text-foreground hover:text-primary">{o.ticker}</Link>
+                                    <YourSectorTag sector={o.sector} />
+                                </Td>
+                                <Td numeric className="font-semibold">{o.score}</Td>
+                                <Td numeric className="text-xs">{riskWord(o.risk)} <span className="text-muted-foreground">· {Number.isFinite(o.risk) ? o.risk.toFixed(1) : "—"}</span></Td>
+                                <Td numeric>{o.research}</Td>
+                                <Td numeric className="text-xs">{o.signal === "up" ? "Strong" : o.signal === "down" ? "Weak" : "Neutral"}</Td>
+                            </Tr>
+                        ))}
+                    </TBody>
+                </Table>
             )}
         </Panel>
     )

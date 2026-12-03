@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { SkeletonRows } from "@/components/ui/feedback"
 import { cn } from "@/lib/utils"
 
 /** A titled section: the one card style pages use, so sections look and read alike. */
@@ -26,11 +27,7 @@ export default function Panel({ id, title, description, action, children, classN
 
 /** Loading rows that keep the section's shape. */
 export function PanelSkeleton({ rows = 3 }: { rows?: number }) {
-    return (
-        <div className="p-4 space-y-2" aria-busy="true" aria-label="Loading">
-            {Array.from({ length: rows }).map((_, i) => <div key={i} className="h-8 rounded bg-muted animate-pulse" />)}
-        </div>
-    )
+    return <SkeletonRows rows={rows} />
 }
 
 /** A short message in place of content: empty, or failed. */

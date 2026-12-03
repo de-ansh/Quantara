@@ -78,7 +78,7 @@ test.describe('Dashboard E2E Tests', () => {
   test('dashboard shows the market, ideas with plain columns, and signals in words', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 
     const ideas = page.getByRole('region', { name: /Ideas for a moderate investor/ });
     const aaplRow = ideas.getByRole('row', { name: /AAPL/ });
@@ -142,10 +142,10 @@ test('dashboard shows each portfolio with its holdings and their news', async ({
 
   await page.goto('/');
   const money = page.getByRole('region', { name: 'Your money' });  // the headline: every portfolio together
-  await expect(money).toContainText('₹9,100.00');
-  await expect(money).toContainText('+₹90.00 (+1.00%)');
-  await expect(money).toContainText('+₹1,100.00 (+13.75%)');
-  await expect(money).toContainText('₹8,000.00');
+  await expect(money).toContainText('Value now₹9,100.00');
+  await expect(money).toContainText('+₹90.00+1.00%today');
+  await expect(money).toContainText('Gain or loss so far+₹1,100.00+13.75%');
+  await expect(money).toContainText('Invested₹8,000.00');
   await expect(money.getByRole('list', { name: 'Split across portfolios' })).toHaveCount(0);  // one portfolio: no split
   const core = page.getByRole('article', { name: 'Core' });
   await expect(core).toContainText('₹9,100.00');
@@ -160,4 +160,32 @@ test('dashboard shows each portfolio with its holdings and their news', async ({
   await expect(core).toContainText('Example Flexi Cap Fund');
   await expect(core).not.toContainText('Direct Plan');  // plan and option trimmed off fund names
   await expect(core.getByText('+2.50%').first()).toBeVisible();  // ITC: 100 on 4,000
+});
+
+test('home sums up this month: the plan to follow and the insurance gaps', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' })));
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route => route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+  let saved = true;
+  await page.route('**/api/v1/portfolio/action-plan**', route => route.fulfill({ json: saved
+    ? { monthly: 20000, basis: 'x', review_count: 2, steps: [
+        { action: 'buy', kind: 'fund', code: '1', name: 'Example Bond Fund', amount: 15000, where: [], why: '' },
+        { action: 'buy', kind: 'fund', code: '2', name: 'Example Gold Fund', amount: 5000, where: [], why: '' },
+        { action: 'sell', kind: 'stock', code: 'BIG.NS', name: 'Example Big', amount: 4850, where: [], why: '' }] }
+    : { monthly: null, steps: [], review_count: 0 } }));
+  await page.route('**/api/v1/protection', route => route.fulfill({ json: saved
+    ? { profile: {}, saved_on: '2026-12-03', suggested: {}, strategy: { score: 42, life: { gap: 100 }, health: { gap: 0 }, parents_health: null, critical_illness: { gap: 5 }, personal_accident: { gap: 0 } } }
+    : { profile: null, strategy: null, saved_on: null, suggested: {} } }));
+
+  await page.goto('/');
+  const month = page.getByRole('region', { name: /This month/ });
+  await expect(month.getByRole('link', { name: /Monthly plan/ })).toContainText('Buy ₹20,000.00 across 2 holdings, trim 1, look again at 2.');
+  await expect(month.getByRole('link', { name: /Insurance cover/ })).toContainText('42/1002 gaps to close');
+  await expect(month.getByRole('link', { name: /Monthly plan/ })).toHaveAttribute('href', '/plan');
+
+  saved = false;
+  await page.reload();
+  await expect(month).toContainText('Save what you invest each month to get a checklist.');
+  await expect(month).toContainText('Check how much life and health cover your family needs.');
 });

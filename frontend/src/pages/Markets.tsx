@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
-import DayChange from "@/components/DayChange"
+import { ChevronRight } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { Button } from "@/components/ui/button"
+import { Change, Stat } from "@/components/ui/data"
+import { Notice } from "@/components/ui/feedback"
+import { StackedBar } from "@/components/ui/meter"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { cleanTickerDisplay } from "@/lib/currency"
 import { indexLevel } from "@/lib/format"
 
@@ -26,27 +30,29 @@ interface ThemeMember { ticker: string; name: string | null; change_pct: number 
 interface Theme { name: string; members: ThemeMember[]; avg_change_pct: number | null }
 
 const number = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-IN", { maximumFractionDigits: 2 }))
-const Unavailable = ({ what }: { what: string }) => <PanelMessage>{what} unavailable from NSE right now.</PanelMessage>
 const StockLink = ({ ticker }: { ticker: string }) => (
     <Link to={`/research/${ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(ticker)}</Link>
 )
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-")
 
 function Movers({ title, rows, note = "Among tracked NSE stocks with at least ₹1 Cr traded" }: { title: string; rows: Mover[]; note?: string }) {
+    const traded = rows.some(m => m.turnover != null)
     return (
         <Panel id={`movers-${slug(title)}`} title={title} description={note}>
             {rows.length === 0 ? <PanelMessage>No recent prices.</PanelMessage> : (
-                <ul className="divide-y divide-border">
-                    {rows.map(m => (
-                        <li key={m.ticker} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                            <span className="min-w-0 truncate"><StockLink ticker={m.ticker} /> <span className="text-xs text-muted-foreground">{m.name}</span></span>
-                            <span className="shrink-0 tabular-nums text-xs">
-                                {m.turnover != null && <span className="mr-3 text-foreground">₹{(m.turnover / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr</span>}
-                                <span className="mr-3 text-muted-foreground">₹{number(m.price)}</span><DayChange pct={m.change_pct} />
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+                <Table>
+                    <THead><tr><Th>Stock</Th>{traded && <Th numeric>Traded</Th>}<Th numeric>Price</Th><Th numeric>Today</Th></tr></THead>
+                    <TBody>
+                        {rows.map(m => (
+                            <Tr key={m.ticker}>
+                                <Td className="max-w-0 w-full"><span className="block truncate"><StockLink ticker={m.ticker} /> <span className="text-xs text-muted-foreground">{m.name}</span></span></Td>
+                                {traded && <Td numeric className="text-xs">{m.turnover != null && `₹${(m.turnover / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr`}</Td>}
+                                <Td numeric className="text-xs text-muted-foreground">₹{number(m.price)}</Td>
+                                <Td numeric className="text-xs"><Change value={m.change_pct} /></Td>
+                            </Tr>
+                        ))}
+                    </TBody>
+                </Table>
             )}
         </Panel>
     )
@@ -68,115 +74,121 @@ export default function Markets() {
     const flowDate = data?.flows?.[0]?.date
     const orderedThemes = [...(themes ?? [])].sort((a, b) => (b.avg_change_pct ?? -Infinity) - (a.avg_change_pct ?? -Infinity))
 
+    // Sections that come from NSE's own feeds; when NSE doesn't answer they're named once at the top, not shown empty
+    const missing = data ? [
+        !data.indices && "index levels", !breadth && "breadth", !data.flows && "institutional flows", !data.sector_indices && "sector indices",
+    ].filter(Boolean) as string[] : []
+
     return (
-        <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+        <div className="mx-auto max-w-[1400px] space-y-6 p-4 md:p-6">
             <PageHeader title="Markets" description="The Indian market today: indices, breadth, institutional flows, movers, sectors and themes. From NSE and tracked stock prices." />
             {isLoading && <Panel id="markets-loading" title="Indices"><PanelSkeleton rows={4} /></Panel>}
             {isError && !data && (
-                <Panel id="markets-error" title="Markets">
-                    <div role="alert" className="p-4 space-y-3 text-sm">
-                        <p className="text-q-risk-high">Couldn't load market data.</p>
-                        <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
-                    </div>
-                </Panel>
+                <Notice tone="error" title="Couldn't load market data" action={<Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>}>
+                    Check your connection; prices refresh every two minutes.
+                </Notice>
             )}
             {data && (
                 <>
-                    {data.indices ? (
-                        <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {missing.length > 0 && (
+                        <Notice tone="warning" title="Some NSE data is unavailable right now">
+                            {missing.join(", ").replace(/^./, c => c.toUpperCase())} will be back when NSE answers again. Movers, sectors and themes come from tracked stock prices.
+                        </Notice>
+                    )}
+                    {data.indices && (
+                        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
                             {data.indices.map(i => (
                                 <div key={i.name} className="rounded-xl border border-border/60 bg-card p-4">
-                                    <dt className="text-xs text-muted-foreground">{i.name}</dt>
-                                    <dd className="text-xl font-semibold tabular-nums text-foreground">{indexLevel(i.last)}</dd>
-                                    <dd><DayChange pct={i.change_pct} className="text-xs" /></dd>
+                                    <Stat label={i.name} value={indexLevel(i.last)} sub={i.change_pct != null && <Change value={i.change_pct} arrow className="text-xs" />} />
                                 </div>
                             ))}
                         </dl>
-                    ) : <Panel id="indices" title="Indices"><Unavailable what="Index levels" /></Panel>}
+                    )}
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <Panel id="breadth" title="Market breadth" description="Nifty 500 stocks up and down today">
-                            {breadth ? (
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <Movers title="Top gainers" rows={data.gainers} />
+                        <Movers title="Top losers" rows={data.losers} />
+                        {breadth && (
+                            <Panel id="breadth" title="Market breadth" description="Nifty 500 stocks up and down today">
                                 <div className="p-4">
-                                    <div className="flex h-3 rounded-full overflow-hidden bg-muted" role="img" aria-label={`${breadth.advances} advancing, ${breadth.declines} declining`}>
-                                        <div className="bg-q-risk-low" style={{ width: `${(breadth.advances / breadthTotal) * 100}%` }} />
-                                        <div className="bg-q-risk-high" style={{ width: `${(breadth.declines / breadthTotal) * 100}%` }} />
-                                    </div>
-                                    <p className="mt-2 flex justify-between text-sm tabular-nums">
+                                    <StackedBar label="Market breadth" segments={[
+                                        { label: "Up", pct: breadth.advances / breadthTotal * 100, className: "bg-q-risk-low" },
+                                        { label: "Flat", pct: breadth.unchanged / breadthTotal * 100, className: "bg-muted-foreground/40" },
+                                        { label: "Down", pct: breadth.declines / breadthTotal * 100, className: "bg-q-risk-high" },
+                                    ]} />
+                                    <p className="mt-3 flex justify-between text-sm tabular-nums">
                                         <span className="text-q-risk-low">{breadth.advances} up</span>
                                         <span className="text-muted-foreground">{breadth.unchanged} flat</span>
                                         <span className="text-q-risk-high">{breadth.declines} down</span>
                                     </p>
                                 </div>
-                            ) : <Unavailable what="Breadth" />}
-                        </Panel>
-                        <Panel id="flows" title="Foreign and domestic institutions" description={`Cash market, ₹ crore${flowDate ? `, ${flowDate}` : ""}. Net above zero means they bought more than they sold.`}>
-                            {data.flows ? (
-                                <table className="w-full text-sm">
-                                    <thead><tr className="text-xs text-muted-foreground text-right"><th scope="col" className="px-4 py-2 text-left font-medium">Who</th><th scope="col" className="px-2 py-2 font-medium">Bought</th><th scope="col" className="px-2 py-2 font-medium">Sold</th><th scope="col" className="px-4 py-2 font-medium">Net</th></tr></thead>
-                                    <tbody className="divide-y divide-border">
+                            </Panel>
+                        )}
+                        {data.flows && (
+                            <Panel id="flows" title="Foreign and domestic institutions" description={`Cash market, ₹ crore${flowDate ? `, ${flowDate}` : ""}. Net above zero means they bought more than they sold.`}>
+                                <Table>
+                                    <THead><tr><Th>Who</Th><Th numeric>Bought</Th><Th numeric>Sold</Th><Th numeric>Net</Th></tr></THead>
+                                    <TBody>
                                         {data.flows.map(f => (
-                                            <tr key={f.category} className="text-right tabular-nums">
-                                                <th scope="row" className="px-4 py-2 text-left font-sans font-medium text-foreground">{f.category}</th>
-                                                <td className="px-2 py-2 text-muted-foreground">{number(f.buy)}</td>
-                                                <td className="px-2 py-2 text-muted-foreground">{number(f.sell)}</td>
-                                                <td className={(f.net ?? 0) >= 0 ? "px-4 py-2 text-q-risk-low" : "px-4 py-2 text-q-risk-high"}>{(f.net ?? 0) > 0 ? "+" : ""}{number(f.net)}</td>
-                                            </tr>
+                                            <Tr key={f.category}>
+                                                <Td className="font-medium text-foreground">{f.category}</Td>
+                                                <Td numeric className="text-muted-foreground">{number(f.buy)}</Td>
+                                                <Td numeric className="text-muted-foreground">{number(f.sell)}</Td>
+                                                <Td numeric className={(f.net ?? 0) >= 0 ? "text-q-risk-low" : "text-q-risk-high"}>{(f.net ?? 0) > 0 ? "+" : ""}{number(f.net)}</Td>
+                                            </Tr>
                                         ))}
-                                    </tbody>
-                                </table>
-                            ) : <Unavailable what="Institutional flows" />}
-                        </Panel>
-                        <Movers title="Top gainers" rows={data.gainers} />
-                        <Movers title="Top losers" rows={data.losers} />
+                                    </TBody>
+                                </Table>
+                            </Panel>
+                        )}
                         {data.most_traded && data.most_traded.length > 0 && (
                             <Movers title="Most traded" rows={data.most_traded} note="Traded value in the last session, among tracked NSE stocks" />
                         )}
-                        <Panel id="sector-indices" title="Sector indices" description="NSE sector indices, best first">
-                            {data.sector_indices ? (
-                                <ul className="divide-y divide-border">
-                                    {data.sector_indices.map(s => (
-                                        <li key={s.name} className="flex justify-between gap-3 px-4 py-2 text-sm">
-                                            <span className="text-foreground">{s.name.replace(/^NIFTY /, "")}</span>
-                                            <DayChange pct={s.change_pct} className="text-xs" />
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : <Unavailable what="Sector indices" />}
-                        </Panel>
+                        {data.sector_indices && (
+                            <Panel id="sector-indices" title="Sector indices" description="NSE sector indices, best first">
+                                <Table>
+                                    <TBody>
+                                        {data.sector_indices.map(x => (
+                                            <Tr key={x.name}><Td className="text-foreground">{x.name.replace(/^NIFTY /, "")}</Td><Td numeric className="text-xs"><Change value={x.change_pct} /></Td></Tr>
+                                        ))}
+                                    </TBody>
+                                </Table>
+                            </Panel>
+                        )}
                         <Panel id="sectors" title="Sectors" description="Average of tracked stocks in each sector">
                             {data.sectors.length === 0 ? <PanelMessage>No sector data yet.</PanelMessage> : (
-                                <table className="w-full text-sm">
-                                    <thead><tr className="text-xs text-muted-foreground text-right"><th scope="col" className="px-4 py-2 text-left font-medium">Sector</th><th scope="col" className="px-2 py-2 font-medium">Stocks</th><th scope="col" className="px-2 py-2 font-medium">Avg P/E</th><th scope="col" className="px-4 py-2 font-medium">Today</th></tr></thead>
-                                    <tbody className="divide-y divide-border">
-                                        {data.sectors.map(s => (
-                                            <tr key={s.sector} className="text-right tabular-nums">
-                                                <th scope="row" className="px-4 py-2 text-left font-sans font-normal text-foreground">{s.sector}</th>
-                                                <td className="px-2 py-2 text-muted-foreground">{s.stocks}</td>
-                                                <td className="px-2 py-2 text-muted-foreground">{s.avg_pe ?? "—"}</td>
-                                                <td className="px-4 py-2"><DayChange pct={s.avg_change_pct} className="text-xs" /></td>
-                                            </tr>
+                                <Table>
+                                    <THead><tr><Th>Sector</Th><Th numeric>Stocks</Th><Th numeric>Avg P/E</Th><Th numeric>Today</Th></tr></THead>
+                                    <TBody>
+                                        {data.sectors.map(x => (
+                                            <Tr key={x.sector}>
+                                                <Td className="text-foreground">{x.sector}</Td><Td numeric className="text-muted-foreground">{x.stocks}</Td>
+                                                <Td numeric className="text-muted-foreground">{x.avg_pe ?? "—"}</Td><Td numeric className="text-xs"><Change value={x.avg_change_pct} /></Td>
+                                            </Tr>
                                         ))}
-                                    </tbody>
-                                </table>
+                                    </TBody>
+                                </Table>
                             )}
                         </Panel>
                     </div>
 
                     <Panel id="themes" title="Themes" description="Baskets from NSE's own thematic and sector index members, best today first. Open one to see its stocks.">
-                        {themes && orderedThemes.length === 0 ? <Unavailable what="Themes" /> : !themes ? <PanelSkeleton rows={4} /> : (
+                        {themes && orderedThemes.length === 0 ? <PanelMessage>Themes unavailable from NSE right now.</PanelMessage> : !themes ? <PanelSkeleton rows={4} /> : (
                             <div className="divide-y divide-border">
                                 {orderedThemes.map(t => (
-                                    <details key={t.name}>
-                                        <summary className="flex items-center justify-between gap-3 px-4 py-2.5 cursor-pointer text-sm text-foreground hover:bg-muted/40">
-                                            <span>{t.name} <span className="text-xs text-muted-foreground">{t.members.length} stocks</span></span>
-                                            <DayChange pct={t.avg_change_pct} className="text-xs" />
+                                    <details key={t.name} className="group">
+                                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                                            <span className="flex items-center gap-2">
+                                                <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                                                {t.name} <span className="text-xs text-muted-foreground">{t.members.length} stocks</span>
+                                            </span>
+                                            {t.avg_change_pct != null && <Change value={t.avg_change_pct} className="text-xs" />}
                                         </summary>
-                                        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 px-4 pb-3">
+                                        <ul className="grid grid-cols-1 gap-x-6 px-4 pb-3 pl-10 md:grid-cols-2">
                                             {t.members.map(m => (
                                                 <li key={m.ticker} className="flex items-center justify-between gap-3 py-1 text-sm">
                                                     <span className="min-w-0 truncate"><StockLink ticker={m.ticker} /> <span className="text-xs text-muted-foreground">{m.name}</span></span>
-                                                    <DayChange pct={m.change_pct} className="text-xs shrink-0" />
+                                                    {m.change_pct != null && <Change value={m.change_pct} className="shrink-0 text-xs" />}
                                                 </li>
                                             ))}
                                         </ul>

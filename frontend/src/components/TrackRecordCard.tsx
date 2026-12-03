@@ -1,7 +1,11 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import apiClient from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { Segmented } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
+import { Change } from "@/components/ui/data"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { verdictTone } from "@/lib/tone"
 import Panel from "@/components/Panel"
 
 interface Outcome {
@@ -38,22 +42,8 @@ export default function TrackRecordCard() {
         <Panel id="track-record-heading" title="How past verdicts did"
             description={`Average return after each Buy, Hold or Avoid call${data?.risk_level ? ` (${data.risk_level.toLowerCase()} profile)` : ""}`}
             action={
-                <div role="group" aria-label="Time after the verdict" className="flex gap-1">
-                    {HORIZONS.map(h => (
-                        <button
-                            key={h}
-                            type="button"
-                            aria-pressed={horizon === h}
-                            onClick={() => setHorizon(h)}
-                            className={cn(
-                                "px-2 py-0.5 text-xs border rounded-md",
-                                horizon === h ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            {h} days
-                        </button>
-                    ))}
-                </div>
+                <Segmented label="Time after the verdict" size="xs" value={String(horizon)} onValueChange={v => setHorizon(Number(v) as (typeof HORIZONS)[number])}
+                    items={HORIZONS.map(h => ({ value: String(h), label: `${h} days` }))} />
             }>
             <div className="px-4 py-3 text-sm">
                 {isLoading ? (
@@ -68,31 +58,20 @@ export default function TrackRecordCard() {
                     </p>
                 ) : (
                     <>
-                        <table className="w-full text-left">
-                            <caption className="sr-only">Average return {horizon} days after each verdict</caption>
-                            <thead className="text-[11px] text-muted-foreground">
-                                <tr>
-                                    <th scope="col" className="font-medium pb-1">Verdict</th>
-                                    <th scope="col" className="font-medium pb-1 text-right">Calls</th>
-                                    <th scope="col" className="font-medium pb-1 text-right">Avg return</th>
-                                    <th scope="col" className="font-medium pb-1 text-right">vs all rated</th>
-                                    <th scope="col" className="font-medium pb-1 text-right">Rose</th>
-                                </tr>
-                            </thead>
-                            <tbody className="tabular-nums">
+                        <Table className="-mx-4 w-[calc(100%+2rem)]">
+                            <THead><tr><Th>Verdict</Th><Th numeric>Calls</Th><Th numeric>Avg return</Th><Th numeric>vs all rated</Th><Th numeric>Rose</Th></tr></THead>
+                            <TBody>
                                 {data.verdicts.map(v => (
-                                    <tr key={v.verdict} className="border-t border-border">
-                                        <th scope="row" className="py-1 font-sans font-semibold text-foreground">{v.verdict}</th>
-                                        <td className="py-1 text-right">{v.count}</td>
-                                        <td className="py-1 text-right">{pct(v.avg_return_pct)}</td>
-                                        <td className={cn("py-1 text-right", v.vs_all_rated_pct > 0 ? "text-green-500" : v.vs_all_rated_pct < 0 ? "text-red-500" : "")}>
-                                            {pct(v.vs_all_rated_pct)}
-                                        </td>
-                                        <td className="py-1 text-right">{v.share_that_rose_pct.toFixed(0)}%</td>
-                                    </tr>
+                                    <Tr key={v.verdict}>
+                                        <Td><Badge variant={verdictTone(v.verdict)}>{v.verdict}</Badge></Td>
+                                        <Td numeric>{v.count}</Td>
+                                        <Td numeric><Change value={v.avg_return_pct} /></Td>
+                                        <Td numeric><Change value={v.vs_all_rated_pct} /></Td>
+                                        <Td numeric>{v.share_that_rose_pct.toFixed(0)}%</Td>
+                                    </Tr>
                                 ))}
-                            </tbody>
-                        </table>
+                            </TBody>
+                        </Table>
                         <p className="mt-2 text-[11px] text-muted-foreground">
                             All rated stocks averaged {pct(data.all_rated_avg_return_pct ?? 0)} over {horizon} days. Verdicts are working if Buy
                             beats that and Avoid trails it. Past results don't predict future returns.

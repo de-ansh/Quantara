@@ -1,11 +1,8 @@
+import { Change } from "@/components/ui/data"
 import { cn } from "@/lib/utils"
 
-/** Day change badge, e.g. "+1.24%"; renders nothing when unknown. */
-export default function DayChange({ pct, className }: { pct: number | null | undefined; className?: string }) {
+/** Day change, e.g. "+1.24%"; renders nothing when unknown. */
+export default function DayChange({ pct, className, arrow }: { pct: number | null | undefined; className?: string; arrow?: boolean }) {
     if (pct === null || pct === undefined) return null
-    return (
-        <span className={cn("tabular-nums font-bold", pct > 0 ? "text-q-risk-low" : pct < 0 ? "text-q-risk-high" : "text-muted-foreground", className)}>
-            {pct > 0 ? "+" : ""}{pct.toFixed(2)}%
-        </span>
-    )
+    return <Change value={pct} arrow={arrow} className={cn("font-semibold", className)} />
 }

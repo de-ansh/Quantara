@@ -143,7 +143,7 @@ test('someone already signed in is sent past the sign-in and sign-up pages', asy
 
   await page.goto('/login');
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   await page.goto('/register');
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/reset-password?token=example');  // a reset link still opens while signed in

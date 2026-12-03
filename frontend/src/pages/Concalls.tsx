@@ -4,10 +4,14 @@ import { Link } from "react-router-dom"
 import apiClient, { apiErrorDetail } from "@/lib/api"
 import { useWatchlist } from "@/hooks/useWatchlist"
 import { cleanTickerDisplay } from "@/lib/currency"
-import { chipClass } from "@/lib/utils"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { SearchInput } from "@/components/ui/field"
+import { Chips, Segmented } from "@/components/ui/tabs"
 
 type Kind = "transcript" | "recording" | "schedule"
 interface Concall { ticker: string; company: string | null; kind: Kind; summary: string | null; filed_at: string | null; pdf_url: string | null }
@@ -87,39 +91,20 @@ export default function Concalls() {
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
             <PageHeader title="Earnings calls" description="Calls from every NSE company: schedules, recordings and transcripts. Open a transcript for an AI summary." />
-            <div className="flex flex-wrap items-center gap-3">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Period">
-                    {RANGES.map(([d, label]) => (
-                        <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}
-                            className={chipClass(days === d)}>
-                            {label}
-                        </button>
-                    ))}
-                </div>
-                <input aria-label="Search calls" value={query} onChange={e => setQuery(e.target.value)} placeholder="Company or symbol…"
-                    className="h-9 w-56 px-3 bg-background border border-border rounded-md text-sm text-foreground outline-none focus:border-primary" />
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} className="accent-primary" /> Watchlist only
-                </label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <Segmented label="Period" value={String(days)} onValueChange={v => setDays(Number(v))} items={RANGES.map(([d, label]) => ({ value: String(d), label }))} />
+                <SearchInput aria-label="Search calls" value={query} onValueChange={setQuery} placeholder="Company or symbol…" className="w-full sm:w-60" />
+                <Checkbox checked={mineOnly} onCheckedChange={setMineOnly} label="Watchlist only" />
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type">
-                {KINDS.map(([k, label]) => (
-                    <button key={label} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-                        className={chipClass(kind === k)}>
-                        {label} {data && <span className="tabular-nums opacity-60">{k ? counts[k] ?? 0 : data.length}</span>}
-                    </button>
-                ))}
-            </div>
+            <Chips label="Type" value={kind} onValueChange={setKind} allLabel={<>All {data && <span className="tabular-nums opacity-70">{data.length}</span>}</>}
+                items={KINDS.flatMap(([k, label]) => (k ? [{ value: k, label, count: data ? counts[k] ?? 0 : undefined }] : []))} />
             <Panel id="call-list" title={data ? `${rows.length} call${rows.length === 1 ? "" : "s"}` : "Calls"}
                 description={rows.length > 300 ? "Showing the newest 300. Narrow by type or search." : "Newest first"}>
             {isLoading && <PanelSkeleton rows={6} />}
             {(isError || data === null) && (
-                <div role="alert" className="p-4 space-y-3 text-sm">
-                    <p className="text-q-risk-high">NSE announcements are unavailable right now.</p>
-                    <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
-                </div>
+                <div className="p-4"><Notice tone="error" title="NSE announcements are unavailable right now" action={<Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>} /></div>
             )}
-            {data && rows.length === 0 && <PanelMessage>No calls match.</PanelMessage>}
+            {data && rows.length === 0 && <EmptyState title="No calls match">Try a longer period, another type, or clear the search.</EmptyState>}
             {data && rows.length > 0 && (
                 <ul className="divide-y divide-border">
                     {rows.slice(0, 300).map((c, i) => {
@@ -130,14 +115,14 @@ export default function Concalls() {
                                     <span className="text-xs text-muted-foreground whitespace-nowrap">{time(c.filed_at)}</span>
                                     <Link to={`/research/${c.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(c.ticker)}</Link>
                                     <span className="text-xs text-muted-foreground">{c.company}</span>
-                                    <span className="text-xs px-2 py-0.5 rounded-full border border-border text-muted-foreground">{KIND_LABEL[c.kind]}</span>
+                                    <Badge>{KIND_LABEL[c.kind]}</Badge>
                                     <span className="ml-auto flex items-center gap-3">
                                         {c.kind === "transcript" && c.pdf_url && (
-                                            <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className="text-xs text-primary hover:underline">
+                                            <Button variant="link" size="xs" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
                                                 {open === id ? "Hide summary" : "AI summary"}
-                                            </button>
+                                            </Button>
                                         )}
-                                        {c.pdf_url && <a href={c.pdf_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">PDF</a>}
+                                        {c.pdf_url && <Button asChild variant="link" size="xs"><a href={c.pdf_url} target="_blank" rel="noreferrer">PDF</a></Button>}
                                     </span>
                                 </div>
                                 {c.summary && <p className="text-muted-foreground">{c.summary}</p>}
