@@ -236,6 +236,8 @@ async def _run_tool(name: str, args: dict, user: dict, db: Any, redis: Any, turn
         return await my_holdings(user, db)
     if name == "my_plan":
         return await chat_actions.my_plan(user, db)
+    if name == "fund_options":
+        return await chat_actions.fund_options(user, db, str(args.get("asset_class") or ""))
     if name == "propose_change":
         return await chat_actions.propose_change(args, user, db, redis, turn)
     if name == "apply_change":

@@ -288,3 +288,29 @@ async def test_choosing_a_fund_for_a_class_redirects_that_class_of_the_plan(db_s
     reset = await chat_actions.apply_change(user, db_session, redis, "t5")
     assert "a debt fund" in buys(reset["plan_now"])
     assert (await db_session.get(User, int(user["id"]))).sip_funds is None
+
+
+@pytest.mark.asyncio
+async def test_fund_options_lists_the_best_funds_of_a_class_not_already_held(db_session, redis):
+    from app.core.clock import utcnow
+
+    today = date.today()
+    db_session.add_all([MutualFund(scheme_code=310000 + i, name=f"Example {i} Corporate Bond Fund - Direct Plan - Growth",
+                                   category="Debt Scheme - Corporate Bond Fund", nav=10.0, nav_date=today,
+                                   return_3y_pct=6.0 + i / 2, returns_checked_at=utcnow()) for i in range(1, 9)])
+    await db_session.commit()
+    user = await _user(db_session)
+    pf = await _portfolio(db_session, user)
+    db_session.add(PortfolioFund(portfolio_id=pf.id, scheme_code=310008, units=10, cost_basis=10))  # the best, but held
+    await db_session.commit()
+
+    got = await chat_actions.fund_options(user, db_session, "debt")
+    assert got["group"] == "corporate bond funds" and got["group_median_3y_pct"] == 8.25
+    assert [o["name"][:9] for o in got["options"]] == ["Example 7", "Example 6", "Example 5", "Example 4", "Example 3"]
+
+    # The fund the plan buys now isn't offered as an alternative to itself
+    await _user(db_session, retirement_goal=GOAL, sip_funds={"debt": "310007"},
+                target_mix={"equity": 0, "debt": 100, "gold": 0, "cash": 0, "max_stock": 20, "max_sector": 35})
+    got = await chat_actions.fund_options(user, db_session, "debt")
+    assert [o["name"][:9] for o in got["options"]][:2] == ["Example 6", "Example 5"]
+    assert "error" in await chat_actions.fund_options(user, db_session, "gold")  # no gold funds with a record

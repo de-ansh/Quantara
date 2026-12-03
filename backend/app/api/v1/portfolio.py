@@ -34,6 +34,7 @@ from app.services.portfolio_balance import (
     GLIDE_YEARS,
     OVERLAP_FLAG_PCT,
     RETIREMENT_EQUITY,
+    SIP_STEP,
     FundLine,
     Look,
     SipLine,
@@ -45,6 +46,7 @@ from app.services.portfolio_balance import (
     overlap_flags,
     overlaps,
     rebalance_plan,
+    round_to_step,
     short_fund_name,
     sip_plan,
 )
@@ -925,6 +927,10 @@ async def get_action_plan(
                     name=best.name if best else f"a {c.asset_class} fund", amount=round(c.amount),
                     why=f"{c.asset_class}: nothing you hold fits yet" + (
                         f"; {len(c.suggestions)} funds to consider on the SIP plan" if c.suggestions else "")))
+        if monthly >= SIP_STEP:  # round to ₹500s, same total; a buy that rounds to nothing goes
+            for s, amount in zip(steps, round_to_step([s.amount or 0 for s in steps]), strict=True):
+                s.amount = amount
+            steps = [s for s in steps if s.amount]
     steps += [PlanStep(action="sell", kind="stock", code=f.ticker, name=names.get(f.ticker, f.ticker), amount=round(f.amount),
                        where=held_in.get(f.ticker, []), why="above your one-company limit; trims it back to the limit")
               for f in trims if f.ticker and f.amount]
