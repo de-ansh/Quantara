@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import apiClient, { apiErrorDetail } from "@/lib/api"
 import { useRefreshResearch, useResearch } from "@/hooks/useResearch"
 import { signalSummary } from "@/hooks/useSignals"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { TabPanel, Tabs } from "@/components/ui/tabs"
+import { Tip } from "@/components/ui/tooltip"
 import AdviceNotice from "@/components/AdviceNotice"
 import { cn, timeAgo } from "@/lib/utils"
 import type { ApiSignal, RiskAnalysis } from "@/types/api"
@@ -48,28 +53,20 @@ export default function ResearchReport({ ticker, risk }: { ticker: string; risk:
         <Panel id="research" title="Research"
             description={report?.generated_at ? `AI report from ${timeAgo(report.generated_at)}` : "AI report, risk factors and recent signals"}
             action={report && (
-                <button type="button" onClick={() => refresh.mutate()} disabled={refresh.isPending}
-                    className="text-xs font-medium text-primary hover:underline disabled:opacity-50">
+                <Button variant="link" size="xs" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
                     {refresh.isPending ? "Updating…" : "Update report"}
-                </button>
+                </Button>
             )}>
-            <div role="tablist" aria-label="Research sections" className="flex gap-1 px-4 pt-2 border-b border-border">
-                {TABS.map(([id, label]) => (
-                    <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                        className={cn("px-3 py-2 text-sm border-b-2 -mb-px", tab === id ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                        {label}
-                    </button>
-                ))}
-            </div>
-            {refresh.isError && <PanelMessage alert>{apiErrorDetail(refresh.error) ?? "Couldn't update the report."}</PanelMessage>}
-
-            {tab === "summary" && (isLoading ? <PanelSkeleton rows={4} /> : !report ? (
-                <PanelMessage>No research report for this stock yet. It's written automatically for stocks you hold or watch.</PanelMessage>
+            {refresh.isError && <Notice tone="error" className="mx-4 mb-2">{apiErrorDetail(refresh.error) ?? "Couldn't update the report."}</Notice>}
+            <Tabs label="Research sections" value={tab} onValueChange={setTab} items={TABS.map(([value, label]) => ({ value, label, count: value === "signals" && signals.length ? signals.length : undefined }))}
+                className="space-y-0 [&>[role=tablist]]:px-4">
+            <TabPanel value="summary">{isLoading ? <PanelSkeleton rows={4} /> : !report ? (
+                <EmptyState title="No research report yet">It's written automatically for stocks you hold or watch.</EmptyState>
             ) : (
                 <div className="p-4 space-y-4">
                     <div className="flex flex-wrap gap-2 text-xs">
-                        {outlookWord && <span className="rounded-md border border-border px-2 py-0.5">Outlook: {outlookWord} ({Math.round(outlook!)}/100)</span>}
-                        <span className="rounded-md border border-border px-2 py-0.5" title="How complete the data behind the report is">Data completeness: {Math.round(report.confidence_score)}%</span>
+                        {outlookWord && <Badge variant={outlookWord === "Positive" ? "positive" : outlookWord === "Negative" ? "negative" : "neutral"}>Outlook: {outlookWord} ({Math.round(outlook!)}/100)</Badge>}
+                        <Tip label="How complete the data behind the report is"><Badge tabIndex={0}>Data completeness: {Math.round(report.confidence_score)}%</Badge></Tip>
                     </div>
                     <p className="text-sm leading-relaxed text-foreground">{report.summary}</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -78,9 +75,9 @@ export default function ResearchReport({ ticker, risk }: { ticker: string; risk:
                     </div>
                     <AdviceNotice />
                 </div>
-            ))}
+            )}</TabPanel>
 
-            {tab === "risk" && (!c ? <PanelMessage>No risk analysis for this stock yet.</PanelMessage> : (
+            <TabPanel value="risk">{!c ? <EmptyState title="No risk analysis for this stock yet" /> : (
                 <div className="p-4 space-y-3">
                     <p className="text-xs text-muted-foreground">Each factor is scored 0–100; a longer bar means more risk.</p>
                     {factors.map(([label, help, v]) => (
@@ -90,16 +87,16 @@ export default function ResearchReport({ ticker, risk }: { ticker: string; risk:
                                 <span className="tabular-nums">{v === undefined ? "—" : Math.round(v)}</span>
                             </div>
                             <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden">
-                                <div className={cn("h-full", (v ?? 0) > 66 ? "bg-q-risk-high" : (v ?? 0) > 33 ? "bg-amber-500" : "bg-q-risk-low")}
+                                <div className={cn("h-full", (v ?? 0) > 66 ? "bg-q-risk-high" : (v ?? 0) > 33 ? "bg-q-warning" : "bg-q-risk-low")}
                                     style={{ width: `${Math.min(100, Math.max(3, v ?? 0))}%` }} />
                             </div>
                         </div>
                     ))}
                     {risk?.explanation && <p className="text-sm text-muted-foreground pt-1">{risk.explanation}</p>}
                 </div>
-            ))}
+            )}</TabPanel>
 
-            {tab === "signals" && (signals.length === 0 ? <PanelMessage>No recent deals, pledges or promoter changes for this stock.</PanelMessage> : (
+            <TabPanel value="signals">{signals.length === 0 ? <EmptyState title="No recent signals">No deals, pledges or promoter changes for this stock lately.</EmptyState> : (
                 <ul className="divide-y divide-border">
                     {signals.map(s => (
                         <li key={s.id} className="px-4 py-2.5 text-sm">
@@ -108,7 +105,8 @@ export default function ResearchReport({ ticker, risk }: { ticker: string; risk:
                         </li>
                     ))}
                 </ul>
-            ))}
+            )}</TabPanel>
+            </Tabs>
         </Panel>
     )
 }

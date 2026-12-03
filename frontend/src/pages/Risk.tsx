@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
-import { Download, RefreshCw, Search } from "lucide-react"
+import { Download, RefreshCw } from "lucide-react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import apiClient from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -9,8 +9,13 @@ import { cleanTickerDisplay, isIndianAsset } from "@/lib/currency"
 import { exportToCsv } from "@/lib/export"
 import { useQuickTickers } from "@/hooks/useStockUniverse"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { SearchInput } from "@/components/ui/field"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Chips } from "@/components/ui/tabs"
 import type { RiskAnalysis, StockCorrelation, StressScenario } from "@/types/api"
 
 const QUICK_TICKER_LIMIT = 12
@@ -32,8 +37,8 @@ const SENSITIVITIES: [string, string][] = [
 
 // Same bands the risk engine uses for Conservative / Moderate / Aggressive
 const band = (v: number): "Low" | "Moderate" | "High" => (v <= 33.33 ? "Low" : v <= 66.67 ? "Moderate" : "High")
-const BAND_TEXT = { Low: "text-q-risk-low", Moderate: "text-amber-600 dark:text-amber-400", High: "text-q-risk-high" }
-const BAND_BAR = { Low: "bg-q-risk-low", Moderate: "bg-amber-500", High: "bg-q-risk-high" }
+const BAND_TEXT = { Low: "text-q-risk-low", Moderate: "text-q-warning", High: "text-q-risk-high" }
+const BAND_BAR = { Low: "bg-q-risk-low", Moderate: "bg-q-warning", High: "bg-q-risk-high" }
 const LEVEL_TEXT: Record<string, string> = { Conservative: BAND_TEXT.Low, Moderate: BAND_TEXT.Moderate, Aggressive: BAND_TEXT.High }
 
 const signed = (v: number, digits = 1) => `${v > 0 ? "+" : ""}${v.toFixed(digits)}`
@@ -134,39 +139,26 @@ export default function Risk() {
 
             <div className="flex flex-wrap items-center gap-2">
                 <form onSubmit={e => { e.preventDefault(); if (tickerInput.trim()) { select(tickerInput.trim().toUpperCase()); setTickerInput("") } }} className="flex items-center gap-1.5">
-                    <div className="relative">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
-                        <input value={tickerInput} onChange={e => setTickerInput(e.target.value)} placeholder="Ticker, e.g. TCS.NS" aria-label="Ticker to analyze"
-                            className="bg-background border border-border rounded-md pl-8 pr-3 py-1.5 text-sm w-48 outline-none focus:border-primary" />
-                    </div>
+                    <SearchInput value={tickerInput} onValueChange={setTickerInput} placeholder="Ticker, e.g. TCS.NS" aria-label="Ticker to analyze" className="w-52" />
                     <Button type="submit" size="sm">Analyze</Button>
                 </form>
-                <div role="group" aria-label="Quick picks" className="flex flex-wrap gap-1.5">
-                    {universe.slice(0, QUICK_TICKER_LIMIT).map(t => (
-                        <button key={t} type="button" aria-pressed={activeTicker === t} onClick={() => select(t)}
-                            className={cn("rounded-full border px-3 py-1 text-xs", activeTicker === t ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-                            {cleanTickerDisplay(t)}
-                        </button>
-                    ))}
-                </div>
+                <Chips label="Quick picks" value={activeTicker} allLabel={null} onValueChange={v => { if (v) select(v) }}
+                    items={universe.slice(0, QUICK_TICKER_LIMIT).map(t => ({ value: t, label: cleanTickerDisplay(t) }))} />
             </div>
 
             {isLoading ? <Panel id="risk-summary" title={cleanTickerDisplay(activeTicker)}><PanelSkeleton rows={4} /></Panel> : isError && !riskData ? (
                 <Panel id="risk-summary" title={cleanTickerDisplay(activeTicker)}>
-                    <div role="alert" className="p-4 space-y-3 text-sm">
-                        <p className="text-q-risk-high">Could not load risk data for {activeTicker}.</p>
-                        <Button variant="outline" size="sm" onClick={refresh}>Try again</Button>
-                    </div>
+                    <div className="p-4"><Notice tone="error" title={`Couldn't load risk data for ${activeTicker}`} action={<Button variant="outline" size="sm" onClick={refresh}>Try again</Button>} /></div>
                 </Panel>
             ) : (
                 <>
                     <Panel id="risk-summary" title={`${cleanTickerDisplay(activeTicker)}: ${riskLevel} risk`}
                         description={riskData?.explanation}
-                        action={<Link to={`/research/${activeTicker}`} className="text-sm text-primary hover:underline">Stock page</Link>}>
+                        action={<Button asChild variant="link" size="xs"><Link to={`/research/${activeTicker}`}>Stock page</Link></Button>}>
                         {assumed.length > 0 && (
-                            <p role="status" className="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+                            <Notice tone="warning" className="mx-4 mt-3">
                                 No data for {assumed.map(words).join(", ")}, so defaults were used. Factors marked Estimated are approximate.
-                            </p>
+                            </Notice>
                         )}
                         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                             {kpis.map(k => (
@@ -195,7 +187,7 @@ export default function Risk() {
                                         <div className="flex flex-wrap justify-between gap-x-4 text-sm">
                                             <span className="text-foreground">
                                                 {f.name}
-                                                {f.estimated && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Estimated</span>}
+                                                {f.estimated && <Badge variant="warning" className="ml-2">Estimated</Badge>}
                                             </span>
                                             <span className="tabular-nums text-xs text-muted-foreground">
                                                 {f.v.toFixed(1)}/100 × {(f.weight * 100).toFixed(0)}% = <span className="text-foreground">+{f.points.toFixed(1)} pts</span>
@@ -216,32 +208,22 @@ export default function Risk() {
                         </Panel>
 
                         <Panel id="risk-shocks" title="How it might react to shocks" description="Modelled change in price for each scenario, worst first">
-                            {scenarios.length === 0 ? <PanelMessage>No scenarios for this stock.</PanelMessage> : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-sm">
-                                        <thead>
-                                            <tr className="text-xs text-muted-foreground">
-                                                <th scope="col" className="px-4 py-2 text-left font-medium">Scenario</th>
-                                                <th scope="col" className="px-2 py-2 text-left font-medium">Main driver</th>
-                                                <th scope="col" className="px-4 py-2 text-right font-medium">Change</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-border">
-                                            {scenarios.map(s => (
-                                                <tr key={s.id}>
-                                                    <th scope="row" className="px-4 py-2 text-left font-normal">
-                                                        <span className="text-foreground">{s.name}</span>
-                                                        <span className="block text-xs text-muted-foreground">{s.narrative ?? s.type}</span>
-                                                    </th>
-                                                    <td className="px-2 py-2 text-muted-foreground">{primaryDriver(s)}</td>
-                                                    <td className={cn("px-4 py-2 text-right tabular-nums", s.impact_pct < 0 ? "text-q-risk-high" : "text-q-risk-low")}>
-                                                        {signed(s.impact_pct)}%
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                            {scenarios.length === 0 ? <EmptyState title="No scenarios for this stock" /> : (
+                                <Table>
+                                    <THead><tr><Th>Scenario</Th><Th>Main driver</Th><Th numeric>Change</Th></tr></THead>
+                                    <TBody>
+                                        {scenarios.map(s => (
+                                            <Tr key={s.id}>
+                                                <Td>
+                                                    <span className="text-foreground">{s.name}</span>
+                                                    <span className="block text-xs text-muted-foreground">{s.narrative ?? s.type}</span>
+                                                </Td>
+                                                <Td className="text-muted-foreground">{primaryDriver(s)}</Td>
+                                                <Td numeric className={s.impact_pct < 0 ? "text-q-risk-high" : "text-q-risk-low"}>{signed(s.impact_pct)}%</Td>
+                                            </Tr>
+                                        ))}
+                                    </TBody>
+                                </Table>
                             )}
                             {sensitivities.length > 0 && (
                                 <div className="px-4 py-3 border-t border-border">
@@ -263,7 +245,7 @@ export default function Risk() {
                         <Panel id="risk-drawdown" title="Fall from peak, past year"
                             description="Price as a share of its highest point so far (solid), then a modelled stress path (dashed)">
                             {/* Without price history the engine's series is synthetic, so it isn't charted */}
-                            {!hasPrices || !riskData.drawdown_series?.length ? <PanelMessage>No price history for {activeTicker} yet.</PanelMessage> : (
+                            {!hasPrices || !riskData.drawdown_series?.length ? <EmptyState title={`No price history for ${activeTicker} yet.`} /> : (
                                 <div className="h-64 p-4">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <LineChart data={riskData.drawdown_series}>
@@ -287,31 +269,24 @@ export default function Risk() {
                             description={corrData
                                 ? <>Sector: {corrData.sector || "unknown"}. Moves with the {corrData.benchmark_ticker || benchmark} at <span className="tabular-nums">{corrData.benchmark_correlation?.toFixed(2) ?? "—"}</span> (1.00 is in lockstep).</>
                                 : "Correlation of daily returns over the past year"}>
-                            {(corrData?.peers ?? []).length === 0 ? <PanelMessage>No peer data for {activeTicker}.</PanelMessage> : (
-                                <div className="overflow-x-auto max-h-80 overflow-y-auto">
-                                    <table className="w-full text-sm">
-                                        <thead>
-                                            <tr className="text-xs text-muted-foreground">
-                                                <th scope="col" className="px-4 py-2 text-left font-medium">Stock</th>
-                                                <th scope="col" className="px-2 py-2 text-left font-medium">Relationship</th>
-                                                <th scope="col" className="px-2 py-2 text-right font-medium">Beta</th>
-                                                <th scope="col" className="px-4 py-2 text-right font-medium">Correlation</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-border">
+                            {(corrData?.peers ?? []).length === 0 ? <EmptyState title={`No peer data for ${activeTicker}`} /> : (
+                                <div className="max-h-80 overflow-y-auto">
+                                    <Table>
+                                        <THead><tr><Th>Stock</Th><Th>Relationship</Th><Th numeric>Beta</Th><Th numeric>Correlation</Th></tr></THead>
+                                        <TBody>
                                             {corrData!.peers.map(p => (
-                                                <tr key={p.ticker} className="hover:bg-muted/40">
-                                                    <th scope="row" className="px-4 py-2 text-left font-normal">
+                                                <Tr key={p.ticker}>
+                                                    <Td>
                                                         <Link to={`/risk/${p.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(p.ticker)}</Link>
                                                         <span className="block text-xs text-muted-foreground">{p.sector}</span>
-                                                    </th>
-                                                    <td className="px-2 py-2 text-muted-foreground">{p.relationship}</td>
-                                                    <td className="px-2 py-2 text-right tabular-nums">{p.beta?.toFixed(2) ?? "—"}</td>
-                                                    <td className="px-4 py-2 text-right tabular-nums">{signed(p.correlation, 2)}</td>
-                                                </tr>
+                                                    </Td>
+                                                    <Td className="text-muted-foreground">{p.relationship}</Td>
+                                                    <Td numeric>{p.beta?.toFixed(2) ?? "—"}</Td>
+                                                    <Td numeric>{signed(p.correlation, 2)}</Td>
+                                                </Tr>
                                             ))}
-                                        </tbody>
-                                    </table>
+                                        </TBody>
+                                    </Table>
                                 </div>
                             )}
                         </Panel>

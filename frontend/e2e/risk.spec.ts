@@ -76,5 +76,5 @@ test('a failed request offers a retry instead of empty scores', async ({ page })
   await page.route('**/api/v1/stocks/NOPE.NS/risk', route => route.fulfill({ status: 500, json: { detail: 'x' } }));
   await page.route('**/api/v1/stocks/NOPE.NS/correlation', route => route.fulfill({ status: 500, json: { detail: 'x' } }));
   await page.goto('/risk/NOPE.NS');
-  await expect(page.getByRole('alert')).toContainText('Could not load risk data', { timeout: 20000 });
+  await expect(page.getByRole('alert')).toContainText("Couldn't load risk data", { timeout: 20000 });
 });
