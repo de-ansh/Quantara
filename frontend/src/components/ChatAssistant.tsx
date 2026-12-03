@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { useLocation } from "react-router-dom"
-import { Mic, MessageSquare, Send, Share2, X } from "lucide-react"
+import { Mic, Send, Share2, X } from "lucide-react"
 import apiClient, { postStream } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -62,8 +62,8 @@ interface Recognition {
 type SpeechWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
 const speechApi = () => (window as unknown as SpeechWindow).SpeechRecognition ?? (window as unknown as SpeechWindow).webkitSpeechRecognition
 
-export default function ChatAssistant() {
-    const [open, setOpen] = useState(false)
+/** The research assistant panel; opened from the header's Ask button. */
+export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const [listening, setListening] = useState(false)
     const recognitionRef = useRef<Recognition | null>(null)
     const [share, setShare] = useState<"idle" | "confirm" | "busy" | { token: string }>("idle")
@@ -187,18 +187,7 @@ export default function ChatAssistant() {
         ? [`Should I buy ${ticker}?`, "Explain the charts on this page", `What are the biggest risks for ${ticker}?`]
         : ["How risky is my watchlist?", "Explain what the risk score measures", "Find me Tata Motors"]
 
-    if (!open) {
-        return (
-            <Button
-                onClick={() => setOpen(true)}
-                aria-label="Open research assistant"
-                title="Ask Quantara"
-                className="fixed bottom-5 right-5 z-40 size-12 rounded-full p-0 shadow-lg"
-            >
-                <MessageSquare className="size-5" aria-hidden="true" />
-            </Button>
-        )
-    }
+    if (!open) return null
 
     return (
         <section

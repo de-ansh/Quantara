@@ -94,10 +94,9 @@ test.describe('Dashboard E2E Tests', () => {
   test('should navigate to Settings page and check theme toggles', async ({ page }) => {
     await page.goto('/');
     
-    // Click Settings Link in navigation layout
-    // Locate the settings link or icon by href or role
-    const settingsLink = page.locator('a[href="/settings"]');
-    await settingsLink.click();
+    // Settings lives in the account menu
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
 
     // Verify we navigated to Settings
     await expect(page).toHaveURL(/\/settings/);
