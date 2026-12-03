@@ -17,6 +17,7 @@ from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolPara
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.api.v1 import protection
 from app.core.config import settings
 from app.core.dependencies import CurrentUser, DBSession, RedisClient, enforce_rate_limit
 from app.core.logging import get_logger
@@ -57,7 +58,7 @@ NSE first, then BSE, then US; say which listing you used. Use find_ticker when t
 or a symbol could mean more than one listing.
 - A company named in passing ("what about Swiggy?") is a request for its details: look it up.
 - Prices: give the price with the quote field's own words ("live at 11:42 IST" or "last traded at 15:29 IST on \
-02 Dec"); never say "currently" or "right now" for a "last traded" quote, and don't convert as_of yourself.""" + chat_actions.PROMPT
+02 Dec"); never say "currently" or "right now" for a "last traded" quote, and don't convert as_of yourself.""" + chat_actions.PROMPT + protection.COVER_PROMPT
 
 TOOLS: list[ChatCompletionToolParam] = [
     {"type": "function", "function": {
@@ -84,6 +85,7 @@ TOOLS: list[ChatCompletionToolParam] = [
         "parameters": {"type": "object", "properties": {}},
     }},
     *chat_actions.TOOLS,
+    protection.COVER_TOOL,
 ]
 
 
@@ -236,6 +238,8 @@ async def _run_tool(name: str, args: dict, user: dict, db: Any, redis: Any, turn
         return await my_holdings(user, db)
     if name == "my_plan":
         return await chat_actions.my_plan(user, db)
+    if name == "my_cover":
+        return await protection.my_cover(user, db)
     if name == "fund_options":
         return await chat_actions.fund_options(user, db, str(args.get("asset_class") or ""))
     if name == "propose_change":

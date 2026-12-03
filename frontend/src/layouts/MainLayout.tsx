@@ -70,6 +70,7 @@ const navigation: { group: string; items: NavItem[] }[] = [
     { group: "Your money", items: [
         { name: "Portfolios", href: "/portfolios", icon: Briefcase },
         { name: "Monthly plan", href: "/plan", icon: ListChecks },
+        { name: "Insurance cover", href: "/insurance", icon: ShieldCheck },
         { name: "Simulation", href: "/simulation", icon: TrendingUp },
         { name: "Tax harvesting", href: "/tax", icon: Receipt },
         { name: "Calculators", href: "/calculators", icon: Calculator },

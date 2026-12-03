@@ -1,0 +1,893 @@
+{
+ "products": [
+  {
+   "id": "TL-BASIC",
+   "type": "term_life",
+   "name": "Pure Level Term",
+   "insurer": "Most life insurers",
+   "structure": "Level cover until age 60",
+   "multiplier": 1,
+   "pricing": "full",
+   "features": [
+    "Fixed sum assured until 60",
+    "Lowest premium per ₹1L of cover",
+    "Lump-sum payout to nominee"
+   ],
+   "trade_offs": [
+    "No payout if you outlive the term",
+    "Cover does not grow with inflation"
+   ],
+   "exclusions": [
+    "Suicide within 12 months",
+    "Undisclosed medical history or tobacco use"
+   ],
+   "waiting_period": "None (accidental and natural death covered from day one)",
+   "clarity_score": 95,
+   "best_for": "Most families: maximum cover for the lowest cost"
+  },
+  {
+   "id": "TL-RIDERS",
+   "type": "term_life",
+   "name": "Term + Accident & Waiver Riders",
+   "insurer": "Most life insurers",
+   "structure": "Level term with accidental death and waiver of premium riders",
+   "multiplier": 1.15,
+   "pricing": "full",
+   "features": [
+    "Extra payout on accidental death",
+    "Future premiums waived on critical illness or disability",
+    "Level cover until 60"
+   ],
+   "trade_offs": [
+    "About 15% costlier than plain term",
+    "Rider benefits capped at the base sum assured"
+   ],
+   "exclusions": [
+    "Suicide within 12 months",
+    "Hazardous activities without declaration",
+    "Injury under influence of alcohol or drugs"
+   ],
+   "waiting_period": "None; waiver rider has a 90-day illness waiting period",
+   "clarity_score": 90,
+   "best_for": "Sole earners who want protection if they cannot keep paying premiums"
+  },
+  {
+   "id": "TL-INCREASING",
+   "type": "term_life",
+   "name": "Increasing Cover Term",
+   "insurer": "Most life insurers",
+   "structure": "Cover rises 5% a year, up to 2x",
+   "multiplier": 1.35,
+   "pricing": "full",
+   "features": [
+    "Sum assured grows 5% each year",
+    "Keeps pace with rising income and inflation",
+    "Level premium"
+   ],
+   "trade_offs": [
+    "About 35% costlier than plain term",
+    "Buying extra level cover later can be cheaper while young"
+   ],
+   "exclusions": [
+    "Suicide within 12 months",
+    "Undisclosed medical history"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 88,
+   "best_for": "Young earners whose family needs will grow"
+  },
+  {
+   "id": "TL-ROP",
+   "type": "term_life",
+   "name": "Term with Return of Premium",
+   "insurer": "Most life insurers",
+   "structure": "Premiums refunded if you survive the term",
+   "multiplier": 2.6,
+   "pricing": "full",
+   "features": [
+    "All premiums returned at maturity",
+    "Same death cover as level term"
+   ],
+   "trade_offs": [
+    "Roughly 2.5–3x the premium of plain term",
+    "Refund is not inflation-adjusted; investing the difference usually returns more"
+   ],
+   "exclusions": [
+    "Suicide within 12 months",
+    "Surrender in early years forfeits most premiums"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 82,
+   "best_for": "People who will only buy insurance if they get money back"
+  },
+  {
+   "id": "HL-FLOATER",
+   "type": "health",
+   "name": "Family Floater",
+   "insurer": "Most health and general insurers",
+   "structure": "One policy for the full recommended cover",
+   "multiplier": 1,
+   "pricing": "full",
+   "features": [
+    "Single sum insured shared by the family",
+    "Cashless network hospitals",
+    "Pre and post hospitalisation 60/90 days"
+   ],
+   "trade_offs": [
+    "Room rent capped at 1% of sum insured",
+    "Costlier than a base + top-up for large covers"
+   ],
+   "exclusions": [
+    "Cosmetic treatment",
+    "Maternity",
+    "Self-inflicted injury"
+   ],
+   "waiting_period": "30 days initial; 3 years for pre-existing diseases",
+   "clarity_score": 86,
+   "best_for": "Families wanting one simple policy"
+  },
+  {
+   "id": "HL-BASE-TOPUP",
+   "type": "health",
+   "name": "Base Policy + Super Top-Up",
+   "insurer": "Most health and general insurers",
+   "structure": "Modest base policy plus a super top-up above it",
+   "multiplier": 1,
+   "pricing": "base_topup",
+   "features": [
+    "Large total cover at a much lower premium",
+    "Top-up pays once yearly bills cross the base amount",
+    "Two policies can be renewed independently"
+   ],
+   "trade_offs": [
+    "Two policies to manage and claim on",
+    "Top-up waiting periods restart if bought separately"
+   ],
+   "exclusions": [
+    "Cosmetic treatment",
+    "Maternity in the top-up",
+    "Claims below the deductible (paid by the base policy)"
+   ],
+   "waiting_period": "30 days initial; 3 years for pre-existing diseases on each policy",
+   "clarity_score": 84,
+   "best_for": "Anyone needing cover above ₹10L at the lowest cost"
+  },
+  {
+   "id": "HL-COMPREHENSIVE",
+   "type": "health",
+   "name": "Comprehensive Floater",
+   "insurer": "Most health and general insurers",
+   "structure": "No room-rent cap, 100% restore, OPD cover",
+   "multiplier": 1.3,
+   "pricing": "full",
+   "features": [
+    "No room-rent or disease sub-limits",
+    "100% sum insured restored after a claim",
+    "OPD and annual health check-up"
+   ],
+   "trade_offs": [
+    "About 30% costlier than a basic floater",
+    "OPD benefit is capped and often under-used"
+   ],
+   "exclusions": [
+    "Cosmetic treatment",
+    "Experimental treatment"
+   ],
+   "waiting_period": "30 days initial; 2 years for pre-existing diseases",
+   "clarity_score": 91,
+   "best_for": "Metro families who want the fewest claim surprises"
+  },
+  {
+   "id": "HL-TOPUP-ONLY",
+   "type": "health",
+   "name": "Super Top-Up on Existing Cover",
+   "insurer": "Most health and general insurers",
+   "structure": "Top-up with deductible equal to your current cover",
+   "multiplier": 1,
+   "pricing": "topup_only",
+   "features": [
+    "Closes the gap without replacing your current policy",
+    "Cheapest way to add large cover",
+    "Deductible applies per year, not per claim"
+   ],
+   "trade_offs": [
+    "Only useful if you keep your existing base policy",
+    "Deductible must be met before it pays"
+   ],
+   "exclusions": [
+    "Claims within the deductible",
+    "Maternity"
+   ],
+   "waiting_period": "30 days initial; 3 years for pre-existing diseases",
+   "clarity_score": 85,
+   "best_for": "People who already hold a personal health policy"
+  },
+  {
+   "id": "CI-LUMPSUM",
+   "type": "critical_illness",
+   "name": "Lump-Sum CI (35+ illnesses)",
+   "insurer": "Health, life and general insurers",
+   "structure": "One-time payout on diagnosis",
+   "multiplier": 1,
+   "pricing": "full",
+   "features": [
+    "Pays the full sum on diagnosis, regardless of bills",
+    "Covers cancer, heart attack, stroke, kidney failure and more",
+    "Money can replace lost income"
+   ],
+   "trade_offs": [
+    "Pays once, then the policy ends",
+    "Survival period of 30 days after diagnosis"
+   ],
+   "exclusions": [
+    "Illnesses diagnosed in the first 90 days",
+    "Pre-existing conditions"
+   ],
+   "waiting_period": "90 days; 30-day survival period",
+   "clarity_score": 87,
+   "best_for": "Earners whose family would struggle without their income during treatment"
+  },
+  {
+   "id": "CI-COMPREHENSIVE",
+   "type": "critical_illness",
+   "name": "Multi-Claim CI (60+ illnesses)",
+   "insurer": "Health, life and general insurers",
+   "structure": "Covers early and severe stages, multiple claims",
+   "multiplier": 1.4,
+   "pricing": "full",
+   "features": [
+    "Pays on early-stage diagnosis too",
+    "Several claims across illness groups",
+    "Premium waived after the first claim"
+   ],
+   "trade_offs": [
+    "About 40% costlier than basic lump-sum CI",
+    "Early-stage payouts are a fraction of the sum assured"
+   ],
+   "exclusions": [
+    "Illnesses diagnosed in the first 90 days",
+    "Pre-existing conditions"
+   ],
+   "waiting_period": "90 days; 15-day survival period",
+   "clarity_score": 83,
+   "best_for": "People with a family history of serious illness"
+  },
+  {
+   "id": "CI-RIDER",
+   "type": "critical_illness",
+   "name": "CI Rider on Term Plan",
+   "insurer": "Life insurers, as a term-plan rider",
+   "structure": "Add-on to a term life policy",
+   "multiplier": 0.7,
+   "pricing": "full",
+   "features": [
+    "About 30% cheaper than standalone CI",
+    "Single policy to manage with your term plan"
+   ],
+   "trade_offs": [
+    "Ends when the term plan ends or lapses",
+    "Cover usually capped at the base term sum assured",
+    "Fewer illnesses than standalone plans"
+   ],
+   "exclusions": [
+    "Illnesses diagnosed in the first 90 days",
+    "Pre-existing conditions"
+   ],
+   "waiting_period": "90 days; 30-day survival period",
+   "clarity_score": 86,
+   "best_for": "Tight budgets that are already buying term life"
+  },
+  {
+   "id": "CI-CANCER-HEART",
+   "type": "critical_illness",
+   "name": "Cancer & Heart Cover",
+   "insurer": "Health, life and general insurers",
+   "structure": "Targets the two most common critical illnesses",
+   "multiplier": 0.55,
+   "pricing": "full",
+   "features": [
+    "Stage-based payouts for cancer and heart conditions",
+    "Lowest-cost illness cover"
+   ],
+   "trade_offs": [
+    "Does not cover stroke, kidney failure or other major illnesses",
+    "Narrow definitions; check carefully"
+   ],
+   "exclusions": [
+    "Conditions diagnosed in the first 180 days",
+    "Pre-existing cancer or heart disease"
+   ],
+   "waiting_period": "180 days",
+   "clarity_score": 80,
+   "best_for": "Supplementing other cover when budgets are very tight"
+  },
+  {
+   "id": "PA-BASIC",
+   "type": "personal_accident",
+   "name": "Accidental Death & Disability",
+   "insurer": "General and health insurers",
+   "structure": "Lump sum on accidental death or permanent disability",
+   "multiplier": 1,
+   "pricing": "full",
+   "features": [
+    "100% payout on accidental death or total permanent disability",
+    "Partial payout for partial disability",
+    "Premium does not rise with age"
+   ],
+   "trade_offs": [
+    "No income during temporary disability",
+    "Accidents only, not illness"
+   ],
+   "exclusions": [
+    "Self-inflicted injury",
+    "Injury under influence of alcohol or drugs",
+    "Hazardous sports unless declared"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 90,
+   "best_for": "Everyone; it is cheap and fills a gap term life does not"
+  },
+  {
+   "id": "PA-INCOME",
+   "type": "personal_accident",
+   "name": "PA + Weekly Disability Income",
+   "insurer": "General and health insurers",
+   "structure": "Adds weekly income while temporarily disabled",
+   "multiplier": 1.35,
+   "pricing": "full",
+   "features": [
+    "Weekly benefit (about 1% of cover) for up to 100 weeks",
+    "Accidental death and permanent disability cover",
+    "Loan EMI protection add-on"
+   ],
+   "trade_offs": [
+    "About 35% costlier than basic PA",
+    "Weekly benefit is capped by your declared income"
+   ],
+   "exclusions": [
+    "Self-inflicted injury",
+    "Injury under influence of alcohol or drugs"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 87,
+   "best_for": "Field jobs, frequent travel or risky hobbies"
+  },
+  {
+   "id": "PA-RIDER",
+   "type": "personal_accident",
+   "name": "Accidental Disability Rider",
+   "insurer": "Life insurers, as a term-plan rider",
+   "structure": "Add-on to a term life policy",
+   "multiplier": 0.8,
+   "pricing": "full",
+   "features": [
+    "Cheapest way to add accident cover",
+    "Managed with your term plan"
+   ],
+   "trade_offs": [
+    "Ends with the term plan",
+    "Usually capped at the base sum assured",
+    "No temporary disability income"
+   ],
+   "exclusions": [
+    "Self-inflicted injury",
+    "Hazardous activities without declaration"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 85,
+   "best_for": "People already buying a term plan"
+  },
+  {
+   "id": "PA-COMPREHENSIVE",
+   "type": "personal_accident",
+   "name": "Comprehensive Accident Cover",
+   "insurer": "General and health insurers",
+   "structure": "Adds hospitalisation, children’s education and repatriation",
+   "multiplier": 1.6,
+   "pricing": "full",
+   "features": [
+    "Accident hospitalisation costs",
+    "Children’s education benefit on death or disability",
+    "Worldwide cover"
+   ],
+   "trade_offs": [
+    "About 60% costlier than basic PA",
+    "Hospitalisation overlaps with your health policy"
+   ],
+   "exclusions": [
+    "Self-inflicted injury",
+    "War and nuclear risks"
+   ],
+   "waiting_period": "None",
+   "clarity_score": 84,
+   "best_for": "Frequent international travellers with young children"
+  }
+ ],
+ "life": [
+  {
+   "insurer": "Axis Max Life",
+   "claims_handled": 20225,
+   "paid_by_number_pct": 99.7,
+   "paid_by_amount_pct": 97.39,
+   "settled_within30_days_pct": 94.4,
+   "complaints_per10k_policies": 9.2,
+   "solvency_ratio": 2.01,
+   "offices": 404,
+   "three_year": {
+    "paid_by_number_pct": 99.62,
+    "paid_by_amount_pct": 96.42,
+    "settled_within30_days_pct": 98,
+    "complaints_per10k_policies": 8.6
+   }
+  },
+  {
+   "insurer": "HDFC Life",
+   "claims_handled": 19729,
+   "paid_by_number_pct": 99.68,
+   "paid_by_amount_pct": 97.96,
+   "settled_within30_days_pct": 100,
+   "complaints_per10k_policies": 5.7,
+   "solvency_ratio": 1.94,
+   "offices": 652,
+   "three_year": {
+    "paid_by_number_pct": 99.53,
+    "paid_by_amount_pct": 96.84,
+    "settled_within30_days_pct": 99.9,
+    "complaints_per10k_policies": 5.1
+   }
+  },
+  {
+   "insurer": "PNB MetLife",
+   "claims_handled": 5639,
+   "paid_by_number_pct": 99.57,
+   "paid_by_amount_pct": 99.3,
+   "settled_within30_days_pct": 100,
+   "complaints_per10k_policies": 11.8,
+   "solvency_ratio": 1.72,
+   "offices": 155,
+   "three_year": {
+    "paid_by_number_pct": 99.28,
+    "paid_by_amount_pct": 97.51,
+    "settled_within30_days_pct": 99.8,
+    "complaints_per10k_policies": 13.2
+   }
+  },
+  {
+   "insurer": "Canara HSBC Life",
+   "claims_handled": 2787,
+   "paid_by_number_pct": 99.43,
+   "paid_by_amount_pct": 99.08,
+   "settled_within30_days_pct": 89.1,
+   "complaints_per10k_policies": 10.8,
+   "solvency_ratio": 2.06,
+   "offices": 104,
+   "three_year": {
+    "paid_by_number_pct": 99.24,
+    "paid_by_amount_pct": 97.83,
+    "settled_within30_days_pct": 95.9,
+    "complaints_per10k_policies": 11.7
+   }
+  },
+  {
+   "insurer": "Tata AIA",
+   "claims_handled": 8577,
+   "paid_by_number_pct": 99.41,
+   "paid_by_amount_pct": 98.38,
+   "settled_within30_days_pct": 98.7,
+   "complaints_per10k_policies": 7.9,
+   "solvency_ratio": 1.8,
+   "offices": 612,
+   "three_year": {
+    "paid_by_number_pct": 99.21,
+    "paid_by_amount_pct": 96.55,
+    "settled_within30_days_pct": 98.7,
+    "complaints_per10k_policies": 7
+   }
+  },
+  {
+   "insurer": "ICICI Prudential",
+   "claims_handled": 12405,
+   "paid_by_number_pct": 99.31,
+   "paid_by_amount_pct": 98.06,
+   "settled_within30_days_pct": 98.1,
+   "complaints_per10k_policies": 6.6,
+   "solvency_ratio": 2.12,
+   "offices": 459,
+   "three_year": {
+    "paid_by_number_pct": 97.83,
+    "paid_by_amount_pct": 95.72,
+    "settled_within30_days_pct": 97.4,
+    "complaints_per10k_policies": 6.8
+   }
+  },
+  {
+   "insurer": "Bajaj Allianz Life",
+   "claims_handled": 14094,
+   "paid_by_number_pct": 99.29,
+   "paid_by_amount_pct": 93.04,
+   "settled_within30_days_pct": 93.9,
+   "complaints_per10k_policies": 8.7,
+   "solvency_ratio": 3.59,
+   "offices": 596,
+   "three_year": {
+    "paid_by_number_pct": 99.18,
+    "paid_by_amount_pct": 93.35,
+    "settled_within30_days_pct": 97.5,
+    "complaints_per10k_policies": 7.7
+   }
+  },
+  {
+   "insurer": "Bharti AXA Life",
+   "claims_handled": 2085,
+   "paid_by_number_pct": 99.18,
+   "paid_by_amount_pct": 98.41,
+   "settled_within30_days_pct": 94,
+   "complaints_per10k_policies": 51.8,
+   "solvency_ratio": 1.67,
+   "offices": 212,
+   "three_year": {
+    "paid_by_number_pct": 99.1,
+    "paid_by_amount_pct": 97.71,
+    "settled_within30_days_pct": 98,
+    "complaints_per10k_policies": 44.7
+   }
+  },
+  {
+   "insurer": "Reliance Nippon Life",
+   "claims_handled": 8376,
+   "paid_by_number_pct": 98.93,
+   "paid_by_amount_pct": 92.04,
+   "settled_within30_days_pct": 95.3,
+   "complaints_per10k_policies": 5.5,
+   "solvency_ratio": 2.35,
+   "offices": 712,
+   "three_year": {
+    "paid_by_number_pct": 98.75,
+    "paid_by_amount_pct": 93.13,
+    "settled_within30_days_pct": 93.5,
+    "complaints_per10k_policies": 4.9
+   }
+  },
+  {
+   "insurer": "Star Union Dai-ichi",
+   "claims_handled": 2413,
+   "paid_by_number_pct": 98.84,
+   "paid_by_amount_pct": 96.93,
+   "settled_within30_days_pct": 99.2,
+   "complaints_per10k_policies": 14.4,
+   "solvency_ratio": 2.3,
+   "offices": 172,
+   "three_year": {
+    "paid_by_number_pct": 97.86,
+    "paid_by_amount_pct": 95.88,
+    "settled_within30_days_pct": 94.3,
+    "complaints_per10k_policies": 15.4
+   }
+  },
+  {
+   "insurer": "Aditya Birla Sun Life",
+   "claims_handled": 6361,
+   "paid_by_number_pct": 98.65,
+   "paid_by_amount_pct": 96.22,
+   "settled_within30_days_pct": 100,
+   "complaints_per10k_policies": 6.4,
+   "solvency_ratio": 1.88,
+   "offices": 444,
+   "three_year": {
+    "paid_by_number_pct": 98.39,
+    "paid_by_amount_pct": 94.46,
+    "settled_within30_days_pct": 99.9,
+    "complaints_per10k_policies": 7.3
+   }
+  },
+  {
+   "insurer": "Kotak Life",
+   "claims_handled": 4678,
+   "paid_by_number_pct": 98.61,
+   "paid_by_amount_pct": 95.88,
+   "settled_within30_days_pct": 94,
+   "complaints_per10k_policies": 7.6,
+   "solvency_ratio": 2.45,
+   "offices": 323,
+   "three_year": {
+    "paid_by_number_pct": 98.39,
+    "paid_by_amount_pct": 94.83,
+    "settled_within30_days_pct": 97.9,
+    "complaints_per10k_policies": 7.4
+   }
+  },
+  {
+   "insurer": "Ageas Federal",
+   "claims_handled": 1145,
+   "paid_by_number_pct": 98.52,
+   "paid_by_amount_pct": 95.83,
+   "settled_within30_days_pct": 97.2,
+   "complaints_per10k_policies": 7.3,
+   "solvency_ratio": 2.7,
+   "offices": 79,
+   "three_year": {
+    "paid_by_number_pct": 96.93,
+    "paid_by_amount_pct": 91.93,
+    "settled_within30_days_pct": 99.1,
+    "complaints_per10k_policies": 8.1
+   }
+  },
+  {
+   "insurer": "SBI Life",
+   "claims_handled": 44949,
+   "paid_by_number_pct": 98.34,
+   "paid_by_amount_pct": 95.26,
+   "settled_within30_days_pct": 99.1,
+   "complaints_per10k_policies": 2.4,
+   "solvency_ratio": 1.96,
+   "offices": 1110,
+   "three_year": {
+    "paid_by_number_pct": 97.92,
+    "paid_by_amount_pct": 95.42,
+    "settled_within30_days_pct": 98.9,
+    "complaints_per10k_policies": 3
+   }
+  },
+  {
+   "insurer": "Shriram Life",
+   "claims_handled": 4852,
+   "paid_by_number_pct": 98.31,
+   "paid_by_amount_pct": 81.71,
+   "settled_within30_days_pct": 100,
+   "complaints_per10k_policies": 16.4,
+   "solvency_ratio": 1.79,
+   "offices": 537,
+   "three_year": {
+    "paid_by_number_pct": 97.96,
+    "paid_by_amount_pct": 80,
+    "settled_within30_days_pct": 99.4,
+    "complaints_per10k_policies": 11.8
+   }
+  },
+  {
+   "insurer": "IndiaFirst Life",
+   "claims_handled": 3706,
+   "paid_by_number_pct": 98.22,
+   "paid_by_amount_pct": 95.98,
+   "settled_within30_days_pct": 87,
+   "complaints_per10k_policies": 12.9,
+   "solvency_ratio": 2,
+   "offices": 65,
+   "three_year": {
+    "paid_by_number_pct": 97.8,
+    "paid_by_amount_pct": 94.07,
+    "settled_within30_days_pct": 90.5,
+    "complaints_per10k_policies": 18.9
+   }
+  },
+  {
+   "insurer": "LIC",
+   "claims_handled": 869086,
+   "paid_by_number_pct": 97.59,
+   "paid_by_amount_pct": 96.08,
+   "settled_within30_days_pct": 97.1,
+   "complaints_per10k_policies": 2.8,
+   "solvency_ratio": 2.11,
+   "offices": 5004,
+   "three_year": {
+    "paid_by_number_pct": 98.09,
+    "paid_by_amount_pct": 95.51,
+    "settled_within30_days_pct": 96.1,
+    "complaints_per10k_policies": 2.9
+   }
+  }
+ ],
+ "health": [
+  {
+   "insurer": "Care Health",
+   "claims_handled": 1508929,
+   "paid_pct": 95.19,
+   "repudiated_pct": 3.1,
+   "incurred_claims_ratio_pct": 64.53,
+   "complaints_per10k_policies": 37.3,
+   "solvency_ratio": 1.68,
+   "offices": 269,
+   "three_year": {
+    "paid_pct": 90.17,
+    "repudiated_pct": 5.7,
+    "complaints_per10k_policies": 33.7
+   }
+  },
+  {
+   "insurer": "Aditya Birla Health",
+   "claims_handled": 2427651,
+   "paid_pct": 94.09,
+   "repudiated_pct": 3.98,
+   "incurred_claims_ratio_pct": 71.5,
+   "complaints_per10k_policies": 46.7,
+   "solvency_ratio": 1.84,
+   "offices": 225,
+   "three_year": {
+    "paid_pct": 94.3,
+    "repudiated_pct": 4.07,
+    "complaints_per10k_policies": 52.8
+   }
+  },
+  {
+   "insurer": "ManipalCigna",
+   "claims_handled": 492746,
+   "paid_pct": 93.06,
+   "repudiated_pct": 6.24,
+   "incurred_claims_ratio_pct": 74.81,
+   "complaints_per10k_policies": 53,
+   "solvency_ratio": 1.76,
+   "offices": 104,
+   "three_year": {
+    "paid_pct": 89.92,
+    "repudiated_pct": 8.91,
+    "complaints_per10k_policies": 43.8
+   }
+  },
+  {
+   "insurer": "Niva Bupa",
+   "claims_handled": 1039909,
+   "paid_pct": 90.64,
+   "repudiated_pct": 7.3,
+   "incurred_claims_ratio_pct": 61.22,
+   "complaints_per10k_policies": 33,
+   "solvency_ratio": 3.03,
+   "offices": 212,
+   "three_year": {
+    "paid_pct": 90.02,
+    "repudiated_pct": 7.84,
+    "complaints_per10k_policies": 27.3
+   }
+  },
+  {
+   "insurer": "Star Health",
+   "claims_handled": 2575862,
+   "paid_pct": 78.5,
+   "repudiated_pct": 12.33,
+   "incurred_claims_ratio_pct": 70.3,
+   "complaints_per10k_policies": 24.6,
+   "solvency_ratio": 2.21,
+   "offices": 913,
+   "three_year": {
+    "paid_pct": 77.29,
+    "repudiated_pct": 14.39,
+    "complaints_per10k_policies": 21.1
+   }
+  }
+ ],
+ "general_health": [
+  {
+   "insurer": "New India Assurance",
+   "retail_health_premium_cr": 3042,
+   "retail_claims_ratio_pct": 89.7,
+   "retail_claims_ratio_pct3y": 94.6,
+   "solvency_ratio": 1.91,
+   "offices": 1668,
+   "government_owned": true
+  },
+  {
+   "insurer": "HDFC ERGO",
+   "retail_health_premium_cr": 2339,
+   "retail_claims_ratio_pct": 89.9,
+   "retail_claims_ratio_pct3y": 85.1,
+   "solvency_ratio": 2,
+   "offices": 299,
+   "government_owned": false
+  },
+  {
+   "insurer": "National Insurance",
+   "retail_health_premium_cr": 2293,
+   "retail_claims_ratio_pct": 91.6,
+   "retail_claims_ratio_pct3y": 92.2,
+   "solvency_ratio": -0.67,
+   "offices": 866,
+   "government_owned": true
+  },
+  {
+   "insurer": "Oriental Insurance",
+   "retail_health_premium_cr": 1599,
+   "retail_claims_ratio_pct": 106.6,
+   "retail_claims_ratio_pct3y": 104.7,
+   "solvency_ratio": -1.03,
+   "offices": 1049,
+   "government_owned": true
+  },
+  {
+   "insurer": "United India Insurance",
+   "retail_health_premium_cr": 1580,
+   "retail_claims_ratio_pct": 98.6,
+   "retail_claims_ratio_pct3y": 101.7,
+   "solvency_ratio": -0.65,
+   "offices": 1359,
+   "government_owned": true
+  },
+  {
+   "insurer": "ICICI Lombard",
+   "retail_health_premium_cr": 1288,
+   "retail_claims_ratio_pct": 68.3,
+   "retail_claims_ratio_pct3y": 70.6,
+   "solvency_ratio": 2.69,
+   "offices": 328,
+   "government_owned": false
+  },
+  {
+   "insurer": "Tata AIG",
+   "retail_health_premium_cr": 940,
+   "retail_claims_ratio_pct": 75.6,
+   "retail_claims_ratio_pct3y": 72,
+   "solvency_ratio": 1.81,
+   "offices": 250,
+   "government_owned": false
+  },
+  {
+   "insurer": "Bajaj Allianz General",
+   "retail_health_premium_cr": 759,
+   "retail_claims_ratio_pct": 77.1,
+   "retail_claims_ratio_pct3y": 77.7,
+   "solvency_ratio": 3.25,
+   "offices": 221,
+   "government_owned": false
+  },
+  {
+   "insurer": "SBI General",
+   "retail_health_premium_cr": 468,
+   "retail_claims_ratio_pct": 112,
+   "retail_claims_ratio_pct3y": 92.9,
+   "solvency_ratio": 2.03,
+   "offices": 140,
+   "government_owned": false
+  },
+  {
+   "insurer": "IFFCO Tokio",
+   "retail_health_premium_cr": 230,
+   "retail_claims_ratio_pct": 96.9,
+   "retail_claims_ratio_pct3y": 95.6,
+   "solvency_ratio": 1.85,
+   "offices": 388,
+   "government_owned": false
+  },
+  {
+   "insurer": "Future Generali",
+   "retail_health_premium_cr": 183,
+   "retail_claims_ratio_pct": 88,
+   "retail_claims_ratio_pct3y": 97.9,
+   "solvency_ratio": 1.96,
+   "offices": 167,
+   "government_owned": false
+  },
+  {
+   "insurer": "Royal Sundaram",
+   "retail_health_premium_cr": 175,
+   "retail_claims_ratio_pct": 87.4,
+   "retail_claims_ratio_pct3y": 83.3,
+   "solvency_ratio": 2.2,
+   "offices": 145,
+   "government_owned": false
+  },
+  {
+   "insurer": "Reliance General",
+   "retail_health_premium_cr": 171,
+   "retail_claims_ratio_pct": 82.2,
+   "retail_claims_ratio_pct3y": 84.1,
+   "solvency_ratio": 1.59,
+   "offices": 128,
+   "government_owned": false
+  },
+  {
+   "insurer": "Cholamandalam MS",
+   "retail_health_premium_cr": 132,
+   "retail_claims_ratio_pct": 102.5,
+   "retail_claims_ratio_pct3y": 99.1,
+   "solvency_ratio": 2.18,
+   "offices": 198,
+   "government_owned": false
+  }
+ ],
+ "source": {
+  "period": "FY 2024-25",
+  "three_year_period": "FY 2022-23 to 2024-25",
+  "publisher": "IRDAI",
+  "documents": "Handbook on Indian Insurance Statistics 2024-25 (Tables 10, 15, 18, 23, 29, 37, 49, 53, 54, 56, 58, 62) and Annual Report 2024-25 (Statement 10)",
+  "url": "https://irdai.gov.in/handbook-of-indian-insurance"
+ },
+ "_about": "Insurance plan types and insurer records, exported from ShieldIQ (backend/src/services/plans.service.ts and insurer-records.ts). Plan types are illustrative, not insurer products. Insurer records are IRDAI figures: update once a year from the Handbook on Indian Insurance Statistics; see source."
+}
