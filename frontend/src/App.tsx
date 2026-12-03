@@ -40,6 +40,8 @@ const Events = lazy(() => import("@/pages/Events"))
 const Calculators = lazy(() => import("@/pages/Calculators"))
 const Plan = lazy(() => import("@/pages/Plan"))
 const Protection = lazy(() => import("@/pages/Protection"))
+// Development builds only: production never bundles the component gallery
+const DesignSystem = import.meta.env.DEV ? lazy(() => import("@/pages/DesignSystem")) : null
 const TaxHarvest = lazy(() => import("@/pages/TaxHarvest"))
 const SharedChat = lazy(() => import("@/pages/SharedChat"))
 const Settings = lazy(() => import("@/pages/Settings"))
@@ -76,6 +78,7 @@ function App() {
                   <Route path="/calculators" element={<ProtectedRoute><Calculators /></ProtectedRoute>} />
                   <Route path="/plan" element={<ProtectedRoute><Plan /></ProtectedRoute>} />
                   <Route path="/insurance" element={<ProtectedRoute><Protection /></ProtectedRoute>} />
+                  {DesignSystem && <Route path="/design" element={<ProtectedRoute><DesignSystem /></ProtectedRoute>} />}
                   <Route path="/tax" element={<ProtectedRoute><TaxHarvest /></ProtectedRoute>} />
                   <Route path="/shared/:token" element={<ProtectedRoute><SharedChat /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
