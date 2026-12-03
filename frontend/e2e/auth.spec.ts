@@ -100,10 +100,9 @@ test.describe('Authentication Flow', () => {
     await page.goto('/');
     await expect(page).toHaveURL('/');
 
-    // Click profile dropdown trigger
-    const userTrigger = page.getByText('analyst');
-    await expect(userTrigger).toBeVisible();
-    await userTrigger.click();
+    // Open the account menu; it shows who is signed in
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await expect(page.getByRole('menu')).toContainText('analyst@quantara.com');
 
     // Verify dropdown content
     await expect(page.getByRole('menuitem', { name: 'Account' })).toBeVisible();
