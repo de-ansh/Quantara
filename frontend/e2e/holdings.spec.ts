@@ -52,7 +52,7 @@ test('holdings page shows value, P&L and separate currency totals', async ({ pag
   // A fund: named, not linked to a stock page, valued at NAV
   const fund = page.getByRole('row', { name: /Example Flexi Cap Fund/ });
   await expect(fund).toContainText('Mutual fund · Equity Scheme - Flexi Cap Fund');
-  await expect(fund).toContainText('₹1,000.00');
+  await expect(fund).toContainText('₹1,000');
   await expect(fund.getByRole('link')).toHaveCount(0);
   await expect(fund).toContainText('NAV of 3 Jan');  // an old NAV says so, instead of passing for today's move
 
@@ -82,12 +82,12 @@ test('portfolios page totals every portfolio and shows each one\'s value, today 
 
   await page.goto('/portfolios');
   const all = page.getByRole('region', { name: 'All 2 portfolios together' });
-  await expect(all).toContainText('₹15,000.00');   // 9,000 + 6,000
+  await expect(all).toContainText('₹15,000');   // 9,000 + 6,000
   await expect(all).toContainText('-₹240.00');     // -300 + 60
   await expect(all).toContainText('0.00%');        // -1,000 + 1,000: even overall
   const stocks = page.getByRole('region', { name: 'Stocks' });
-  await expect(stocks).toContainText('₹9,000.00');
-  await expect(stocks).toContainText('-₹1,000.00');
+  await expect(stocks).toContainText('₹9,000');
+  await expect(stocks).toContainText('-₹1,000');
   await expect(stocks).toContainText('-10.00%');
   await expect(stocks).not.toContainText('invested');
   await expect(page.getByRole('region', { name: 'Ideas' })).toContainText(/5,000\s*invested/);  // no share counts: what was put in
@@ -267,7 +267,7 @@ test('a portfolio imports its tradebook and the plan shows the tax split, the wa
   expect(sent!.trades).toHaveLength(2);
   await expect(balance).toContainText('Short-term +₹10.00 · long-term +₹50.00');
   await expect(balance).toContainText('part turns long-term on');
-  await expect(balance).toContainText('₹1,250.00');
+  await expect(balance).toContainText('₹1,250');
   await expect(balance).toContainText('₹1,00,000 of long-term gains is still tax-free');  // Indian grouping, no paise from a lakh up
 });
 
@@ -320,7 +320,7 @@ test('a stock page shows your position across portfolios, and nothing when you h
   await page.goto('/research/EXAMPLE.NS');
   const mine = page.getByRole('region', { name: 'Your position' });
   await expect(mine).toContainText('40 shares at ₹100.00 average cost');
-  await expect(mine).toContainText('₹4,000.00');   // 1,200 + 2,800
+  await expect(mine).toContainText('₹4,000');   // 1,200 + 2,800
   await expect(mine).toContainText('+₹10.00');     // 20 - 10 today
   await expect(mine).toContainText('₹0.00');       // +200 - 200: even overall
   await expect(mine.getByRole('link', { name: 'Trading' })).toHaveAttribute('href', '/portfolios/2');
@@ -340,8 +340,8 @@ test('a stock page shows what you own of it through your funds, even with no sha
   await page.goto('/research/FUNDED.NS');
   const mine = page.getByRole('region', { name: 'Your position' });
   await expect(mine).toContainText("You don't hold it directly, only through your funds");
-  await expect(mine).toContainText('Through your funds: ₹1,500.00');
-  await expect(mine).toContainText('Example Fund: ₹1,000.00 (4.5% of the fund)');
+  await expect(mine).toContainText('Through your funds: ₹1,500');
+  await expect(mine).toContainText('Example Fund: ₹1,000 (4.5% of the fund)');
   await expect(mine).toContainText('From fund portfolios published for');
 });
 

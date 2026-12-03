@@ -12,7 +12,7 @@ import BalanceCheck from "@/components/BalanceCheck"
 import TradebookPanel from "@/components/TradebookPanel"
 import { staleNav } from "@/lib/format"
 import { usePortfolioPerformance, usePortfolios, type CurrencyTotals, type HoldingPerformance } from "@/hooks/usePortfolios"
-import { dayPct, money, pct, tone } from "@/lib/money"
+import { dayPct, money, price, pct, tone } from "@/lib/money"
 
 function Totals({ t }: { t: CurrencyTotals }) {
     const sectors = Object.entries(t.sector_allocation ?? {}).sort((a, b) => b[1] - a[1])
@@ -118,8 +118,8 @@ export default function PortfolioDetail() {
                                                 </span>
                                             </Td>
                                             <Td numeric>{h.shares.toLocaleString()}</Td>
-                                            <Td numeric>{h.avg_cost ? money(h.avg_cost, h.currency) : "—"}</Td>
-                                            <Td numeric>{money(h.price, h.currency)}</Td>
+                                            <Td numeric>{h.avg_cost ? price(h.avg_cost, h.currency) : "—"}</Td>
+                                            <Td numeric>{price(h.price, h.currency)}</Td>
                                             <Td numeric className="font-medium">{money(h.market_value, h.currency)}</Td>
                                             <Td numeric>{h.weight_by_value === null ? "—" : `${h.weight_by_value.toFixed(1)}%`}</Td>
                                             <Td numeric className={cn("whitespace-nowrap", tone(h.day_change))}>

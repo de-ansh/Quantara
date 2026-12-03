@@ -4,7 +4,7 @@ import { EmptyState, Notice } from "@/components/ui/feedback"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { useDividends } from "@/hooks/usePortfolios"
 import { shortDay } from "@/lib/format"
-import { money } from "@/lib/money"
+import { money, price } from "@/lib/money"
 
 const yieldText = (v: number | null) => v == null ? "—" : `${v.toFixed(2)}%`
 
@@ -36,7 +36,7 @@ export default function DividendIncome() {
                                 <ul className="space-y-1">
                                     {upcoming.map(u => (
                                         <li key={`${u.ticker}-${u.ex_date}`} className="text-sm flex justify-between gap-2">
-                                            <span>{u.name} <span className="text-muted-foreground">· goes ex {shortDay(u.ex_date)} · {money(u.per_share, "INR")} a share</span></span>
+                                            <span>{u.name} <span className="text-muted-foreground">· goes ex {shortDay(u.ex_date)} · {price(u.per_share, "INR")} a share</span></span>
                                             <span className="tabular-nums shrink-0">{money(u.amount, "INR")}</span>
                                         </li>
                                     ))}
@@ -55,7 +55,7 @@ export default function DividendIncome() {
                                                     <Link to={`/research/${p.ticker}`} className="text-foreground hover:text-primary">{p.name}</Link>
                                                     <span className="block text-xs text-muted-foreground">{p.payments === 1 ? "1 payment" : `${p.payments} payments`}, last ex {shortDay(p.last_ex_date)}</span>
                                                 </Td>
-                                                <Td numeric className="hidden sm:table-cell">{money(p.per_share, p.currency)}</Td>
+                                                <Td numeric className="hidden sm:table-cell">{price(p.per_share, p.currency)}</Td>
                                                 <Td numeric>{yieldText(p.yield_pct)}</Td>
                                                 <Td numeric>{money(p.income, p.currency)}</Td>
                                             </Tr>
