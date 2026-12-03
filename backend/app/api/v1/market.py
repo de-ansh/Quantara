@@ -16,7 +16,7 @@ from app.core.clock import utcnow
 from app.core.dependencies import CurrentUser, DBSession, RedisClient, enforce_rate_limit
 from app.core.logging import get_logger
 from app.models.stock import Stock
-from app.services import nse_market
+from app.services import nse_market, yahoo_market
 
 logger = get_logger(__name__)
 
@@ -369,6 +369,7 @@ async def _indian_stocks(db: DBSession) -> list[Stock]:
 async def get_market_overview(current_user: CurrentUser, db: DBSession) -> MarketOverviewResponse:
     """Indian market today: indices, breadth, institutional flows, movers and sectors."""
     (feed, flows), quotes = await asyncio.gather(nse_market.market_feeds(), _get_quotes())
+    feed = feed or await yahoo_market.market_feed()  # NSE blocks cloud servers; Yahoo still gives the index levels
     indices = feed["headline"] if feed else None
     # Sensex is not on NSE; skip it rather than show the fallback level when Yahoo is unreachable
     sensex = quotes["^BSESN"]
@@ -716,8 +717,9 @@ class Etf(BaseModel):
 
 @router.get("/indices", response_model=list[IndexSummary] | None)
 async def get_indices(current_user: CurrentUser) -> list[dict] | None:
-    """Every NSE index: level, P/E, P/B, dividend yield, 52-week range, returns, breadth; None when NSE is down."""
-    return await nse_market.index_list()
+    """Every NSE index: level, P/E, P/B, dividend yield, 52-week range, returns, breadth. When NSE refuses (it blocks
+    cloud servers), the main indices from Yahoo without NSE's valuation and breadth; None when both are down."""
+    return await nse_market.index_list() or await yahoo_market.index_list()
 
 
 @router.get("/indices/{name}", response_model=IndexDetail)
@@ -727,6 +729,7 @@ async def get_index(name: str, current_user: CurrentUser, db: DBSession) -> Inde
     if not re.fullmatch(r"[A-Z0-9 &:/().-]{2,60}", name):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Not an index name")
     summaries, members = await asyncio.gather(nse_market.index_list(), nse_market.index_members(name))
+    summaries = summaries or await yahoo_market.index_list()
     summary = next((i for i in summaries or [] if i["name"].upper() == name), None)
     if summary is None and summaries is not None and members is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"NSE has no index called {name}")
@@ -749,6 +752,7 @@ async def get_index(name: str, current_user: CurrentUser, db: DBSession) -> Inde
 
 
 @router.get("/etfs", response_model=list[Etf] | None)
-async def get_etfs(current_user: CurrentUser) -> list[dict] | None:
-    """Every NSE ETF, most traded first; None when NSE is unavailable."""
-    return await nse_market.etf_list()
+async def get_etfs(current_user: CurrentUser, db: DBSession) -> list[dict] | None:
+    """Every NSE ETF, most traded first. When NSE refuses, every ETF in our directory priced from Yahoo with its AMFI
+    NAV (no traded value); None when both are down."""
+    return await nse_market.etf_list() or await yahoo_market.etf_list(db)

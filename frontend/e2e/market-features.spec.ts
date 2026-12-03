@@ -502,3 +502,26 @@ test('the stock page shows the live price, refreshing while the market is open',
   await expect(page.getByText(`₹1,${234 + first}.50`)).toBeVisible();
   await expect(page.getByText(`₹1,${235 + first}.50`)).toBeVisible({ timeout: 20_000 });  // asked again ~15 s later
 });
+
+test('without NSE, indices and ETFs hide the figures only NSE has', async ({ page }) => {
+  await signedIn(page);
+  const idx = (name: string, category: string, last: number) => ({ name, category, last, change_pct: 0.5, pe: null, pb: null,
+    dividend_yield: null, year_high: last * 1.1, year_low: last * 0.8, return_30d: 1.2, return_1y: 8.4, advances: null, declines: null });
+  await page.route('**/api/v1/market/indices', route => route.fulfill({ json: [idx('NIFTY 50', 'Broad Market Indices', 25000)] }));
+  await page.route('**/api/v1/market/etfs', route => route.fulfill({ json: [
+    { symbol: 'LOWRET', underlying: 'Nifty 50 Index', category: 'Broad market', price: 100, change_pct: 0.1, nav: 99, premium_pct: 1.01,
+      traded_value: null, year_high: 110, year_low: 90, return_30d: 1, return_1y: 2 },
+    { symbol: 'HIGHRET', underlying: 'Gold', category: 'Gold', price: 50, change_pct: 0.2, nav: 50, premium_pct: 0,
+      traded_value: null, year_high: 55, year_low: 40, return_30d: 3, return_1y: 30 },
+  ] }));
+  await page.goto('/indices');
+  const indices = page.getByRole('region', { name: 'Indices', exact: true });
+  await expect(indices.getByRole('row', { name: /NIFTY 50/ })).toContainText('25,000');
+  await expect(indices.getByRole('columnheader', { name: 'P/E' })).toHaveCount(0);  // NSE-only: hidden, not a row of dashes
+  await expect(page.getByText("Valuation and breadth aren't available right now.")).toBeVisible();
+
+  await page.getByRole('tab', { name: 'ETFs' }).click();
+  const etfs = page.getByRole('region', { name: 'ETFs' });
+  await expect(etfs.getByRole('columnheader', { name: 'Traded' })).toHaveCount(0);
+  await expect(etfs.getByRole('row').nth(1)).toContainText('HIGHRET');  // best 1-year return first when there's no traded value
+});

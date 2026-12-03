@@ -45,7 +45,7 @@ function Constituents({ name }: { name: string }) {
     })
     if (isLoading) return <SkeletonRows rows={3} className="p-0" />
     if (isError) return <Notice tone="error">Couldn't load constituents.</Notice>
-    if (!data?.members) return <p className="text-sm text-muted-foreground">NSE doesn't publish a constituent list for this index.</p>
+    if (!data?.members) return <p className="text-sm text-muted-foreground">The list of stocks in this index isn't available right now.</p>
     const moves = data.members.map(m => m.change_pct).filter((c): c is number => c !== null)
     const up = moves.filter(c => c > 0).length
     return (
@@ -82,14 +82,16 @@ function Indices() {
     if (isLoading) return <Panel id="index-list" title="Indices"><PanelSkeleton rows={6} /></Panel>
     if (isError || !data) return <Panel id="index-list" title="Indices"><Unavailable what="Indices" /></Panel>
     const rows = data.filter(i => !category || i.category === category)
+    // Valuation and breadth come only from NSE; when the levels come from elsewhere they're all empty, so hide them
+    const valued = data.some(i => i.pe !== null || i.advances !== null)
     return (
         <div className="space-y-3">
             <Chips label="Index category" value={category} onValueChange={setCategory} items={categories.map(c => ({ value: c, label: c }))} />
-            <Panel id="index-list" title={`${rows.length} ind${rows.length === 1 ? "ex" : "ices"}`} description="Open an index to see its stocks. 1M and 1Y are price returns.">
+            <Panel id="index-list" title={`${rows.length} ind${rows.length === 1 ? "ex" : "ices"}`} description={valued ? "Open an index to see its stocks. 1M and 1Y are price returns." : "1M and 1Y are price returns. Valuation and breadth aren't available right now."}>
                 <Table label="Indices">
                     <THead><tr>
                         <Th sticky>Index</Th><Th numeric>Level</Th><Th numeric>Today</Th><Th numeric>1M</Th><Th numeric>1Y</Th>
-                        <Th numeric>P/E</Th><Th numeric>P/B</Th><Th numeric>Div. yield</Th><Th numeric>Adv / Dec</Th>
+                        {valued && <><Th numeric>P/E</Th><Th numeric>P/B</Th><Th numeric>Div. yield</Th><Th numeric>Adv / Dec</Th></>}
                     </tr></THead>
                     <TBody>
                         {rows.map(i => (
@@ -105,13 +107,15 @@ function Indices() {
                                     <Td numeric>{pct(i.change_pct)}</Td>
                                     <Td numeric>{pct(i.return_30d)}</Td>
                                     <Td numeric>{pct(i.return_1y)}</Td>
-                                    <Td numeric className="text-muted-foreground">{num(i.pe, 1)}</Td>
-                                    <Td numeric className="text-muted-foreground">{num(i.pb, 1)}</Td>
-                                    <Td numeric className="text-muted-foreground">{i.dividend_yield === null ? "—" : `${i.dividend_yield}%`}</Td>
-                                    <Td numeric className="text-muted-foreground">{i.advances === null ? "—" : `${i.advances} / ${i.declines}`}</Td>
+                                    {valued && <>
+                                        <Td numeric className="text-muted-foreground">{num(i.pe, 1)}</Td>
+                                        <Td numeric className="text-muted-foreground">{num(i.pb, 1)}</Td>
+                                        <Td numeric className="text-muted-foreground">{i.dividend_yield === null ? "—" : `${i.dividend_yield}%`}</Td>
+                                        <Td numeric className="text-muted-foreground">{i.advances === null ? "—" : `${i.advances} / ${i.declines}`}</Td>
+                                    </>}
                                 </Tr>
                                 {open === i.name && (
-                                    <tr><td colSpan={9} className="bg-muted/20 px-4 py-3"><Constituents name={i.name} /></td></tr>
+                                    <tr><td colSpan={valued ? 9 : 5} className="bg-muted/20 px-4 py-3"><Constituents name={i.name} /></td></tr>
                                 )}
                             </Fragment>
                         ))}
@@ -127,7 +131,7 @@ type EtfSort = "traded_value" | "return_1y" | "change_pct"
 function Etfs() {
     const [category, setCategory] = useState<string | null>(null)
     const [query, setQuery] = useState("")
-    const [sort, setSort] = useState<EtfSort>("traded_value")
+    const [sortPick, setSort] = useState<EtfSort | null>(null)
     const { data, isLoading, isError } = useQuery({
         queryKey: ["etfs"],
         queryFn: async () => (await apiClient.get<Etf[] | null>("/market/etfs")).data,
@@ -140,6 +144,9 @@ function Etfs() {
     }, [data])
     if (isLoading) return <Panel id="etf-list" title="ETFs"><PanelSkeleton rows={6} /></Panel>
     if (isError || !data) return <Panel id="etf-list" title="ETFs"><Unavailable what="ETFs" /></Panel>
+    // Traded value comes only from NSE; without it, sort by the 1-year return instead of an empty column
+    const traded = data.some(e => e.traded_value !== null)
+    const sort: EtfSort = sortPick ?? (traded ? "traded_value" : "return_1y")
     const q = query.trim().toLowerCase()
     const rows = data
         .filter(e => (!category || e.category === category) && (!q || e.symbol.toLowerCase().includes(q) || (e.underlying ?? "").toLowerCase().includes(q)))
@@ -149,7 +156,7 @@ function Etfs() {
             <div className="flex flex-wrap items-center gap-3">
                 <SearchInput aria-label="Search ETFs" value={query} onValueChange={setQuery} placeholder="Symbol or underlying…" className="w-full sm:w-60" />
                 <Select aria-label="Sort ETFs" value={sort} onValueChange={setSort} className="w-44"
-                    options={[{ value: "traded_value", label: "Most traded" }, { value: "return_1y", label: "1-year return" }, { value: "change_pct", label: "Today" }]} />
+                    options={[...(traded ? [{ value: "traded_value" as const, label: "Most traded" }] : []), { value: "return_1y", label: "1-year return" }, { value: "change_pct", label: "Today" }]} />
             </div>
             <Chips label="ETF category" value={category} onValueChange={setCategory} allLabel={<>All <span className="tabular-nums opacity-70">{data.length}</span></>}
                 items={categories.map(([c, n]) => ({ value: c, label: c, count: n }))} />
@@ -159,10 +166,10 @@ function Etfs() {
                     <THead><tr>
                         <Th sticky>ETF</Th><Th numeric>Price</Th><Th numeric>Today</Th>
                         <Th numeric><Tip label="Price vs the fund's net asset value; negative is a discount"><span className="underline decoration-dotted underline-offset-4">vs NAV</span></Tip></Th>
-                        <Th numeric>Traded</Th><Th numeric>1M</Th><Th numeric>1Y</Th>
+                        {traded && <Th numeric>Traded</Th>}<Th numeric>1M</Th><Th numeric>1Y</Th>
                     </tr></THead>
                     <TBody>
-                        {rows.length === 0 && <tr><td colSpan={7}><EmptyState title="No ETFs match">Try another category or clear the search.</EmptyState></td></tr>}
+                        {rows.length === 0 && <tr><td colSpan={traded ? 7 : 6}><EmptyState title="No ETFs match">Try another category or clear the search.</EmptyState></td></tr>}
                         {rows.slice(0, 300).map(e => (
                             <Tr key={e.symbol}>
                                 <Td sticky>
@@ -175,7 +182,7 @@ function Etfs() {
                                 <Td numeric className={e.premium_pct !== null && Math.abs(e.premium_pct) >= 1 ? "font-medium text-q-warning" : "text-muted-foreground"}>
                                     {e.premium_pct === null ? "—" : `${e.premium_pct > 0 ? "+" : ""}${e.premium_pct.toFixed(2)}%`}
                                 </Td>
-                                <Td numeric className="text-muted-foreground">{crore(e.traded_value)}</Td>
+                                {traded && <Td numeric className="text-muted-foreground">{crore(e.traded_value)}</Td>}
                                 <Td numeric>{pct(e.return_30d)}</Td>
                                 <Td numeric>{pct(e.return_1y)}</Td>
                             </Tr>
@@ -192,7 +199,7 @@ export default function IndicesEtfs() {
     const [tab, setTab] = useState<"indices" | "etfs">("indices")
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
-            <PageHeader title="Indices & ETFs" description="Every NSE index with its valuation and stocks, and every NSE-listed ETF. Updates every 2 minutes." />
+            <PageHeader title="Indices & ETFs" description="NSE indices with their levels and returns, and every NSE-listed ETF against its NAV. Updates every 2 minutes." />
             <Tabs label="Indices and ETFs" value={tab} onValueChange={setTab} items={[{ value: "indices", label: "Indices" }, { value: "etfs", label: "ETFs" }]}>
                 <TabPanel value="indices"><Indices /></TabPanel>
                 <TabPanel value="etfs"><Etfs /></TabPanel>
