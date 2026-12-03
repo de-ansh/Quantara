@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import AuthLayout, { AuthError, AuthField } from "@/components/AuthLayout"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { api, apiErrorDetail } from "@/lib/api"
 
 // Without ?token= this requests a reset link (posted to Slack); with it, it sets the new password.
@@ -59,13 +60,11 @@ export default function ResetPassword() {
                             value={confirm} onChange={e => setConfirm(e.target.value)} required />
                     )}
                     {token && (
-                        <label className="flex items-start gap-2 text-sm text-muted-foreground">
-                            <input type="checkbox" checked={disableTwoFactor} onChange={e => setDisableTwoFactor(e.target.checked)} className="mt-1 accent-primary" />
-                            <span>I lost my authenticator app and my recovery codes: also turn off two-factor login.</span>
-                        </label>
+                        <Checkbox checked={disableTwoFactor} onCheckedChange={setDisableTwoFactor} className="text-muted-foreground"
+                            label="I lost my authenticator app and my recovery codes: also turn off two-factor login." />
                     )}
                     {error && <AuthError>{error}</AuthError>}
-                    <Button type="submit" className="w-full" disabled={isLoading}>
+                    <Button type="submit" className="w-full" loading={isLoading}>
                         {isLoading ? "Working…" : token ? "Update password" : "Send reset link"}
                     </Button>
                     <p className="text-center text-sm"><Link to="/login" className="text-primary hover:underline">Back to sign in</Link></p>

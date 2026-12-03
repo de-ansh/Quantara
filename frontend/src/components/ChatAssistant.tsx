@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom"
 import { Mic, Send, Share2, X } from "lucide-react"
 import apiClient, { postStream } from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Input, Textarea } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 import MiniPriceChart from "@/components/MiniPriceChart"
 
@@ -226,14 +228,9 @@ export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: b
                         </p>
                         <div className="flex flex-col gap-2">
                             {suggestions.map(s => (
-                                <button
-                                    key={s}
-                                    type="button"
-                                    onClick={() => send(s)}
-                                    className="text-left text-sm border border-border rounded-md px-3 py-2 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
+                                <Button key={s} variant="outline" onClick={() => send(s)} className="h-auto justify-start whitespace-normal py-2 text-left font-normal">
                                     {s}
-                                </button>
+                                </Button>
                             ))}
                         </div>
                     </div>
@@ -253,15 +250,12 @@ export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: b
                     <p className="text-muted-foreground text-xs animate-pulse" role="status">Looking at the data…</p>
                 )}
                 {error && (
-                    <div role="alert" className="text-xs text-destructive flex items-center gap-2">
-                        <span>{error}</span>
-                        <button type="button" className="underline" onClick={retry}>Retry</button>
-                    </div>
+                    <Notice tone="error" action={<Button variant="outline" size="xs" onClick={retry}>Retry</Button>}>{error}</Notice>
                 )}
                 <div ref={endRef} />
             </div>
 
-            {shareError && <p role="alert" className="px-3 pt-2 text-xs text-q-risk-high">Sharing failed. Please try again.</p>}
+            {shareError && <Notice tone="error" className="mx-3 mt-2">Sharing failed. Please try again.</Notice>}
             {(share === "confirm" || share === "busy") && (
                 <div className="border-t border-border p-3 space-y-2 shrink-0 text-xs text-muted-foreground">
                     <p>
@@ -269,24 +263,24 @@ export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: b
                         and find it in the chat gallery (your name isn't shown). It's never readable without signing in.
                     </p>
                     <div className="flex gap-2">
-                        <Button size="sm" className="h-7 text-xs" onClick={() => void createShare()} disabled={share === "busy"}>Share with Quantara users</Button>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShare("idle")} disabled={share === "busy"}>Cancel</Button>
+                        <Button size="xs" onClick={() => void createShare()} loading={share === "busy"}>Share with Quantara users</Button>
+                        <Button size="xs" variant="ghost" onClick={() => setShare("idle")} disabled={share === "busy"}>Cancel</Button>
                     </div>
                 </div>
             )}
             {typeof share === "object" && (
                 <div className="border-t border-border p-3 space-y-2 shrink-0 text-xs text-muted-foreground">
-                    <input readOnly aria-label="Share link" value={shareUrl} onFocus={e => e.target.select()} className="w-full h-7 px-2 bg-background border border-border rounded-sm font-mono text-foreground" />
+                    <Input readOnly aria-label="Share link" value={shareUrl} onFocus={e => e.target.select()} className="h-8 font-mono text-xs" />
                     <div className="flex gap-2">
-                        <Button size="sm" className="h-7 text-xs" onClick={() => void navigator.clipboard?.writeText(shareUrl)}>Copy link</Button>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void stopSharing(share.token)}>Stop sharing</Button>
+                        <Button size="xs" onClick={() => void navigator.clipboard?.writeText(shareUrl)}>Copy link</Button>
+                        <Button size="xs" variant="ghost" onClick={() => void stopSharing(share.token)}>Stop sharing</Button>
                     </div>
                 </div>
             )}
 
             <form onSubmit={onSubmit} className="border-t border-border p-3 flex items-end gap-2 shrink-0">
                 <label htmlFor="assistant-input" className="sr-only">Message</label>
-                <textarea
+                <Textarea
                     id="assistant-input"
                     ref={inputRef}
                     value={draft}
@@ -297,7 +291,7 @@ export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: b
                     rows={1}
                     maxLength={4000}
                     placeholder={ticker ? `Ask about ${ticker}…` : "Ask about a stock or chart…"}
-                    className="flex-1 resize-none max-h-32 bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="min-h-9 max-h-32 flex-1 resize-none"
                 />
                 {speechApi() && (
                     <Button type="button" variant={listening ? "default" : "ghost"} size="icon" className="size-9 shrink-0" onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Start voice input"}>
@@ -305,7 +299,7 @@ export default function ChatAssistant({ open, onOpenChange: setOpen }: { open: b
                     </Button>
                 )}
                 <Button type="submit" size="icon" className="size-9 shrink-0" disabled={!draft.trim() || pending} aria-label="Send">
-                    <Send className="size-4" />
+                    <Send aria-hidden="true" />
                 </Button>
             </form>
         </section>

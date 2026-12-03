@@ -28,7 +28,8 @@ test('price alert form creates an alert for the ticker', async ({ page }) => {
   });
 
   await page.goto('/research/NVDA');
-  await page.getByLabel('Direction').selectOption('above');
+  await page.getByLabel('Direction').click();
+  await page.getByRole('option', { name: 'above' }).click();
   await page.getByLabel('Target price').fill('250');
   await page.getByRole('button', { name: 'Set alert' }).click();
 

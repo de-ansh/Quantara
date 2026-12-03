@@ -15,13 +15,13 @@ interface Verdict {
 }
 
 const TONE: Record<Verdict["verdict"], string> = {
-    Buy: "text-green-500 border-green-500/40 bg-green-500/10",
-    Hold: "text-amber-500 border-amber-500/40 bg-amber-500/10",
-    Avoid: "text-red-500 border-red-500/40 bg-red-500/10",
+    Buy: "text-q-risk-low border-q-risk-low/40 bg-q-risk-low/10",
+    Hold: "text-q-warning border-q-warning/40 bg-q-warning/10",
+    Avoid: "text-q-risk-high border-q-risk-high/40 bg-q-risk-high/10",
     Unrated: "text-muted-foreground border-border bg-muted/30",
 }
 // Not red: it isn't a warning that the price will fall
-const WEAK_TONE = "text-slate-500 border-slate-500/40 bg-slate-500/10"
+const WEAK_TONE = "text-muted-foreground border-border bg-muted/40"
 
 /** Buy / Hold / Avoid for the viewer's risk profile, with pros and cons; `version` refetches once research or risk lands. */
 export default function VerdictCard({ ticker, version }: { ticker: string; version?: string | number | null }) {

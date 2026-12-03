@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { FileText, Loader2 } from "lucide-react"
+import { FileText } from "lucide-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/field"
 import api, { apiErrorDetail } from "@/lib/api"
 import { useRefreshResearch } from "@/hooks/useResearch"
 import { timeAgo } from "@/lib/utils"
@@ -60,14 +61,7 @@ export default function FilingCard({ ticker }: { ticker: string }) {
                         </a>
                         <div className="flex items-center justify-between text-muted-foreground">
                             <span>{filing.updated_at && `Added ${timeAgo(filing.updated_at)}`}</span>
-                            <button
-                                type="button"
-                                onClick={() => clear.mutate()}
-                                disabled={clear.isPending}
-                                className="font-bold text-red-400 hover:underline disabled:opacity-50"
-                            >
-                                Remove
-                            </button>
+                            <Button variant="ghost" size="xs" className="text-q-risk-high hover:text-q-risk-high" onClick={() => clear.mutate()} loading={clear.isPending}>Remove</Button>
                         </div>
                     </div>
                 )}
@@ -79,21 +73,12 @@ export default function FilingCard({ ticker }: { ticker: string }) {
                     className="flex gap-2"
                 >
                     <label htmlFor="filing-url" className="sr-only">Filing, recording or transcript page URL</label>
-                    <input
-                        id="filing-url"
-                        type="url"
-                        required
-                        placeholder="https://…/transcript.pdf or .mp3"
-                        value={url}
-                        onChange={(e) => setUrl(e.target.value)}
-                        className="min-w-0 flex-1 bg-background border border-border px-3 py-2 rounded-md text-foreground focus:border-primary outline-none"
-                    />
-                    <Button type="submit" size="sm" disabled={save.isPending} className="gap-2">
-                        {save.isPending && <Loader2 className="size-4 animate-spin" />} {filing?.url ? "Replace" : "Add"}
-                    </Button>
+                    <Input id="filing-url" type="url" required placeholder="https://…/transcript.pdf or .mp3" value={url}
+                        onChange={(e) => setUrl(e.target.value)} className="min-w-0 flex-1" />
+                    <Button type="submit" loading={save.isPending}>{filing?.url ? "Replace" : "Add"}</Button>
                 </form>
                 <p role="status" className="text-muted-foreground">
-                    {save.isError && <span className="text-red-400">{apiErrorDetail(save.error) ?? "Could not add that filing"}</span>}
+                    {save.isError && <span role="alert" className="text-q-risk-high">{apiErrorDetail(save.error) ?? "Could not add that filing"}</span>}
                     {save.isPending && "Reading the filing (transcribing if it is a recording)…"}
                     {refreshReport.isPending && "Regenerating research with the filing…"}
                 </p>

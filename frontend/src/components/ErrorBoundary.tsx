@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
 import { useLocation } from "react-router-dom"
 
 interface State {
@@ -22,13 +23,7 @@ class Boundary extends Component<{ children: ReactNode }, State> {
             <div role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 p-10 text-center">
                 <p className="text-sm font-bold text-foreground">This page hit an unexpected error.</p>
                 <p className="text-xs text-muted-foreground max-w-md">{this.state.error.message}</p>
-                <button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="text-xs font-bold text-primary hover:underline"
-                >
-                    Reload
-                </button>
+                <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Reload</Button>
             </div>
         )
     }

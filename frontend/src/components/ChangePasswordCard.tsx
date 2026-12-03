@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { Loader2 } from "lucide-react"
 import Panel from "@/components/Panel"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Field, Input } from "@/components/ui/field"
 import api, { apiErrorDetail } from "@/lib/api"
 import { useAuth } from "@/context/AuthContext"
 
@@ -39,34 +40,23 @@ export default function ChangePasswordCard() {
         }
     }
 
-    const inputClass = "w-full bg-background border border-border text-sm px-3 py-2 rounded-sm text-foreground focus:border-primary outline-none"
 
     return (
         <Panel id="change-password" title="Change password" description={"Signs out all your other sessions."}>
             <div className="p-4">
                 <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                    <label className="space-y-1">
-                        <span className="text-sm font-medium text-foreground">Current password</span>
-                        <input type="password" autoComplete="current-password" required value={current}
-                            onChange={e => setCurrent(e.target.value)} className={inputClass} />
-                    </label>
-                    <label className="space-y-1">
-                        <span className="text-sm font-medium text-foreground">New password</span>
-                        <input type="password" autoComplete="new-password" required minLength={8} value={next}
-                            onChange={e => setNext(e.target.value)} className={inputClass} />
-                    </label>
-                    <label className="space-y-1">
-                        <span className="text-sm font-medium text-foreground">Confirm new password</span>
-                        <input type="password" autoComplete="new-password" required minLength={8} value={confirm}
-                            onChange={e => setConfirm(e.target.value)} className={inputClass} />
-                    </label>
-                    <div className="md:col-span-3 flex items-center justify-between gap-3">
-                        <p role="status" className={message?.ok ? "text-xs text-q-risk-low" : "text-xs text-q-risk-high"}>
-                            {message?.text}
-                        </p>
-                        <Button type="submit" disabled={saving} className="gap-2">
-                            {saving && <Loader2 className="size-4 animate-spin" />} Update password
-                        </Button>
+                    <Field label="Current password">
+                        <Input type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} />
+                    </Field>
+                    <Field label="New password" hint="8+ characters">
+                        <Input type="password" autoComplete="new-password" required minLength={8} value={next} onChange={e => setNext(e.target.value)} />
+                    </Field>
+                    <Field label="Confirm new password">
+                        <Input type="password" autoComplete="new-password" required minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} />
+                    </Field>
+                    <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">{message && <Notice tone={message.ok ? "success" : "error"}>{message.text}</Notice>}</div>
+                        <Button type="submit" loading={saving}>Update password</Button>
                     </div>
                 </form>
             </div>

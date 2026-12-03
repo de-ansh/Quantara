@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import { Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import apiClient from "@/lib/api"
 import { cleanTickerDisplay } from "@/lib/currency"
 import PageHeader from "@/components/PageHeader"
@@ -28,10 +29,9 @@ function ChatCard({ c, onDelete }: { c: GalleryItem; onDelete?: () => void }) {
                 </p>
             </Link>
             {onDelete && (
-                <button type="button" onClick={onDelete} aria-label={`Delete chat: ${c.question}`}
-                    className="absolute top-3 right-3 p-1 text-muted-foreground hover:text-q-risk-high">
-                    <Trash2 className="size-4" />
-                </button>
+                <Button variant="ghost" size="icon-sm" onClick={onDelete} aria-label={`Delete chat: ${c.question}`} className="absolute right-2 top-2 hover:text-q-risk-high">
+                    <Trash2 aria-hidden="true" />
+                </Button>
             )}
         </li>
     )

@@ -26,7 +26,7 @@ const KIND_LABEL: Record<Kind, string> = { transcript: "Transcript", recording: 
 const TONE: Record<string, string> = {
     Positive: "text-q-risk-low border-q-risk-low/40 bg-q-risk-low/10",
     Neutral: "text-muted-foreground border-border",
-    Cautious: "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10",
+    Cautious: "text-q-warning border-q-warning/40 bg-q-warning/10",
 }
 const time = (s: string | null) => (s ? new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—")
 

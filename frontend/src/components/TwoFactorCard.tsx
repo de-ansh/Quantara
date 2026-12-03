@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { Loader2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import Panel from "@/components/Panel"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Field, Input } from "@/components/ui/field"
 import api, { apiErrorDetail } from "@/lib/api"
 
 interface TwoFactorStatus {
@@ -67,8 +68,6 @@ export default function TwoFactorCard() {
         })
     }
 
-    const inputClass = "w-full bg-background border border-border text-sm px-3 py-2 rounded-sm text-foreground focus:border-primary outline-none"
-    const labelClass = "text-sm font-medium text-foreground"
 
     return (
         <Panel id="two-factor" title="Two-factor login" description={status?.two_factor_enabled
@@ -89,9 +88,7 @@ export default function TwoFactorCard() {
                 )}
 
                 {!recoveryCodes && !status?.two_factor_enabled && !setup && (
-                    <Button onClick={start} disabled={busy || !status} className="gap-2">
-                        {busy && <Loader2 className="size-4 animate-spin" />} Turn on
-                    </Button>
+                    <Button onClick={start} disabled={!status} loading={busy}>Turn on</Button>
                 )}
 
                 {setup && (
@@ -105,15 +102,11 @@ export default function TwoFactorCard() {
                         <p className="text-xs text-muted-foreground">
                             Can't scan? Enter this key: <code className="font-mono text-foreground break-all">{setup.secret}</code>
                         </p>
-                        <label className="block space-y-1 max-w-xs">
-                            <span className={labelClass}>Code from the app</span>
-                            <input inputMode="numeric" autoComplete="one-time-code" required value={code}
-                                onChange={(e) => setCode(e.target.value)} className={inputClass} />
-                        </label>
+                        <Field label="Code from the app" className="max-w-xs">
+                            <Input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} className="tracking-widest tabular-nums" />
+                        </Field>
                         <div className="flex gap-2">
-                            <Button type="submit" disabled={busy} className="gap-2">
-                                {busy && <Loader2 className="size-4 animate-spin" />} Confirm and turn on
-                            </Button>
+                            <Button type="submit" loading={busy}>Confirm and turn on</Button>
                             <Button type="button" variant="outline" onClick={() => setSetup(null)}>Cancel</Button>
                         </div>
                     </form>
@@ -121,20 +114,14 @@ export default function TwoFactorCard() {
 
                 {!recoveryCodes && status?.two_factor_enabled && (
                     <form onSubmit={disable} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                        <label className="space-y-1">
-                            <span className={labelClass}>Password</span>
-                            <input type="password" autoComplete="current-password" required value={password}
-                                onChange={(e) => setPassword(e.target.value)} className={inputClass} />
-                        </label>
-                        <label className="space-y-1">
-                            <span className={labelClass}>App or recovery code</span>
-                            <input autoComplete="one-time-code" required value={code}
-                                onChange={(e) => setCode(e.target.value)} className={inputClass} />
-                        </label>
+                        <Field label="Password">
+                            <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                        </Field>
+                        <Field label="App or recovery code">
+                            <Input autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+                        </Field>
                         <div className="flex gap-2">
-                            <Button type="button" disabled={busy || !password || !code} onClick={regenerate} className="gap-2">
-                                {busy && <Loader2 className="size-4 animate-spin" />} New recovery codes
-                            </Button>
+                            <Button type="button" disabled={!password || !code} loading={busy} onClick={regenerate}>New recovery codes</Button>
                             <Button type="submit" variant="outline" disabled={busy}>Turn off</Button>
                         </div>
                         <p className="md:col-span-3 text-xs text-muted-foreground">
@@ -143,7 +130,7 @@ export default function TwoFactorCard() {
                     </form>
                 )}
 
-                {error && <p role="alert" className="text-xs text-q-risk-high">{error}</p>}
+                {error && <Notice tone="error">{error}</Notice>}
             </div>
         </Panel>
     )

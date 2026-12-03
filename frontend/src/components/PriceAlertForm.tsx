@@ -2,6 +2,8 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { BellPlus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { InputGroup } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
 import { getCurrencySymbol } from "@/lib/currency"
 import { timeAgo } from "@/lib/utils"
 import api, { apiErrorDetail } from "@/lib/api"
@@ -48,36 +50,28 @@ export default function PriceAlertForm({ ticker }: { ticker: string }) {
             >
                 <BellPlus className="size-4 text-primary" aria-hidden="true" />
                 <span className="text-muted-foreground">Alert me when price goes</span>
-                <select value={direction} onChange={e => setDirection(e.target.value as "above" | "below")} aria-label="Direction"
-                    className="bg-background border border-border rounded-sm px-2 py-1 text-foreground">
-                    <option value="below">below</option>
-                    <option value="above">above</option>
-                </select>
-                <span className="relative">
-                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">{sym}</span>
-                    <input type="number" min={0} step="any" required value={target} onChange={e => setTarget(e.target.value)}
-                        aria-label="Target price" placeholder="0.00"
-                        className="w-28 bg-background border border-border rounded-sm pl-5 pr-2 py-1 tabular-nums text-foreground outline-none focus:border-primary" />
-                </span>
-                <Button type="submit" size="sm" className="h-7" disabled={create.isPending}>Set alert</Button>
-                {create.isError && <span role="alert" className="text-red-400">{apiErrorDetail(create.error) ?? "Could not set alert"}</span>}
+                <Select aria-label="Direction" size="sm" className="w-24" value={direction} onValueChange={setDirection}
+                    options={[{ value: "below", label: "below" }, { value: "above", label: "above" }]} />
+                <InputGroup prefix={sym} className="w-32" type="number" inputMode="decimal" min={0} step="any" required value={target}
+                    onChange={e => setTarget(e.target.value)} aria-label="Target price" placeholder="0.00" />
+                <Button type="submit" size="sm" loading={create.isPending}>Set alert</Button>
+                {create.isError && <span role="alert" className="text-q-risk-high">{apiErrorDetail(create.error) ?? "Couldn't set the alert"}</span>}
             </form>
             {alerts.length > 0 && (
                 <ul className="flex flex-wrap gap-2 text-[11px]">
                     {alerts.map(a => (
-                        <li key={a.id} className="flex items-center gap-1 border border-border rounded-sm px-2 py-0.5 tabular-nums">
+                        <li key={a.id} className="flex items-center gap-1 rounded-md border border-border py-0.5 pl-2 pr-0.5 tabular-nums">
                             <span className={a.triggered_at ? "text-muted-foreground line-through" : "text-foreground"}>
                                 {a.direction} {sym}{a.target_price.toLocaleString()}
                             </span>
                             {a.triggered_at && (
-                                <span className="text-amber-400 no-underline">
+                                <span className="text-q-warning no-underline">
                                     hit {sym}{a.triggered_price?.toLocaleString()} {timeAgo(a.triggered_at)}
                                 </span>
                             )}
-                            <button type="button" onClick={() => remove.mutate(a.id)} aria-label={`Delete alert ${a.direction} ${a.target_price}`}
-                                className="text-muted-foreground hover:text-foreground">
-                                <X className="size-3" />
-                            </button>
+                            <Button variant="ghost" size="icon-sm" className="size-5" onClick={() => remove.mutate(a.id)} aria-label={`Delete alert ${a.direction} ${a.target_price}`}>
+                                <X aria-hidden="true" />
+                            </Button>
                         </li>
                     ))}
                 </ul>
