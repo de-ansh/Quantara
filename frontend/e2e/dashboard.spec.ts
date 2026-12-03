@@ -142,13 +142,13 @@ test('dashboard shows each portfolio with its holdings and their news', async ({
 
   await page.goto('/');
   const money = page.getByRole('region', { name: 'Your money' });  // the headline: every portfolio together
-  await expect(money).toContainText('Value now₹9,100.00');
+  await expect(money).toContainText('Value now₹9,100');
   await expect(money).toContainText('+₹90.00+1.00%today');
-  await expect(money).toContainText('Gain or loss so far+₹1,100.00+13.75%');
-  await expect(money).toContainText('Invested₹8,000.00');
+  await expect(money).toContainText('Gain or loss so far+₹1,100+13.75%');
+  await expect(money).toContainText('Invested₹8,000');
   await expect(money.getByRole('list', { name: 'Split across portfolios' })).toHaveCount(0);  // one portfolio: no split
   const core = page.getByRole('article', { name: 'Core' });
-  await expect(core).toContainText('₹9,100.00');
+  await expect(core).toContainText('₹9,100');
   await expect(core).toContainText('Today +₹90.00');
   await expect(core).toContainText('1 with news');
   // The holding with news comes first, then the biggest movers
@@ -180,7 +180,7 @@ test('home sums up this month: the plan to follow and the insurance gaps', async
 
   await page.goto('/');
   const month = page.getByRole('region', { name: /This month/ });
-  await expect(month.getByRole('link', { name: /Monthly plan/ })).toContainText('Buy ₹20,000.00 across 2 holdings, trim 1, look again at 2.');
+  await expect(month.getByRole('link', { name: /Monthly plan/ })).toContainText('Buy ₹20,000 across 2 holdings, trim 1, look again at 2.');
   await expect(month.getByRole('link', { name: /Insurance cover/ })).toContainText('42/1002 gaps to close');
   await expect(month.getByRole('link', { name: /Monthly plan/ })).toHaveAttribute('href', '/plan');
 

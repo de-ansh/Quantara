@@ -21,18 +21,18 @@ test('the monthly plan lists buys, sells and reviews, takes a new amount and rem
 
   await page.goto('/plan');
   const buy = page.getByRole('region', { name: 'Buy' });
-  await expect(buy).toContainText('₹10,000.00 SIP, aimed at your saved target mix.');
-  await expect(buy).toContainText('Example Bond Fund₹6,000.00');
+  await expect(buy).toContainText('₹10,000 SIP, aimed at your saved target mix.');
+  await expect(buy).toContainText('Example Bond Fund₹6,000');
   await expect(buy).toContainText("debt, this month's SIP · in Coin");
   await expect(buy).toContainText('gold: nothing you hold fits yet · new');
-  await expect(page.getByRole('region', { name: 'Sell' })).toContainText('Example Big₹4,850.00');
+  await expect(page.getByRole('region', { name: 'Sell' })).toContainText('Example Big₹4,850');
   const review = page.getByRole('region', { name: 'Look again' });
   await expect(review).toContainText('The 1 most pressing of 7: rated Avoid and behind their peers first.');
   await expect(review.getByRole('link', { name: 'Example Lagger' })).toHaveAttribute('href', '/research/LAG.NS');
 
   await page.getByLabel('Investing this month (₹)').fill('20000');
   await page.getByRole('button', { name: 'Update plan' }).click();
-  await expect(buy).toContainText('Example Bond Fund₹12,000.00');
+  await expect(buy).toContainText('Example Bond Fund₹12,000');
   expect(asked).toContain('20000');
 
   await page.getByRole('checkbox', { name: /Example Big/ }).check();
