@@ -1,0 +1,176 @@
+{
+ "profile": {
+  "age": 38,
+  "income": 2400000.0,
+  "dependents": 0,
+  "marital_status": "Married",
+  "occupation": "Software engineer",
+  "city_tier": "Tier 2 (Emerging Metro)",
+  "home_loan": 0.0,
+  "other_loans": 0.0,
+  "monthly_expenses": 110000.0,
+  "existing_life_cover": 0.0,
+  "existing_health_cover": 300000.0,
+  "liquid_savings": 300000.0,
+  "spouse_income": 1200000.0,
+  "spouse_age": 36,
+  "dependent_details": [
+   {
+    "relation": "parent",
+    "age": 66
+   },
+   {
+    "relation": "parent",
+    "age": 61
+   },
+   {
+    "relation": "child",
+    "age": 9
+   }
+  ],
+  "parents_health_cover": 300000.0,
+  "loan_emi": 0.0,
+  "existing_ci_cover": 1000000.0,
+  "existing_pa_cover": 0.0,
+  "home_loan_years_left": 0,
+  "employer_benefits": [],
+  "lifestyle_risks": [],
+  "health_conditions": [],
+  "height_cm": 0.0,
+  "weight_kg": 0.0
+ },
+ "strategy": {
+  "life": {
+   "human_life_value": 15010519,
+   "annual_income_replaced": 840000,
+   "liabilities": 0.0,
+   "education_corpus": 2500000,
+   "savings": 300000.0,
+   "total_need": 17210519.0,
+   "existing": 0.0,
+   "gap": 17210519.0,
+   "estimated_annual_premium_for_gap": 32200
+  },
+  "health": {
+   "recommended_cover": 1000000,
+   "base_policy": 750000,
+   "super_top_up": 250000,
+   "personal_cover_needed": 700000.0,
+   "estimated_annual_premium": 12200,
+   "employer_dependency_share": 0,
+   "adequacy_score": 30,
+   "gap_plan": {
+    "id": "HL-TOPUP-ONLY",
+    "cover": 1000000,
+    "annual_premium": 3800
+   },
+   "notes": [
+    "Keep your ₹3.0L policy and add a ₹10.0L super top-up above it: the cheapest way to close the gap."
+   ],
+   "existing": 300000.0,
+   "gap": 700000.0
+  },
+  "critical_illness": {
+   "recommended": 5000000,
+   "existing": 1000000.0,
+   "gap": 4000000.0
+  },
+  "personal_accident": {
+   "recommended": 12000000,
+   "existing": 0.0,
+   "gap": 12000000.0
+  },
+  "parents_health": {
+   "count": 2,
+   "eldest_age": 66,
+   "recommended_cover": 1000000,
+   "existing": 300000.0,
+   "gap": 700000.0,
+   "estimated_annual_premium": 35000
+  },
+  "household": {
+   "children": 1,
+   "parents": 2,
+   "siblings": 0,
+   "spouse_dependent": false,
+   "dependents": 3
+  },
+  "affordability": {
+   "annual_income": 2400000.0,
+   "annual_expenses": 1320000.0,
+   "expense_ratio": 55.0,
+   "liability_to_income": 0.0,
+   "annual_emi": 0.0,
+   "emi_to_income_ratio": 0.0,
+   "annual_surplus": 1009000.0,
+   "premium_budget": 240000,
+   "estimated_annual_premium": 71000,
+   "premium_to_income_ratio": 3.0,
+   "emergency_fund_target": 660000.0,
+   "tax": {
+    "year": "2026-27",
+    "marginal_rate_pct": 31.2,
+    "health_deduction": 38800,
+    "health_saving": 12106,
+    "life_deduction": 32200,
+    "life_saving_up_to": 10046,
+    "health_above_limit": 0
+   }
+  },
+  "score": 12,
+  "rating": "High Risk",
+  "insights": [
+   {
+    "severity": "critical",
+    "code": "life_gap",
+    "title": "Life cover gap of ₹1.72 Cr",
+    "detail": "Your family would need about ₹1.72 Cr (income replacement ₹1.50 Cr after your partner's income, loans ₹0, education ₹25.0L, less ₹3.0L of savings) but you hold ₹0. The recommended term plan for the gap costs about ₹32,200 a year."
+   },
+   {
+    "severity": "critical",
+    "code": "health_gap",
+    "title": "Health cover gap of ₹7.0L",
+    "detail": "A 3-member family in Tier 2 (Emerging Metro) needs about ₹10.0L of personal health cover; you hold ₹3.0L."
+   },
+   {
+    "severity": "warning",
+    "code": "emergency_fund",
+    "title": "Emergency fund below 6 months",
+    "detail": "Savings of ₹3.0L cover 2.7 months of expenses. Aim for ₹6.6L before long-term investing; it pays for waiting periods and deductibles insurance won't."
+   },
+   {
+    "severity": "warning",
+    "code": "parents_gap",
+    "title": "Parents need ₹7.0L more health cover",
+    "detail": "Your 2 parents (eldest 66) should have their own senior health policy of about ₹10.0L; they hold ₹3.0L. Expect about ₹35,000 a year, and check pre-existing disease waiting periods carefully."
+   },
+   {
+    "severity": "info",
+    "code": "income_protection",
+    "title": "Income protection beyond death",
+    "detail": "Term life pays only on death and health insurance only covers bills. Consider critical illness cover (₹40.0L short) and accident & disability cover (₹1.20 Cr short): lump sums that replace income if illness or an accident stops you working."
+   }
+  ],
+  "picks": {
+   "term_id": "TL-RIDERS",
+   "term_cover": 17500000,
+   "term_premium": 32200,
+   "health_id": "HL-TOPUP-ONLY",
+   "health_cover": 1000000,
+   "health_premium": 3800
+  },
+  "assumptions": {
+   "retirement_age": 60,
+   "salary_growth": 6,
+   "discount_rate": 8,
+   "income_contribution_share": 0.7,
+   "education_corpus_per_child": 2500000,
+   "medical_inflation_premium": 3,
+   "premium_budget_share": 0.1,
+   "emergency_fund_months": 6,
+   "max_emi_share": 0.4,
+   "critical_illness_income_multiple": 3,
+   "personal_accident_income_multiple": 5
+  }
+ }
+}

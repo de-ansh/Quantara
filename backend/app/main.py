@@ -238,6 +238,7 @@ from app.api.v1 import (
     market,
     portfolio,
     price_alerts,
+    protection,
     recommendations,
     research,
     risk,
@@ -264,6 +265,7 @@ app.include_router(watchlist.router, prefix="/api/v1/watchlist", tags=["watchlis
 app.include_router(screens.router, prefix="/api/v1/screens", tags=["screens"])
 app.include_router(price_alerts.router, prefix="/api/v1/alerts/price", tags=["alerts"])
 app.include_router(tax.router, prefix="/api/v1/tax", tags=["tax"])
+app.include_router(protection.router, prefix="/api/v1/protection", tags=["protection"])
 
 
 @app.exception_handler(Exception)
