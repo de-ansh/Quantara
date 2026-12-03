@@ -34,7 +34,7 @@ export default function RetirementSip({ monthly, years }: { monthly: number; yea
                                         {c.amount >= 1 && picks.map(p => (
                                             <p key={p.code} className="text-xs flex justify-between gap-2">
                                                 <span>{label(p)}{p.chosen && <span className="text-muted-foreground"> · your choice</span>}{record(p) && <span className="text-muted-foreground"> · {record(p)}</span>}
-                                                    {p.overlap && <span className="block text-amber-500">{p.overlap}: one of the two is enough</span>}</span>
+                                                    {p.overlap && <span className="block text-q-warning">{p.overlap}: one of the two is enough</span>}</span>
                                                 <span className="tabular-nums shrink-0">{money(p.amount, "INR")}</span>
                                             </p>
                                         ))}

@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DayChange from "@/components/DayChange"
-import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/feedback"
+import { Segmented } from "@/components/ui/tabs"
 import { getCurrencySymbol } from "@/lib/currency"
 import api from "@/lib/api"
 
@@ -39,23 +40,11 @@ export default function PriceChart({ ticker }: { ticker: string }) {
                     {data && <DayChange pct={data.change_pct} className="text-xs normal-case" />}
                     {data && <span className="text-[11px] text-muted-foreground font-normal normal-case">over {range}</span>}
                 </CardTitle>
-                <div role="group" aria-label="Chart range" className="flex border border-border rounded-md overflow-hidden">
-                    {RANGES.map(r => (
-                        <button
-                            key={r}
-                            type="button"
-                            onClick={() => setRange(r)}
-                            aria-pressed={r === range}
-                            className={cn("px-2.5 py-1 text-xs", r === range ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground")}
-                        >
-                            {r}
-                        </button>
-                    ))}
-                </div>
+                <Segmented label="Chart range" size="xs" value={range} onValueChange={setRange} items={RANGES.map(r => ({ value: r, label: r }))} />
             </CardHeader>
             <CardContent className="p-4 pt-0 h-64">
                 {isLoading ? (
-                    <div className="h-full rounded bg-muted animate-pulse" aria-busy="true" aria-label="Loading chart" />
+                    <Skeleton className="h-full" />
                 ) : isError || !data ? (
                     <div className="h-full flex items-center justify-center text-xs text-muted-foreground">No price history available for {ticker}.</div>
                 ) : (

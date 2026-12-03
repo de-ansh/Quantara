@@ -1,5 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from "react"
 import { ShieldCheck } from "lucide-react"
+import { Notice } from "@/components/ui/feedback"
+import { Input } from "@/components/ui/field"
 
 /** The shell for sign in, register and password reset: the app's name, one card, theme colours. */
 export default function AuthLayout({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
@@ -28,13 +30,12 @@ export function AuthField({ id, label, aside, hint, ...input }: InputHTMLAttribu
                 <label htmlFor={id} className="text-sm font-medium">{label}</label>
                 {aside}
             </div>
-            <input id={id} {...input}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary placeholder:text-muted-foreground/60" />
+            <Input id={id} className="h-10" {...input} />
             {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
     )
 }
 
 export function AuthError({ children }: { children: ReactNode }) {
-    return <p role="alert" className="rounded-md border border-q-risk-high/30 bg-q-risk-high/10 px-3 py-2 text-sm text-q-risk-high">{children}</p>
+    return <Notice tone="error">{children}</Notice>
 }

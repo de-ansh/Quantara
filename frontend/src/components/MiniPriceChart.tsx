@@ -22,7 +22,7 @@ export default function MiniPriceChart({ ticker }: { ticker: string }) {
         <figure aria-label={`${cleanTickerDisplay(ticker)} price, last 6 months`} className="mt-2 rounded-md border border-border bg-background/60 p-2">
             <figcaption className="flex items-center justify-between text-[11px]">
                 <Link to={`/research/${ticker}`} className="tabular-nums font-bold text-foreground hover:text-primary">{cleanTickerDisplay(ticker)}</Link>
-                {data && <span className={up ? "text-green-500" : "text-red-500"}>{up ? "+" : ""}{data.change_pct.toFixed(2)}% in 6 months</span>}
+                {data && <span className={up ? "text-q-risk-low" : "text-q-risk-high"}>{up ? "+" : ""}{data.change_pct.toFixed(2)}% in 6 months</span>}
             </figcaption>
             <div className="h-20">
                 {data ? (

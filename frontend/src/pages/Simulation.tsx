@@ -10,8 +10,15 @@ import { isIndianAsset } from "@/lib/currency"
 import { useQuickTickers } from "@/hooks/useStockUniverse"
 import { usePortfolios, useSavePortfolio } from "@/hooks/usePortfolios"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { Field, Input } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
+import { Slider } from "@/components/ui/slider"
+import { Table, TBody, Td, Th, THead } from "@/components/ui/table"
+import { Segmented } from "@/components/ui/tabs"
 import { cleanTickerDisplay } from "@/lib/currency"
 
 interface Holding {
@@ -71,11 +78,10 @@ const toPayloadStocks = (holdings: Holding[]) => {
 
 const INVESTMENT_OPTIONS = [100000, 500000, 1000000, 2500000, 5000000]
 const HORIZONS = [5, 10, 20, 30]
-const fieldClass = "bg-background border border-border text-sm px-2 py-1.5 rounded-md text-foreground outline-none focus:border-primary"
 
 /** Correlation cell tint, same bands as Compare: red moves together, green diversifies. */
 const corrClass = (c: number) =>
-    c >= 0.7 ? "bg-q-risk-high/15 text-q-risk-high" : c >= 0.4 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-q-risk-low/15 text-q-risk-low"
+    c >= 0.7 ? "bg-q-risk-high/15 text-q-risk-high" : c >= 0.4 ? "bg-q-warning/15 text-q-warning" : "bg-q-risk-low/15 text-q-risk-low"
 
 export default function Simulation() {
     const quickTickers = useQuickTickers()
@@ -207,7 +213,7 @@ export default function Simulation() {
             <PageHeader
                 title="Simulation"
                 description="Project how a mix of holdings might grow, with a range of likely outcomes. Estimates from past prices, not a forecast."
-                actions={<Button variant="outline" size="sm" onClick={handleExport} disabled={chartData.length === 0} className="gap-1.5"><Download className="size-4" /> Export CSV</Button>}
+                actions={<Button variant="outline" size="sm" onClick={handleExport} disabled={chartData.length === 0} ><Download aria-hidden="true" />Export CSV</Button>}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-[22rem_1fr] gap-6 items-start">
@@ -215,13 +221,9 @@ export default function Simulation() {
                     <Panel id="sim-holdings" title="Holdings"
                         description={loaded ? <>From the portfolio <span className="text-foreground font-medium">{loaded.name}</span></> : "Weights are scaled to 100% when the simulation runs"}
                         action={
-                            <span className="flex items-center gap-2 text-xs">
-                                <span className={cn("tabular-nums", Math.abs(totalWeight - 100) < 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
-                                    Total {totalWeight.toFixed(0)}%
-                                </span>
-                                <button type="button" onClick={handleNormalize} className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
-                                    <RefreshCw className="size-3" /> Scale to 100%
-                                </button>
+                            <span className="flex items-center gap-1">
+                                <Badge variant={Math.abs(totalWeight - 100) < 0.5 ? "positive" : "warning"}>Total {totalWeight.toFixed(0)}%</Badge>
+                                <Button variant="ghost" size="xs" onClick={handleNormalize}><RefreshCw aria-hidden="true" />Scale</Button>
                             </span>
                         }>
                         <div className="p-4 space-y-4">
@@ -236,31 +238,28 @@ export default function Simulation() {
                                             <span className="font-medium text-foreground">{cleanTickerDisplay(item.ticker)}</span>
                                             <span className="flex items-center gap-2">
                                                 <span className="tabular-nums">{item.weight.toFixed(1)}%</span>
-                                                <button type="button" aria-label={`Remove ${item.ticker}`} disabled={holdings.length <= 1}
-                                                    onClick={() => setHoldings(prev => prev.filter(h => h.id !== item.id))}
-                                                    className="p-0.5 text-muted-foreground hover:text-q-risk-high disabled:opacity-30">
-                                                    <Trash2 className="size-3.5" />
-                                                </button>
+                                                <Button variant="ghost" size="icon-sm" className="size-6 hover:text-q-risk-high" aria-label={`Remove ${item.ticker}`} disabled={holdings.length <= 1}
+                                                    onClick={() => setHoldings(prev => prev.filter(h => h.id !== item.id))}>
+                                                    <Trash2 aria-hidden="true" />
+                                                </Button>
                                             </span>
                                         </div>
-                                        <input type="range" min={0} max={100} step={1} value={item.weight} aria-label={`Weight for ${item.ticker}`}
-                                            onChange={e => setHoldings(prev => prev.map(h => (h.id === item.id ? { ...h, weight: Number(e.target.value) } : h)))}
-                                            className="w-full accent-primary" />
+                                        <Slider label={`Weight for ${item.ticker}`} min={0} max={100} value={item.weight} valueText={`${item.weight.toFixed(1)}%`}
+                                            onValueChange={w => setHoldings(prev => prev.map(h => (h.id === item.id ? { ...h, weight: w } : h)))} />
                                     </li>
                                 ))}
                             </ul>
                             <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void handleAddTicker() }}>
-                                <input value={newTickerInput} onChange={e => setNewTickerInput(e.target.value)} placeholder="Add a stock, e.g. ITC"
-                                    aria-label="Add a stock" className={cn(fieldClass, "flex-1 min-w-0")} />
-                                <Button type="submit" size="sm" disabled={!newTickerInput.trim()} className="gap-1"><Plus className="size-4" /> Add</Button>
+                                <Input value={newTickerInput} onChange={e => setNewTickerInput(e.target.value)} placeholder="Add a stock, e.g. ITC"
+                                    aria-label="Add a stock" className="min-w-0 flex-1" />
+                                <Button type="submit" size="sm" disabled={!newTickerInput.trim()}><Plus aria-hidden="true" />Add</Button>
                             </form>
                             {quickTickers.some(t => !holdings.some(h => h.ticker === t)) && (
                                 <div className="flex flex-wrap gap-1.5">
                                     {quickTickers.filter(t => !holdings.some(h => h.ticker === t)).slice(0, 12).map(t => (
-                                        <button key={t} type="button" onClick={() => void handleAddTicker(t)} aria-label={`Add ${t}`}
-                                            className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                                            + {cleanTickerDisplay(t)}
-                                        </button>
+                                        <Button key={t} variant="outline" size="xs" onClick={() => void handleAddTicker(t)} aria-label={`Add ${t}`}>
+                                            <Plus aria-hidden="true" />{cleanTickerDisplay(t)}
+                                        </Button>
                                     ))}
                                 </div>
                             )}
@@ -269,33 +268,23 @@ export default function Simulation() {
 
                     <Panel id="sim-settings" title="Assumptions">
                         <div className="p-4 space-y-4 text-sm">
-                            <label className="flex items-center justify-between gap-3">
-                                <span className="text-muted-foreground">Starting amount</span>
-                                <select value={initialInvestment} onChange={e => setInitialInvestment(Number(e.target.value))} className={cn(fieldClass, "tabular-nums")}>
-                                    {(INVESTMENT_OPTIONS.includes(initialInvestment) ? INVESTMENT_OPTIONS : [...INVESTMENT_OPTIONS, initialInvestment].sort((a, b) => a - b))
-                                        .map(v => <option key={v} value={v}>{amount(v)}</option>)}
-                                </select>
-                            </label>
-                            <label className="flex items-center justify-between gap-3">
-                                <span className="text-muted-foreground">Years</span>
-                                <select value={horizonYears} onChange={e => setHorizonYears(Number(e.target.value))} className={fieldClass}>
-                                    {HORIZONS.map(y => <option key={y} value={y}>{y} years</option>)}
-                                </select>
-                            </label>
+                            <div className="grid grid-cols-2 gap-3">
+                                <Field label="Starting amount">
+                                    <Select value={String(initialInvestment)} onValueChange={v => setInitialInvestment(Number(v))}
+                                        options={(INVESTMENT_OPTIONS.includes(initialInvestment) ? INVESTMENT_OPTIONS : [...INVESTMENT_OPTIONS, initialInvestment].sort((a, b) => a - b))
+                                            .map(v => ({ value: String(v), label: amount(v) }))} />
+                                </Field>
+                                <Field label="Years">
+                                    <Select value={String(horizonYears)} onValueChange={v => setHorizonYears(Number(v))} options={HORIZONS.map(y => ({ value: String(y), label: `${y} years` }))} />
+                                </Field>
+                            </div>
                             <div className="space-y-1.5">
-                                <span className="text-muted-foreground">Scenario</span>
-                                <div role="group" aria-label="Scenario" className="grid grid-cols-3 gap-1">
-                                    {SCENARIOS.map(sc => (
-                                        <button key={sc.value} type="button" title={sc.title} aria-pressed={scenario === sc.value} onClick={() => setScenario(sc.value)}
-                                            className={cn("rounded-md border px-2 py-1.5", scenario === sc.value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-                                            {sc.label}
-                                        </button>
-                                    ))}
-                                </div>
+                                <span className="block text-sm font-medium text-foreground">Scenario</span>
+                                <Segmented label="Scenario" value={scenario} onValueChange={setScenario} items={SCENARIOS.map(sc => ({ value: sc.value, label: sc.label }))} className="flex w-full [&>button]:flex-1" />
                                 <p className="text-xs text-muted-foreground">{SCENARIOS.find(s => s.value === scenario)?.title}</p>
                             </div>
-                            <Button onClick={runSimulation} disabled={isFetching} className="w-full gap-1.5">
-                                <Play className="size-4" /> {isFetching ? "Running…" : edited ? "Run with these holdings" : "Run again"}
+                            <Button onClick={runSimulation} loading={isFetching} className="w-full">
+                                {!isFetching && <Play aria-hidden="true" />}{isFetching ? "Running…" : edited ? "Run with these holdings" : "Run again"}
                             </Button>
                         </div>
                     </Panel>
@@ -305,23 +294,23 @@ export default function Simulation() {
                             {saveName === null ? (
                                 <div className="flex gap-2">
                                     {loaded && (
-                                        <Button variant="outline" size="sm" className="flex-1 gap-1.5" disabled={savePortfolio.isPending} onClick={() => handleSavePortfolio(false)}>
-                                            <Save className="size-4" /> Update {loaded.name}
+                                        <Button variant="outline" size="sm" className="flex-1" loading={savePortfolio.isPending} onClick={() => handleSavePortfolio(false)}>
+                                            <Save aria-hidden="true" /> Update {loaded.name}
                                         </Button>
                                     )}
-                                    <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => setSaveName(loaded ? `${loaded.name} (copy)` : "")}>
-                                        <Save className="size-4" /> {loaded ? "Save as new" : "Save as portfolio"}
+                                    <Button variant="outline" size="sm" className="flex-1" onClick={() => setSaveName(loaded ? `${loaded.name} (copy)` : "")}>
+                                        <Save aria-hidden="true" /> {loaded ? "Save as new" : "Save as portfolio"}
                                     </Button>
                                 </div>
                             ) : (
                                 <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void handleSavePortfolio(true) }}>
-                                    <input autoFocus value={saveName} maxLength={100} onChange={e => setSaveName(e.target.value)} placeholder="Portfolio name"
-                                        aria-label="Portfolio name" className={cn(fieldClass, "flex-1 min-w-0")} />
+                                    <Input autoFocus value={saveName} maxLength={100} onChange={e => setSaveName(e.target.value)} placeholder="Portfolio name"
+                                        aria-label="Portfolio name" className="min-w-0 flex-1" />
                                     <Button type="submit" size="sm" disabled={!saveName.trim() || savePortfolio.isPending}>Save</Button>
                                     <Button type="button" size="sm" variant="ghost" onClick={() => setSaveName(null)}>Cancel</Button>
                                 </form>
                             )}
-                            {saveMessage && <p role="status" className={cn("text-sm", saveMessage.ok ? "text-q-risk-low" : "text-q-risk-high")}>{saveMessage.text}</p>}
+                            {saveMessage && <Notice tone={saveMessage.ok ? "success" : "error"}>{saveMessage.text}</Notice>}
                         </div>
                     </Panel>
                 </aside>
@@ -332,23 +321,16 @@ export default function Simulation() {
                             ? <>Middle outcome <span className="tabular-nums text-foreground">{amount(end.median)}</span>; 9 in 10 outcomes fall between <span className="tabular-nums">{amount(end.lower_5)}</span> and <span className="tabular-nums">{amount(end.upper_95)}</span></>
                             : "The line is the middle outcome; the band holds 9 in 10 outcomes"}
                         action={
-                            <div role="group" aria-label="View" className="flex gap-1">
-                                {([["chart", "Growth"], ["correlation", "How they move together"]] as const).map(([v, label]) => (
-                                    <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-                                        className={cn("rounded-full border px-3 py-1 text-xs", view === v ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
+                            <Segmented label="View" size="xs" value={view} onValueChange={setView} items={[{ value: "chart", label: "Growth" }, { value: "correlation", label: "How they move together" }]} />
                         }>
                         {result && result.estimated_tickers.length > 0 && (
-                            <p role="note" className="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+                            <Notice tone="warning" role="note" className="mx-4 mt-3">
                                 No price history for {result.estimated_tickers.join(", ")}, so typical figures for that kind of asset are used.
-                            </p>
+                            </Notice>
                         )}
                         {isFetching && !result ? <PanelSkeleton rows={6} /> : isError && !result ? (
-                            <PanelMessage alert>Couldn't run the simulation. Check the tickers and try again.</PanelMessage>
-                        ) : !result ? <PanelMessage>Add holdings and run the simulation.</PanelMessage> : view === "chart" ? (
+                            <div className="p-4"><Notice tone="error">Couldn't run the simulation. Check the tickers and try again.</Notice></div>
+                        ) : !result ? <EmptyState icon={Play} title="Add holdings and run the simulation" /> : view === "chart" ? (
                             <div className="h-80 p-4">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
@@ -366,31 +348,28 @@ export default function Simulation() {
                                 </ResponsiveContainer>
                             </div>
                         ) : (
-                            <div className="p-4 overflow-x-auto">
-                                <table className="text-sm">
-                                    <thead>
-                                        <tr>
-                                            <td />
-                                            {runHoldings.map(h => <th key={h.ticker} scope="col" className="px-3 py-1 text-xs font-medium text-muted-foreground">{h.ticker}</th>)}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                            <div className="space-y-3 p-4">
+                                <Table className="w-auto">
+                                    <THead><tr><Th><span className="sr-only">Holding</span></Th>{runHoldings.map(h => <Th key={h.ticker} align="center">{cleanTickerDisplay(h.ticker)}</Th>)}</tr></THead>
+                                    <TBody className="divide-y-0">
                                         {runHoldings.map(a => (
                                             <tr key={a.ticker}>
-                                                <th scope="row" className="pr-3 py-1 text-left text-xs font-medium text-muted-foreground">{a.ticker}</th>
+                                                <Td rowHeader className="text-xs font-medium text-muted-foreground">{cleanTickerDisplay(a.ticker)}</Td>
                                                 {runHoldings.map(b => {
                                                     const c = result.correlation_matrix?.[a.ticker]?.[b.ticker]
                                                     return (
-                                                        <td key={b.ticker} className={cn("px-3 py-1.5 text-center tabular-nums rounded-sm", c !== undefined && a.ticker !== b.ticker && corrClass(c))}>
-                                                            {c === undefined ? "—" : c.toFixed(2)}
-                                                        </td>
+                                                        <Td key={b.ticker} align="center" className="p-0.5">
+                                                            <span className={cn("block min-w-16 rounded-md px-3 py-2 tabular-nums", c !== undefined && a.ticker !== b.ticker ? corrClass(c) : "text-muted-foreground")}>
+                                                                {c === undefined ? "—" : c.toFixed(2)}
+                                                            </span>
+                                                        </Td>
                                                     )
                                                 })}
                                             </tr>
                                         ))}
-                                    </tbody>
-                                </table>
-                                <p className="mt-3 text-xs text-muted-foreground">
+                                    </TBody>
+                                </Table>
+                                <p className="text-xs text-muted-foreground">
                                     1.00 means two holdings move exactly together. Red (0.70 and up) moves together, amber is in between,
                                     green (below 0.40) helps diversify. From one year of daily returns.
                                 </p>

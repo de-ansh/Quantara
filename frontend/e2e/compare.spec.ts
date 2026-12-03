@@ -61,7 +61,8 @@ test('Explorer selection opens Simulation with those tickers', async ({ page }) 
   const sidebar = page.locator('aside');
   await expect(sidebar.getByText('AAPL', { exact: true })).toBeVisible();
   await expect(sidebar.getByText('TCS', { exact: true })).toBeVisible();  // shown without the exchange suffix
-  await expect(sidebar.getByText('RELIANCE', { exact: true })).toHaveCount(0); // default preset not used
+  await expect(page.getByRole('slider', { name: /RELIANCE/ })).toHaveCount(0); // default preset not used
+  await expect(page.getByRole('slider', { name: 'Weight for TCS.NS' })).toBeVisible();
 });
 
 test('Simulation states the risk-free rate and premium it used', async ({ page }) => {

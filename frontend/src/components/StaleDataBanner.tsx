@@ -22,7 +22,7 @@ export default function StaleDataBanner() {
     })
     if (!data?.prices_stale && !data?.directory_stale) return null
     return (
-        <div role="alert" className="flex items-center gap-2 px-4 py-2 text-xs bg-amber-500/15 text-amber-600 dark:text-amber-400 border-b border-amber-500/30 shrink-0">
+        <div role="alert" className="flex items-center gap-2 px-4 py-2 text-xs bg-q-warning/10 text-q-warning border-b border-q-warning/30 shrink-0">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>
                 {data.prices_stale && data.prices_updated_at

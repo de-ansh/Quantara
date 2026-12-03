@@ -20,8 +20,8 @@ export default function WatchlistButton({ ticker, className }: { ticker: string;
             aria-label={label}
             aria-pressed={watched}
             className={cn(
-                "inline-flex items-center justify-center rounded-sm p-1 transition-colors disabled:opacity-50",
-                watched ? "text-amber-400 hover:text-amber-300" : "text-muted-foreground hover:text-foreground",
+                "inline-flex items-center justify-center rounded-sm p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                watched ? "text-q-warning hover:text-q-warning/80" : "text-muted-foreground hover:text-foreground",
                 className
             )}
         >

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import apiClient from "@/lib/api"
 
 interface Quarter {
@@ -34,31 +35,27 @@ export default function ShareholdingCard({ ticker }: { ticker: string }) {
     return (
         <section aria-label="Shareholding pattern" className="bg-card border border-border rounded-lg p-4">
             <h2 className="text-sm font-semibold text-foreground mb-3">Shareholding pattern</h2>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground">
-                        <tr>
-                            <th className="text-left font-medium pb-2 pr-3">Holder</th>
-                            {quarters.map(q => <th key={q.quarter} className="text-right font-medium pb-2 px-2 whitespace-nowrap">{label(q.quarter)}</th>)}
-                            <th className="text-right font-medium pb-2 pl-3 whitespace-nowrap">QoQ change</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50">
-                        {ROWS.map(([key, name]) => {
-                            const delta = change(key)
-                            return (
-                                <tr key={key}>
-                                    <td className={cn("py-1.5 pr-3 whitespace-nowrap", key === "mf_pct" ? "pl-4 text-xs text-muted-foreground" : "text-foreground")}>{name}</td>
-                                    {quarters.map(q => <td key={q.quarter} className="py-1.5 px-2 text-right tabular-nums">{pct(q[key])}</td>)}
-                                    <td className={cn("py-1.5 pl-3 text-right tabular-nums font-semibold", delta === null || Math.abs(delta) < 0.005 ? "text-muted-foreground" : delta > 0 ? "text-green-500" : "text-red-500")}>
-                                        {delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta.toFixed(2)}`}
-                                    </td>
-                                </tr>
-                            )
-                        })}
-                    </tbody>
-                </table>
-            </div>
+            <Table className="-mx-4 w-[calc(100%+2rem)]">
+                <THead><tr>
+                    <Th>Holder</Th>
+                    {quarters.map(q => <Th key={q.quarter} numeric>{label(q.quarter)}</Th>)}
+                    <Th numeric>QoQ change</Th>
+                </tr></THead>
+                <TBody>
+                    {ROWS.map(([key, name]) => {
+                        const delta = change(key)
+                        return (
+                            <Tr key={key}>
+                                <Td rowHeader className={cn("whitespace-nowrap", key === "mf_pct" ? "pl-8 text-xs text-muted-foreground" : "text-foreground")}>{name}</Td>
+                                {quarters.map(q => <Td key={q.quarter} numeric>{pct(q[key])}</Td>)}
+                                <Td numeric className={cn("font-semibold", delta === null || Math.abs(delta) < 0.005 ? "text-muted-foreground" : delta > 0 ? "text-q-risk-low" : "text-q-risk-high")}>
+                                    {delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta.toFixed(2)}`}
+                                </Td>
+                            </Tr>
+                        )
+                    })}
+                </TBody>
+            </Table>
             {latest.shareholders !== null && (
                 <p className="mt-3 text-xs text-muted-foreground">
                     {latest.shareholders.toLocaleString("en-IN")} shareholders as of {label(latest.quarter)}

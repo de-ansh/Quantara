@@ -16,7 +16,7 @@ interface IpoAnalysis {
 
 const TONE: Record<string, string> = {
     Apply: "text-q-risk-low border-q-risk-low/40 bg-q-risk-low/10",
-    "Apply for listing gains": "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10",
+    "Apply for listing gains": "text-q-warning border-q-warning/40 bg-q-warning/10",
     Avoid: "text-q-risk-high border-q-risk-high/40 bg-q-risk-high/10",
 }
 const SUBSCRIPTION = [["qib", "Institutions (QIB)"], ["nii", "HNI (NII)"], ["retail", "Retail"], ["employee", "Employees"], ["total", "Total"]]
@@ -41,7 +41,7 @@ export default function IpoAnalysisPanel({ symbol, series }: { symbol: string; s
                     {data.recommendation ?? "No call"}
                 </span>
                 {data.confidence !== null && <span className="text-xs text-muted-foreground">Confidence {Math.round(data.confidence)}/100</span>}
-                {!data.read_prospectus && <span className="text-xs text-amber-500">Prospectus couldn't be read; based on issue data only</span>}
+                {!data.read_prospectus && <span className="text-xs text-q-warning">Prospectus couldn't be read; based on issue data only</span>}
             </div>
             {data.reasoning && <p className="text-foreground">{data.reasoning}</p>}
             {data.summary && <p className="text-muted-foreground">{data.summary}</p>}

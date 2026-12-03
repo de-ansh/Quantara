@@ -2,7 +2,10 @@ import { useState, useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import apiClient, { apiErrorDetail } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { Notice } from "@/components/ui/feedback"
+import { Field, InputGroup } from "@/components/ui/field"
+import { Slider } from "@/components/ui/slider"
+import { Segmented } from "@/components/ui/tabs"
 import PageHeader from "@/components/PageHeader"
 import Panel, { PanelSkeleton } from "@/components/Panel"
 import ChangePasswordCard from "@/components/ChangePasswordCard"
@@ -84,56 +87,43 @@ export default function Account() {
                     description="Verdicts, ideas and portfolio updates are judged against this: a stock riskier than your level counts against it.">
                     <form onSubmit={handleSave} className="p-4 space-y-5">
                         <div className="space-y-1.5">
-                            <span id="risk-level-label" className="text-sm font-medium">Risk level</span>
-                            <div role="group" aria-labelledby="risk-level-label" className="grid grid-cols-3 gap-2 max-w-md">
-                                {["Conservative", "Moderate", "Aggressive"].map(level => (
-                                    <button key={level} type="button" aria-pressed={riskLevel === level} onClick={() => setRiskLevel(level)}
-                                        className={cn("rounded-md border px-2 py-2 text-sm", riskLevel === level ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-                                        {level}
-                                    </button>
-                                ))}
-                            </div>
+                            <span className="block text-sm font-medium">Risk level</span>
+                            <Segmented label="Risk level" value={riskLevel} onValueChange={setRiskLevel} items={["Conservative", "Moderate", "Aggressive"].map(l => ({ value: l, label: l }))} />
                         </div>
                         <div className="space-y-1.5 max-w-md">
                             <div className="flex justify-between text-sm">
-                                <label htmlFor="volatility" className="font-medium">How much price swing you accept</label>
+                                <span className="font-medium">How much price swing you accept</span>
                                 <span className="tabular-nums">{volatilityTolerance}</span>
                             </div>
-                            <input id="volatility" type="range" min={0} max={100} step={1} value={volatilityTolerance}
-                                onChange={e => setVolatilityTolerance(Number(e.target.value))} className="w-full accent-primary" />
+                            <Slider label="How much price swing you accept" min={0} max={100} value={volatilityTolerance} onValueChange={setVolatilityTolerance} />
                             <p className="text-xs text-muted-foreground">0 avoids volatile stocks; 100 doesn't mind them. Weighs how ideas are ranked.</p>
                         </div>
-                        <div className="space-y-1.5 max-w-md">
-                            <label htmlFor="horizon" className="text-sm font-medium">When you'll need the money</label>
-                            <div className="flex items-center gap-2">
-                                <input id="horizon" type="number" min={1} max={600} step={1} value={horizon}
-                                    onChange={e => setHorizon(Math.max(1, Math.round(Number(e.target.value) || 1)))}
-                                    className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm tabular-nums" />
-                                <span className="text-sm text-muted-foreground">months from now</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground">Under 36 months, the balance check's starting mix is one step more cautious than your risk level. A mix you've saved isn't changed.</p>
-                        </div>
+                        <Field label="When you'll need the money" className="max-w-md"
+                            description="Under 36 months, the balance check's starting mix is one step more cautious than your risk level. A mix you've saved isn't changed.">
+                            <InputGroup suffix="months" className="w-40" type="number" inputMode="numeric" min={1} max={600} step={1} value={horizon}
+                                onChange={e => setHorizon(Math.max(1, Math.round(Number(e.target.value) || 1)))} />
+                        </Field>
                         <fieldset className="space-y-1.5">
                             <legend className="text-sm font-medium">Sectors you prefer</legend>
                             <div className="flex flex-wrap gap-2">
                                 {SECTORS.map(sector => (
-                                    <button key={sector} type="button" aria-pressed={sectors.has(sector)}
+                                    <Button key={sector} variant="outline" size="xs" aria-pressed={sectors.has(sector)}
+                                        className="aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
                                         onClick={() => setSectors(prev => {
                                             const next = new Set(prev)
                                             if (next.has(sector)) next.delete(sector); else next.add(sector)
                                             return next
-                                        })}
-                                        className={cn("rounded-md border px-2 py-1 text-xs", sectors.has(sector) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
+                                        })}>
                                         {sector}
-                                    </button>
+                                    </Button>
                                 ))}
                             </div>
                             <p className="text-xs text-muted-foreground">Marked "your sector" in Ideas and Find stocks. It doesn't change any scores.</p>
                         </fieldset>
-                        {error && <p role="alert" className="text-sm text-q-risk-high">{error}</p>}
-                        {success && <p role="status" className="text-sm text-q-risk-low">Saved.</p>}
-                        <Button type="submit" disabled={updating || !user} className="gap-1.5">
-                            <Save className="size-4" /> {updating ? "Saving…" : "Save risk profile"}
+                        {error && <Notice tone="error">{error}</Notice>}
+                        {success && <Notice tone="success">Saved.</Notice>}
+                        <Button type="submit" disabled={!user} loading={updating}>
+                            {!updating && <Save aria-hidden="true" />}{updating ? "Saving…" : "Save risk profile"}
                         </Button>
                     </form>
                 </Panel>
