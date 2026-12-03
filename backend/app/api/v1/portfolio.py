@@ -874,6 +874,7 @@ class PlanStep(BaseModel):
     amount: float | None = Field(None, description="rupees to buy or sell; null for a review")
     where: list[str] = Field(default_factory=list, description="portfolios holding it; empty for something new")
     why: str
+    asset_class: str | None = Field(None, description="for a buy: the class this month's SIP money is for")
 
 
 class ActionPlan(BaseModel):
@@ -915,7 +916,7 @@ async def get_action_plan(
             picks = [p for p in c.picks if p.code not in no_buy or p.chosen]  # your own pick stays, flagged or not
             kept = sum(p.amount for p in picks)
             steps += [PlanStep(action="buy", kind=p.kind, code=p.code, name=p.name, amount=round(p.amount * c.amount / kept),
-                               where=held_in.get(p.code, []),
+                               where=held_in.get(p.code, []), asset_class=c.asset_class,
                                why=f"{c.asset_class}, this month's SIP" + (
                                    ", the fund you chose" + ("; it's also on your review list" if p.code in no_buy else "")
                                    if p.chosen else ""))
@@ -924,7 +925,7 @@ async def get_action_plan(
                 best = c.suggestions[0] if c.suggestions else None
                 steps.append(PlanStep(
                     action="buy", kind="fund", code=best.code if best else c.asset_class,
-                    name=best.name if best else f"a {c.asset_class} fund", amount=round(c.amount),
+                    name=best.name if best else f"a {c.asset_class} fund", amount=round(c.amount), asset_class=c.asset_class,
                     why=f"{c.asset_class}: nothing you hold fits yet" + (
                         f"; {len(c.suggestions)} funds to consider on the SIP plan" if c.suggestions else "")))
         if monthly >= SIP_STEP:  # round to ₹500s, same total; a buy that rounds to nothing goes

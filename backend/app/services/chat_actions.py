@@ -77,12 +77,14 @@ TOOLS: list[ChatCompletionToolParam] = [
 
 PROMPT = """
 Changing things for the user:
-- You can change the monthly SIP amount, the target asset mix, the risk profile, which fund an asset \
+- You can change the monthly SIP amount, the target asset mix, the risk profile, which ONE fund an asset \
 class's SIP goes into (sip_fund; reset: true goes back to splitting it across what they hold), and record a \
-trade the user made (a buy or sell of a stock, or of a mutual fund they already hold). Use propose_change, show the \
-summary it returns in one or two lines, and ask the user to confirm. Call apply_change only after they \
-say yes in their next message; if they say no, call discard_changes.
-- After applying, say what changed and the 2-3 plan steps that moved because of it.
+trade the user made (a buy or sell of a stock, or of a mutual fund they already hold). Use propose_change and reply \
+with its `say` text as it is. Call apply_change only after they say yes in their next message, and reply with its \
+`say` text as it is; if they say no, call discard_changes.
+- Never write plan amounts or funds yourself when proposing or applying: they come only from `say` or my_plan. \
+You can't set rupee amounts per fund, split a class across several funds, or drop a class from the plan; if the \
+user asks for that, say so and offer what is possible (one fund per class, or a new target mix).
 - Only these kinds of change exist. If the user asks for anything else (for example skipping a step or \
 editing the plan directly), say plainly that you can't change that yet and \
 what they can do instead; never propose a different change in its place. If propose_change says there is \
@@ -206,11 +208,13 @@ async def _find_fund(db: Any, user: dict, text: str) -> MutualFund | str:
     for w in words:
         q = q.where(MutualFund.name.ilike(f"%{w}%"))
     hits: list[MutualFund] = list((await db.execute(q.limit(50))).scalars().all())
+    phrase = " ".join(words).lower()  # "large cap" beats "Vision Large & Mid Cap" when both have every word
+    hits = [f for f in hits if phrase in " ".join(f.name.replace("-", " ").lower().split())] or hits
     held = {f.scheme_code for p in (await db.execute(select(Portfolio).where(Portfolio.user_id == int(user["id"])))).scalars()
             for f in p.funds}
     for pick in ([f for f in hits if f.scheme_code in held],
                  [f for f in hits if "direct" in f.name.lower() and "growth" in f.name.lower()
-                  and "idcw" not in f.name.lower()]):
+                  and "idcw" not in f.name.lower() and "bonus" not in f.name.lower()]):
         if len(pick) == 1:
             return pick[0]
     if not hits:
@@ -300,8 +304,14 @@ async def propose_change(args: dict, user: dict, db: Any, redis: Any, turn: str)
         return change
     await redis.hset(_key(user), _slot(change), json.dumps({"change": change, "turn": turn}))
     await redis.expire(_key(user), PENDING_TTL)
-    return {"change": change, "saved": False,
-            "next": "show this to the user and ask them to confirm; apply only after their yes"}
+    say = f"I'll change this: {describe(change)}."
+    if change["kind"] == "sip_fund" and change["scheme_code"]:
+        plan = await my_plan(user, db)
+        if not any(st["action"] == "buy" and st.get("asset_class") == change["asset_class"] for st in plan["steps"]):
+            say += (f" This month's SIP puts nothing into {change['asset_class']} (it's at or above its target), so "
+                    "the plan won't show this fund until it does.")
+    return {"change": change, "saved": False, "say": say + " Shall I go ahead?",
+            "next": "send `say` as your reply; apply only after their yes"}
 
 
 async def _apply(change: dict, user: dict, db: Any) -> None:
@@ -371,7 +381,30 @@ async def apply_change(user: dict, db: Any, redis: Any, turn: str) -> dict:
                 continue
         await _apply(change, user, db)
         saved.append(change)
-    return {"saved": saved, "not_saved": refused, "plan_now": await my_plan(user, db)}
+    plan = await my_plan(user, db)
+    buys = [f"₹{st['amount']:,.0f} {st['name']}" for st in plan["steps"] if st["action"] == "buy"]
+    say = "\n".join([f"Saved: {describe(c)}." for c in saved]
+                    + [f"Not saved: {describe(r['change'])}: {r['error']}." for r in refused]
+                    + [("This month's buys now: " + "; ".join(buys) + ".") if buys else "This month's plan has no buys."])
+    return {"saved": saved, "not_saved": refused, "say": say, "plan_now": plan}
+
+
+def describe(change: dict) -> str:
+    """One line for the user: what a change does, from its saved fields only."""
+    kind = change["kind"]
+    if kind == "monthly_sip":
+        was = f" (was ₹{float(change['before']):,.0f})" if change.get("before") is not None else ""
+        return f"monthly SIP ₹{change['amount']:,.0f}{was}"
+    if kind == "target_mix":
+        return "target mix " + ", ".join(f"{k} {change[k]:g}%" for k in ("equity", "debt", "gold", "cash"))
+    if kind == "risk_profile":
+        return f"risk profile {change['risk_level']}"
+    if kind == "sip_fund":
+        if not change["scheme_code"]:
+            return f"{change['asset_class']} SIP split across the {change['asset_class']} funds you hold again"
+        return f"{change['asset_class']} SIP goes into {change['name']}"
+    return (f"record a {change['side']} of {change['quantity']:g} {change.get('name') or change.get('ticker')} at "
+            f"₹{change['price']:,.2f} in {change['portfolio']}")
 
 
 async def discard_changes(user: dict, redis: Any) -> dict:
