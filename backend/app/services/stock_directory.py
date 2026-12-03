@@ -24,10 +24,10 @@ from app.models.stock import Stock
 
 logger = get_logger(__name__)
 
-NSE_EQUITY_LIST = "https://archives.nseindia.com/content/equities/EQUITY_L.csv"
-NSE_ETF_LIST = "https://archives.nseindia.com/content/equities/eq_etfseclist.csv"
+NSE_EQUITY_LIST = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
+NSE_ETF_LIST = "https://nsearchives.nseindia.com/content/equities/eq_etfseclist.csv"
 # Always tracked (prices, fundamentals, risk), so the screener has a real universe to filter
-NIFTY_500_LIST = "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"
+NIFTY_500_LIST = "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv"
 BSE_BHAVCOPY = "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{day}_F_0000.CSV"
 US_LIST = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqtraded.txt"
 DIRECTORY_LOCK_ID = 7_301_004

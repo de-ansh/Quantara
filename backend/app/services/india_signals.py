@@ -25,8 +25,8 @@ from app.services.signal_engine import Signal, SignalType, save_signal_to_db
 
 logger = get_logger(__name__)
 
-BULK_DEALS = "https://archives.nseindia.com/content/equities/bulk.csv"
-BLOCK_DEALS = "https://archives.nseindia.com/content/equities/block.csv"
+BULK_DEALS = "https://nsearchives.nseindia.com/content/equities/bulk.csv"
+BLOCK_DEALS = "https://nsearchives.nseindia.com/content/equities/block.csv"
 PLEDGES = "https://www.nseindia.com/api/corporate-pledgedata?index=equities"
 MIN_NET_DEAL_PCT = 0.25  # below this, buys and sells mostly offset: noise
 FULL_NET_DEAL_PCT = 2.5  # net deals worth 2.5% of the company give full strength

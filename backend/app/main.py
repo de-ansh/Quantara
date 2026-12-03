@@ -150,6 +150,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     import asyncio
 
     from app.services.event_alerts import run_periodic_daily_digest
+    from app.services.exchange_feeds import run_periodic_exchange_feeds
     from app.services.filing_watch import run_periodic_filing_watch
     from app.services.held_research import run_periodic_held_research
     from app.services.monthly_plan import run_periodic_monthly_plan
@@ -163,6 +164,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
             asyncio.create_task(run_periodic_signal_processing(interval_seconds=3600)),
             asyncio.create_task(run_periodic_price_refresh()),
             asyncio.create_task(run_periodic_filing_watch()),
+            asyncio.create_task(run_periodic_exchange_feeds()),
             asyncio.create_task(run_periodic_directory_refresh()),
             asyncio.create_task(run_periodic_held_research()),
             asyncio.create_task(run_periodic_daily_digest()),
