@@ -251,6 +251,8 @@ async def test_choosing_a_fund_for_a_class_redirects_that_class_of_the_plan(db_s
                    category="Equity Scheme - Flexi Cap Fund", nav=50.0, nav_date=today),
         MutualFund(scheme_code=300004, name="Example Flexi Cap Fund - Direct Plan - IDCW",
                    category="Equity Scheme - Flexi Cap Fund", nav=30.0, nav_date=today),
+        MutualFund(scheme_code=300006, name="Example Corporate Bond Fund - Direct Plan Growth Plan - Bonus Option",
+                   category="Debt Scheme - Corporate Bond Fund", nav=20.0, nav_date=today),
         MutualFund(scheme_code=300005, name="Another Flexi Cap Fund - Direct Plan - Growth",
                    category="Equity Scheme - Flexi Cap Fund", nav=40.0, nav_date=today),
     ])
@@ -274,6 +276,12 @@ async def test_choosing_a_fund_for_a_class_redirects_that_class_of_the_plan(db_s
     assert "a debt fund" not in after and chosen["why"] == "debt, this month's SIP, the fund you chose"
     assert chosen["amount"] == before["a debt fund"]["amount"]  # the class's whole SIP
 
+    db_session.add(MutualFund(scheme_code=300007, name="Example Vision Corporate & Bond Fund - Direct Plan - Growth",
+                              category="Debt Scheme - Corporate Bond Fund", nav=20.0, nav_date=today))
+    await db_session.commit()
+    phrase = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "fund": "example corporate bond"},
+                                               user, db_session, redis, "t3")
+    assert "nothing to change" in phrase["error"]  # the phrase match picks 300001 again, not the Vision fund
     wrong = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "debt", "fund": "example flexi cap"},
                                               user, db_session, redis, "t3")
     assert "is an equity fund, not debt" in wrong["error"]
@@ -314,3 +322,27 @@ async def test_fund_options_lists_the_best_funds_of_a_class_not_already_held(db_
     got = await chat_actions.fund_options(user, db_session, "debt")
     assert [o["name"][:9] for o in got["options"]][:2] == ["Example 6", "Example 5"]
     assert "error" in await chat_actions.fund_options(user, db_session, "gold")  # no gold funds with a record
+
+
+@pytest.mark.asyncio
+async def test_propose_and_apply_answer_with_text_the_code_writes(db_session, redis, monkeypatch):
+    from app.services import price_service, stock_lookup
+
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {})
+    monkeypatch.setattr(stock_lookup, "last_close", lambda t: None)
+    db_session.add(MutualFund(scheme_code=320001, name="Example Large Cap Fund - Direct Plan - Growth",
+                              category="Equity Scheme - Large Cap Fund", nav=10.0, nav_date=date.today()))
+    await db_session.commit()
+    # All of the SIP goes to debt: an equity fund chosen now has nothing to receive this month
+    user = await _user(db_session, retirement_goal=GOAL,
+                       target_mix={"equity": 0, "debt": 100, "gold": 0, "cash": 0, "max_stock": 20, "max_sector": 35})
+    p = await chat_actions.propose_change({"kind": "sip_fund", "asset_class": "equity", "fund": "example large cap"},
+                                          user, db_session, redis, "t1")
+    assert p["say"].startswith("I'll change this: equity SIP goes into Example Large Cap Fund - Direct Plan - Growth.")
+    assert "puts nothing into equity" in p["say"] and p["say"].endswith("Shall I go ahead?")
+
+    applied = await chat_actions.apply_change(user, db_session, redis, "t2")
+    assert applied["say"] == ("Saved: equity SIP goes into Example Large Cap Fund - Direct Plan - Growth.\n"
+                              "This month's buys now: ₹10,000 a debt fund.")
+    assert chat_actions.describe({"kind": "monthly_sip", "amount": 12000.0, "before": 10000}) == \
+        "monthly SIP ₹12,000 (was ₹10,000)"
