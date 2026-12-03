@@ -51,7 +51,7 @@ async def test_action_plan_buys_with_the_sip_trims_over_the_limit_and_lists_what
     buys = [s for s in body["steps"] if s["action"] == "buy"]
     # Gaps first, the rest at the target mix; equity goes to what keeps up with its sector, never to BIG being trimmed
     assert {s["name"] for s in buys} == {"a debt fund", "a cash fund", "a gold fund", "Example One"}
-    assert abs(sum(s["amount"] for s in buys) - 10000) <= 2  # whole rupees
+    assert sum(s["amount"] for s in buys) == 10000 and all(s["amount"] % 500 == 0 for s in buys)  # ₹500 steps
     sells = [s for s in body["steps"] if s["action"] == "sell"]
     assert [(s["code"], s["where"]) for s in sells] == [("BIG.NS", ["Kite"])]
     # (6,000 - x) / (10,600 - x) = 20%: x = 4,850, and nothing more; the SIP fixes the mix without selling
@@ -63,6 +63,15 @@ async def test_action_plan_buys_with_the_sip_trims_over_the_limit_and_lists_what
     given = (await client.get(url, headers=headers, params={"monthly": 5000})).json()
     assert sum(s["amount"] for s in given["steps"] if s["action"] == "buy") == 5000
     assert (await client.get(url)).status_code in (401, 403)
+
+
+def test_buys_round_to_500_steps_and_keep_the_total():
+    from app.services.portfolio_balance import round_to_step
+
+    assert round_to_step([7598, 780, 523, 1099]) == [7500, 1000, 500, 1000]
+    assert round_to_step([3333.4, 3333.3, 3333.3]) == [3500, 3500, 3000]
+    assert round_to_step([9800, 200]) == [10000, 0]  # too small for a step: its money goes to the biggest loser
+    assert round_to_step([]) == []
 
 
 def test_plan_text_is_a_checklist_by_action():

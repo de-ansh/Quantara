@@ -426,6 +426,19 @@ def fill(under: dict[str, float], target: Target, available: float) -> dict[str,
             + max(0.0, available - need) * target.share(c) / 100 for c in CLASSES}
 
 
+SIP_STEP = 500  # each month's buys in multiples of this: many funds' SIP minimum
+
+
+def round_to_step(amounts: Sequence[float], step: float = SIP_STEP) -> list[float]:
+    """Each amount to a multiple of `step`, keeping the total (itself to the nearest step): the spare steps go to
+    the amounts that lost the most in rounding down."""
+    floors = [int(a // step) for a in amounts]
+    spare = round(sum(amounts) / step) - sum(floors)
+    for i in sorted(range(len(amounts)), key=lambda i: floors[i] - amounts[i] / step)[:max(spare, 0)]:
+        floors[i] += 1
+    return [f * step for f in floors]
+
+
 RETIREMENT_EQUITY = 30.0  # equity share to arrive at on the day you retire
 GLIDE_YEARS = 10  # start moving from equity to debt this many years out
 

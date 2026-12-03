@@ -54,6 +54,15 @@ TOOLS: list[ChatCompletionToolParam] = [
         }, "required": ["kind"]},
     }},
     {"type": "function", "function": {
+        "name": "fund_options",
+        "description": "The best Direct Growth funds for an asset class's SIP, by 3-year return against their group's "
+                       "median, leaving out funds the user holds and the one the plan uses now. Use it when the user wants a different fund "
+                       "for a class without naming one.",
+        "parameters": {"type": "object", "properties": {
+            "asset_class": {"type": "string", "enum": ["equity", "debt", "gold", "cash"]},
+        }, "required": ["asset_class"]},
+    }},
+    {"type": "function", "function": {
         "name": "apply_change",
         "description": "Save the changes proposed earlier in this conversation, only after the user has "
                        "replied yes to them. Returns what was saved and the updated plan.",
@@ -78,6 +87,13 @@ say yes in their next message; if they say no, call discard_changes.
 editing the plan directly), say plainly that you can't change that yet and \
 what they can do instead; never propose a different change in its place. If propose_change says there is \
 nothing to change, tell the user it is already set that way.
+- When the user wants a different fund for a class but names none, call fund_options and offer the top few \
+(name, 3-year return against the group median); propose sip_fund with the one they pick.
+- Every buy in the plan is a multiple of ₹500 (many funds' SIP minimum), and the buys add up to the monthly \
+SIP. If the user sees amounts that aren't, the plan they're looking at is from before this rounding: \
+call my_plan for today's.
+- Every fund in the plan is a mutual fund or an ETF. If the user calls one something else (a bond, a stock), say \
+in a line what it is: for example, a debt fund is a mutual fund that holds bonds.
 - Use my_plan when the user asks what to do this month or what their plan is."""
 
 
@@ -100,6 +116,32 @@ async def my_plan(user: dict, db: Any) -> dict:
     plan = await get_action_plan(user, db, None)
     return plan.model_dump(mode="json") | (
         {} if plan.monthly else {"note": "no monthly SIP saved yet, so the plan has no buys; it can be set here"})
+
+
+FUND_OPTIONS = 5
+
+
+async def fund_options(user: dict, db: Any, asset_class: str) -> dict:
+    from app.services.fund_returns import LIVE_NAV_DAYS, SUGGEST, by_group, peer_median
+
+    group = SUGGEST.get(asset_class)
+    if not group:
+        return {"error": "asset_class must be equity, debt, gold or cash"}
+    known = (await db.execute(select(MutualFund).where(
+        MutualFund.returns_checked_at.is_not(None),
+        MutualFund.nav_date >= date.today() - timedelta(days=LIVE_NAV_DAYS)))).scalars().all()
+    peers = by_group(known).get((group, "direct"), [])
+    held = {f.scheme_code for p in (await db.execute(select(Portfolio).where(Portfolio.user_id == int(user["id"])))).scalars()
+            for f in p.funds}
+    in_plan = {s["code"] for s in (await my_plan(user, db))["steps"] if s["action"] == "buy"}
+    best = sorted((f for f in peers if f.return_3y_pct is not None and f.scheme_code not in held
+                   and str(f.scheme_code) not in in_plan), key=lambda f: -(f.return_3y_pct or 0))[:FUND_OPTIONS]
+    if not best:
+        return {"error": f"no {group} funds with a 3-year record yet"}
+    found = peer_median(best[0], peers)
+    return {"asset_class": asset_class, "group": f"{group} funds",
+            "group_median_3y_pct": round(found[1], 2) if found else None,
+            "options": [{"name": f.name, "return_3y_pct": f.return_3y_pct} for f in best]}
 
 
 async def _portfolio(user: dict, db: Any, name: str | None) -> Portfolio | str:
