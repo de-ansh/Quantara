@@ -2,6 +2,7 @@
 
 from app.models.audit import AuditLog
 from app.models.document_chunk import DocumentChunk
+from app.models.exchange_filing import ExchangeFiling
 from app.models.large_deal import LargeDeal
 from app.models.listed_security import ListedSecurity
 from app.models.mutual_fund import FundHolding, MutualFund
@@ -25,6 +26,7 @@ __all__ = [
     "Signal",
     "ResearchReport",
     "QuarterlyResult",
+    "ExchangeFiling",
     "LargeDeal",
     "Recommendation",
     "AuditLog",

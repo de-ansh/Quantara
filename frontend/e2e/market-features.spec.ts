@@ -52,8 +52,7 @@ test('events filter to the watchlist and switch tabs', async ({ page }) => {
   await page.getByLabel('Watchlist only').uncheck();
   await page.getByRole('button', { name: 'Corporate actions' }).click();
   await expect(page.getByText('Dividend - Rs 5')).toBeVisible();
-  await page.getByRole('button', { name: 'IPOs' }).click();
-  await expect(page.getByText('Unavailable from NSE right now.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'IPOs' })).toHaveCount(0);  // no IPO source: no tab
 });
 
 test('calculators compute known values and reject bad input', async ({ page }) => {
@@ -524,4 +523,15 @@ test('without NSE, indices and ETFs hide the figures only NSE has', async ({ pag
   const etfs = page.getByRole('region', { name: 'ETFs' });
   await expect(etfs.getByRole('columnheader', { name: 'Traded' })).toHaveCount(0);
   await expect(etfs.getByRole('row').nth(1)).toContainText('HIGHRET');  // best 1-year return first when there's no traded value
+});
+
+test('events hide the IPOs tab when there is no IPO source', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/api/v1/market/events', route => route.fulfill({ json: {
+    earnings: [{ ticker: 'EXLABS.NS', company: 'Example Labs', date: '2027-01-11', detail: 'Expected date (from Yahoo)' }],
+    corporate_actions: [], ipos: null,
+  } }));
+  await page.goto('/events');
+  await expect(page.getByRole('row', { name: /EXLABS/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'IPOs' })).toHaveCount(0);
 });

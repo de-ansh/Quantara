@@ -18,7 +18,7 @@ from app.services.stock_directory import parse_index_members
 logger = get_logger(__name__)
 
 BASE = "https://www.nseindia.com/"
-INDEX_FILES = "https://archives.nseindia.com/content/indices/"
+INDEX_FILES = "https://nsearchives.nseindia.com/content/indices/"
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36",
     "Accept": "application/json,text/plain,*/*",

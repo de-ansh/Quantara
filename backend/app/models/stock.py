@@ -77,6 +77,9 @@ class Stock(Base):
     filing_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     filing_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     filing_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Next results date from Yahoo (often its estimate until the board meeting is announced), checked daily
+    next_results_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    results_date_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     # Metadata
     last_updated: Mapped[datetime] = mapped_column(

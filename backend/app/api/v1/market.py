@@ -16,7 +16,7 @@ from app.core.clock import utcnow
 from app.core.dependencies import CurrentUser, DBSession, RedisClient, enforce_rate_limit
 from app.core.logging import get_logger
 from app.models.stock import Stock
-from app.services import nse_market, yahoo_market
+from app.services import exchange_feeds, nse_market, yahoo_market
 
 logger = get_logger(__name__)
 
@@ -426,10 +426,16 @@ class MarketEventsResponse(BaseModel):
 
 
 @router.get("/events", response_model=MarketEventsResponse)
-async def get_market_events(current_user: CurrentUser) -> MarketEventsResponse:
-    """Upcoming results, corporate actions and IPOs from NSE."""
+async def get_market_events(current_user: CurrentUser, db: DBSession) -> MarketEventsResponse:
+    """Upcoming results, corporate actions and IPOs from NSE. When NSE's API refuses (it blocks cloud servers), results
+    dates and corporate actions come from the exchanges' RSS feeds and Yahoo; IPOs stay None."""
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    return MarketEventsResponse(**await nse_market.event_feeds(today))
+    events = await nse_market.event_feeds(today)
+    if events["earnings"] is None:
+        events["earnings"] = await exchange_feeds.upcoming_results(db, today)
+    if events["corporate_actions"] is None:
+        events["corporate_actions"] = await exchange_feeds.corporate_actions(db, today)
+    return MarketEventsResponse(**events)
 
 
 class ThemeMember(BaseModel):
@@ -536,14 +542,16 @@ def parse_announcements(rows: list[dict]) -> list[Filing]:
 
 
 @router.get("/filings", response_model=list[Filing] | None)
-async def get_filings(current_user: CurrentUser, days: int = Query(1, ge=1, le=7)) -> list[Filing] | None:
-    """Exchange announcements from every NSE company over the last `days`; None when NSE is unavailable."""
+async def get_filings(current_user: CurrentUser, db: DBSession, days: int = Query(1, ge=1, le=7)) -> list[Filing] | None:
+    """Exchange announcements over the last `days`: NSE's API, else what we've kept from NSE's and BSE's RSS feeds."""
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     start = today - timedelta(days=days - 1)
     path = f"api/corporate-announcements?index=equities&from_date={start:%d-%m-%Y}&to_date={today:%d-%m-%Y}"
     data = await nse_market.nse_json(path, ttl=180)
     rows = data if isinstance(data, list) else (data.get("data") if isinstance(data, dict) else None)
-    return parse_announcements(rows) if isinstance(rows, list) else None
+    if isinstance(rows, list):
+        return parse_announcements(rows)
+    return [Filing(**f) for f in await exchange_feeds.filings(db, days, today)]
 
 
 class DeclaredResult(BaseModel):
@@ -595,11 +603,14 @@ CONCALL_SUMMARIES_PER_HOUR = 10  # each fresh one is a paid model call on the se
 
 
 @router.get("/concalls", response_model=list[Concall] | None)
-async def get_concalls(current_user: CurrentUser, days: int = Query(7, ge=1, le=30)) -> list[dict] | None:
-    """Earnings-call schedules, recordings and transcripts from every NSE company; None when NSE is unavailable."""
+async def get_concalls(current_user: CurrentUser, db: DBSession, days: int = Query(7, ge=1, le=30)) -> list[dict] | None:
+    """Earnings-call schedules, recordings and transcripts: NSE's API, else the exchanges' RSS feeds we've kept."""
     from app.services.concalls import recent_concalls
 
-    return await recent_concalls(days)
+    calls = await recent_concalls(days)
+    if calls is not None:
+        return calls
+    return await exchange_feeds.concalls(db, days, datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
 
 @router.get("/concalls/{symbol}/summary", response_model=ConcallSummary)
