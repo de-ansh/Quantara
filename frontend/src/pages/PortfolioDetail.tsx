@@ -1,9 +1,11 @@
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowDown, ArrowLeft, ArrowUp, Play } from "lucide-react"
+import { ArrowLeft, Play } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { cn, timeAgo } from "@/lib/utils"
 import PortfolioTotals from "@/components/PortfolioTotals"
 import BalanceCheck from "@/components/BalanceCheck"
@@ -69,20 +71,20 @@ export default function PortfolioDetail() {
 
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
-            <Link to="/portfolios" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="size-4" /> All portfolios
-            </Link>
+            <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground"><Link to="/portfolios"><ArrowLeft aria-hidden="true" />All portfolios</Link></Button>
             <PageHeader
                 title={portfolio?.name ?? "Portfolio"}
                 description={perf?.prices_as_of ? `Value and gain or loss at prices from ${timeAgo(perf.prices_as_of)}.` : "Value and gain or loss of each holding."}
-                actions={<Button onClick={() => navigate(`/simulation?portfolio=${id}`)} className="gap-1.5"><Play className="size-4" /> Simulate</Button>}
+                actions={<Button onClick={() => navigate(`/simulation?portfolio=${id}`)} ><Play aria-hidden="true" />Simulate</Button>}
             />
 
             {isLoading ? <Panel id="holdings" title="Holdings"><PanelSkeleton rows={5} /></Panel>
-                : isError ? <Panel id="holdings" title="Holdings"><PanelMessage alert>Couldn't load this portfolio.</PanelMessage></Panel>
+                : isError ? <Notice tone="error">Couldn't load this portfolio.</Notice>
                 : perf && perf.holdings.length === 0 ? (
                     <Panel id="holdings" title="Holdings">
-                        <PanelMessage>No share counts yet. Edit the portfolio and add shares and average cost to see its value and gain or loss.</PanelMessage>
+                        <EmptyState title="No share counts yet" action={<Button asChild variant="outline" size="sm"><Link to="/portfolios">Edit portfolios</Link></Button>}>
+                            Add shares and average cost to the portfolio to see its value and gain or loss.
+                        </EmptyState>
                     </Panel>
                 ) : perf && (
                     <>
@@ -95,55 +97,44 @@ export default function PortfolioDetail() {
                         <TradebookPanel id={id} />
                         <Panel id="holdings" title={`${perf.holdings.length} holding${perf.holdings.length === 1 ? "" : "s"}`}
                             description={perf.weight_only_tickers.length > 0 ? `Not valued (weight only, no share count): ${perf.weight_only_tickers.join(", ")}` : undefined}>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="text-xs text-muted-foreground">
-                                            {COLUMNS.map(([h, key], i) => (
-                                                <th key={h} scope="col" className={cn("px-4 py-2 font-medium whitespace-nowrap", i === 0 ? "text-left" : "text-right")}
-                                                    aria-sort={key && sort.key === key ? (sort.ascending ? "ascending" : "descending") : undefined}>
-                                                    {key ? (
-                                                        <button type="button" onClick={() => sortBy(key)} className="inline-flex items-center gap-1 hover:text-foreground">
-                                                            {h}
-                                                            {sort.key === key && (sort.ascending ? <ArrowUp className="size-3" aria-hidden="true" /> : <ArrowDown className="size-3" aria-hidden="true" />)}
-                                                        </button>
-                                                    ) : h}
-                                                </th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-border">
-                                        {sortHoldings(perf.holdings, sort.key, sort.ascending).map(h => (
-                                            <tr key={`${h.kind}-${h.ticker}`} className="hover:bg-muted/40">
-                                                <th scope="row" className="px-4 py-2 text-left font-normal">
-                                                    {h.kind === "fund" ? (
-                                                        <span className="font-medium text-foreground">{h.name}</span>
-                                                    ) : (
-                                                        <Link to={`/research/${h.ticker}`} className="font-medium text-foreground hover:text-primary">{h.ticker}</Link>
-                                                    )}
-                                                    <span className="block text-xs text-muted-foreground">
-                                                        {h.kind === "fund" ? `Mutual fund${h.sector ? ` · ${h.sector}` : ""}` : `${h.name}${h.sector ? ` · ${h.sector}` : ""}`}
-                                                    </span>
-                                                </th>
-                                                <td className="px-4 py-2 text-right tabular-nums">{h.shares.toLocaleString()}</td>
-                                                <td className="px-4 py-2 text-right tabular-nums">{h.avg_cost ? money(h.avg_cost, h.currency) : "—"}</td>
-                                                <td className="px-4 py-2 text-right tabular-nums">{money(h.price, h.currency)}</td>
-                                                <td className="px-4 py-2 text-right tabular-nums font-medium">{money(h.market_value, h.currency)}</td>
-                                                <td className="px-4 py-2 text-right tabular-nums">{h.weight_by_value === null ? "—" : `${h.weight_by_value.toFixed(1)}%`}</td>
-                                                <td className={cn("px-4 py-2 text-right tabular-nums whitespace-nowrap", tone(h.day_change))}>
-                                                    {money(h.day_change, h.currency, true)}
-                                                    <span className="block text-xs">{pct(dayPct(h.market_value, h.day_change))}</span>
-                                                    {staleNav(h.price_date) && <span className="block text-[11px] font-sans text-muted-foreground">{staleNav(h.price_date)}</span>}
-                                                </td>
-                                                <td className={cn("px-4 py-2 text-right tabular-nums whitespace-nowrap", tone(h.unrealized_pnl))}>
-                                                    {money(h.unrealized_pnl, h.currency, true)}
-                                                    <span className="block text-xs">{pct(h.unrealized_pnl_pct)}</span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <Table>
+                                <THead><tr>
+                                    {COLUMNS.map(([h, key], i) => (
+                                        <Th key={h} sticky={i === 0} numeric={i > 0} className="whitespace-nowrap"
+                                            sort={key ? (sort.key === key ? (sort.ascending ? "asc" : "desc") : null) : undefined} onSort={key ? () => sortBy(key) : undefined}>{h}</Th>
+                                    ))}
+                                </tr></THead>
+                                <TBody>
+                                    {sortHoldings(perf.holdings, sort.key, sort.ascending).map(h => (
+                                        <Tr key={`${h.kind}-${h.ticker}`}>
+                                            <Td sticky rowHeader>
+                                                {h.kind === "fund" ? (
+                                                    <span className="font-medium text-foreground">{h.name}</span>
+                                                ) : (
+                                                    <Link to={`/research/${h.ticker}`} className="font-medium text-foreground hover:text-primary">{h.ticker}</Link>
+                                                )}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {h.kind === "fund" ? `Mutual fund${h.sector ? ` · ${h.sector}` : ""}` : `${h.name}${h.sector ? ` · ${h.sector}` : ""}`}
+                                                </span>
+                                            </Td>
+                                            <Td numeric>{h.shares.toLocaleString()}</Td>
+                                            <Td numeric>{h.avg_cost ? money(h.avg_cost, h.currency) : "—"}</Td>
+                                            <Td numeric>{money(h.price, h.currency)}</Td>
+                                            <Td numeric className="font-medium">{money(h.market_value, h.currency)}</Td>
+                                            <Td numeric>{h.weight_by_value === null ? "—" : `${h.weight_by_value.toFixed(1)}%`}</Td>
+                                            <Td numeric className={cn("whitespace-nowrap", tone(h.day_change))}>
+                                                {money(h.day_change, h.currency, true)}
+                                                <span className="block text-xs">{pct(dayPct(h.market_value, h.day_change))}</span>
+                                                {staleNav(h.price_date) && <span className="block text-[11px] font-sans text-muted-foreground">{staleNav(h.price_date)}</span>}
+                                            </Td>
+                                            <Td numeric className={cn("whitespace-nowrap", tone(h.unrealized_pnl))}>
+                                                {money(h.unrealized_pnl, h.currency, true)}
+                                                <span className="block text-xs">{pct(h.unrealized_pnl_pct)}</span>
+                                            </Td>
+                                        </Tr>
+                                    ))}
+                                </TBody>
+                            </Table>
                         </Panel>
                     </>
                 )}

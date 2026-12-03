@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { useDividends } from "@/hooks/usePortfolios"
 import { shortDay } from "@/lib/format"
 import { money } from "@/lib/money"
@@ -15,8 +17,8 @@ export default function DividendIncome() {
         <Panel id="dividends" title="Dividend income"
             description="What your stocks paid over the last 12 months, at the shares you hold now, across every portfolio.">
             {isLoading ? <PanelSkeleton rows={4} />
-                : isError || !data ? <PanelMessage alert>Couldn't load dividends.</PanelMessage>
-                : !totals.length ? <PanelMessage>No stocks with share counts yet.</PanelMessage>
+                : isError || !data ? <div className="p-4"><Notice tone="error">Couldn't load dividends.</Notice></div>
+                : !totals.length ? <EmptyState title="No stocks with share counts yet" />
                 : (
                     <div className="p-4 space-y-4">
                         <div className="flex flex-wrap gap-8">
@@ -43,30 +45,23 @@ export default function DividendIncome() {
                             </div>
                         )}
                         {payers.length > 0 && (
-                            <div className="overflow-x-auto pt-4 border-t border-border">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="text-xs text-muted-foreground">
-                                            <th scope="col" className="py-1 pr-4 text-left font-medium">Stock</th>
-                                            <th scope="col" className="hidden sm:table-cell py-1 pr-4 text-right font-medium">Per share</th>
-                                            <th scope="col" className="py-1 pr-4 text-right font-medium">Yield</th>
-                                            <th scope="col" className="py-1 text-right font-medium">A year</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-border">
+                            <div className="border-t border-border pt-2">
+                                <Table className="-mx-4 w-[calc(100%+2rem)]">
+                                    <THead><tr><Th>Stock</Th><Th numeric className="hidden sm:table-cell">Per share</Th><Th numeric>Yield</Th><Th numeric>A year</Th></tr></THead>
+                                    <TBody>
                                         {payers.map(p => (
-                                            <tr key={p.ticker}>
-                                                <td className="py-1.5 pr-4">
-                                                    <Link to={`/research/${p.ticker}`} className="hover:underline">{p.name}</Link>
+                                            <Tr key={p.ticker}>
+                                                <Td rowHeader>
+                                                    <Link to={`/research/${p.ticker}`} className="text-foreground hover:text-primary">{p.name}</Link>
                                                     <span className="block text-xs text-muted-foreground">{p.payments === 1 ? "1 payment" : `${p.payments} payments`}, last ex {shortDay(p.last_ex_date)}</span>
-                                                </td>
-                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{money(p.per_share, p.currency)}</td>
-                                                <td className="py-1.5 pr-4 text-right tabular-nums">{yieldText(p.yield_pct)}</td>
-                                                <td className="py-1.5 text-right tabular-nums whitespace-nowrap">{money(p.income, p.currency)}</td>
-                                            </tr>
+                                                </Td>
+                                                <Td numeric className="hidden sm:table-cell">{money(p.per_share, p.currency)}</Td>
+                                                <Td numeric>{yieldText(p.yield_pct)}</Td>
+                                                <Td numeric>{money(p.income, p.currency)}</Td>
+                                            </Tr>
                                         ))}
-                                    </tbody>
-                                </table>
+                                    </TBody>
+                                </Table>
                             </div>
                         )}
                         <div className="text-xs text-muted-foreground space-y-1">

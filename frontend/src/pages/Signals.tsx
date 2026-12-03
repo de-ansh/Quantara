@@ -84,7 +84,7 @@ export default function Signals() {
                                 return (
                                     <Tr key={s.id}>
                                         <Td className="whitespace-nowrap text-muted-foreground">{day(s.timestamp)}</Td>
-                                        <Td sticky className="whitespace-nowrap font-medium">
+                                        <Td sticky rowHeader className="whitespace-nowrap font-medium">
                                             <Link to={`/research/${s.ticker}`} className="text-foreground hover:text-primary">{cleanTickerDisplay(s.ticker)}</Link>
                                             {mine.has(s.ticker) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(yours)</span>}
                                         </Td>

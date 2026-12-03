@@ -1,4 +1,5 @@
 import Panel from "@/components/Panel"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import type { MeasureValue, PlanOptions } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
@@ -58,28 +59,19 @@ export default function InsurerRanking({ data }: { data: PlanOptions["insurers"]
                 }} />
             </Panel>
             <Panel id="insurers-general" title="General insurers selling health" description="Not ranked: IRDAI publishes no insurer-wise health claim settlement figures for them. A claims ratio over 100% means paying out more than they earn; solvency below 1.5 is under IRDAI's minimum.">
-                <div className="overflow-x-auto px-4 pb-4">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="text-xs text-muted-foreground">
-                                <th scope="col" className="py-1 pr-4 text-left font-medium">Insurer</th>
-                                <th scope="col" className="py-1 pr-4 text-right font-medium">Retail health premium</th>
-                                <th scope="col" className="py-1 pr-4 text-right font-medium">Claims ratio (3y)</th>
-                                <th scope="col" className="py-1 text-right font-medium">Solvency</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                            {data.general_health.map(g => (
-                                <tr key={g.insurer}>
-                                    <td className="py-1.5 pr-4">{g.insurer}{g.government_owned && <span className="text-xs text-muted-foreground"> · government</span>}</td>
-                                    <td className="py-1.5 pr-4 text-right tabular-nums">₹{g.retail_health_premium_cr.toLocaleString("en-IN")} Cr</td>
-                                    <td className="py-1.5 pr-4 text-right tabular-nums">{g.retail_claims_ratio_pct3y.toFixed(1)}%</td>
-                                    <td className={cn("py-1.5 text-right tabular-nums", g.solvency_ratio < 1.5 && "text-q-risk-high")}>{g.solvency_ratio.toFixed(2)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <Table>
+                    <THead><tr><Th>Insurer</Th><Th numeric>Retail health premium</Th><Th numeric>Claims ratio (3y)</Th><Th numeric>Solvency</Th></tr></THead>
+                    <TBody>
+                        {data.general_health.map(g => (
+                            <Tr key={g.insurer}>
+                                <Td rowHeader>{g.insurer}{g.government_owned && <span className="text-xs text-muted-foreground"> · government</span>}</Td>
+                                <Td numeric>₹{g.retail_health_premium_cr.toLocaleString("en-IN")} Cr</Td>
+                                <Td numeric>{g.retail_claims_ratio_pct3y.toFixed(1)}%</Td>
+                                <Td numeric className={cn(g.solvency_ratio < 1.5 && "text-q-risk-high")}>{g.solvency_ratio.toFixed(2)}</Td>
+                            </Tr>
+                        ))}
+                    </TBody>
+                </Table>
             </Panel>
             <p className="text-[11px] text-muted-foreground">Source: <a href={data.source.url} target="_blank" rel="noreferrer" className="underline">{data.source.documents}</a>.</p>
         </div>

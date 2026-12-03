@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { Upload } from "lucide-react"
 import Panel, { PanelSkeleton } from "@/components/Panel"
-import { Button } from "@/components/ui/button"
+import { Button, FileButton } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
 import { useSaveTradebook, useTradebook } from "@/hooks/usePortfolios"
 import { apiErrorDetail } from "@/lib/api"
 import { shortDay } from "@/lib/format"
@@ -37,12 +37,8 @@ export default function TradebookPanel({ id }: { id: number }) {
     }
 
     const picker = (label: string) => (
-        <label className={cn("inline-flex w-fit items-center gap-2 rounded-md border border-primary text-primary px-3 py-1.5 text-sm font-medium cursor-pointer hover:bg-primary/10 focus-within:ring-2 focus-within:ring-primary",
-            save.isPending && "opacity-60 pointer-events-none")}>
-            <Upload className="size-4" aria-hidden="true" /> {save.isPending ? "Importing…" : label}
-            <input type="file" accept=".csv,.xlsx,.xls,text/csv" multiple className="sr-only" aria-label="Tradebook files" disabled={save.isPending}
-                onChange={e => { const files = e.target.files; if (files?.length) void load(files); e.target.value = "" }} />
-        </label>
+        <FileButton accept=".csv,.xlsx,.xls,text/csv" multiple inputLabel="Tradebook files" label={save.isPending ? "Importing…" : label}
+            loading={save.isPending} onFiles={files => void load(files)} />
     )
 
     return (
@@ -55,7 +51,7 @@ export default function TradebookPanel({ id }: { id: number }) {
                             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Annual return (XIRR)</dt>
-                                    <dd className={cn("tabular-nums text-lg", tone(data.xirr))}>{data.xirr === null ? "—" : pct(data.xirr)}</dd>
+                                    <dd className={cn("text-lg font-semibold tabular-nums", tone(data.xirr))}>{data.xirr === null ? "—" : pct(data.xirr)}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Trades</dt>
@@ -71,13 +67,12 @@ export default function TradebookPanel({ id }: { id: number }) {
                                 {data.xirr === null && " XIRR needs a month of history and a current price for every stock still held."}
                             </p>
                             {data.gaps.length > 0 && (
-                                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 space-y-1">
-                                    <p className="font-medium text-foreground">The tradebook doesn't explain every holding</p>
-                                    <p className="text-muted-foreground">These are left out of tax figures until a file with their missing buys is added:</p>
+                                <Notice tone="warning" title="The tradebook doesn't explain every holding">
+                                    <p>These are left out of tax figures until a file with their missing buys is added:</p>
                                     <ul className="tabular-nums text-xs">
                                         {data.gaps.map(g => <li key={g.ticker}>{g.ticker}: {g.portfolio_shares} held, {g.tradebook_shares} in the tradebook</li>)}
                                     </ul>
-                                </div>
+                                </Notice>
                             )}
                             {data.warnings.length > 0 && (
                                 <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-0.5">{data.warnings.map(w => <li key={w}>{w}</li>)}</ul>
@@ -96,7 +91,7 @@ export default function TradebookPanel({ id }: { id: number }) {
                             {picker("Import tradebook files")}
                         </>
                     )}
-                    {error && <p role="alert" className="text-q-risk-high">{error}</p>}
+                    {error && <Notice tone="error">{error}</Notice>}
                     {notes.length > 0 && (
                         <details className="text-xs text-muted-foreground">
                             <summary className="cursor-pointer">{notes.length} row{notes.length === 1 ? "" : "s"} skipped</summary>

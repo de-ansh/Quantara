@@ -10,12 +10,14 @@ const TONES = {
 } as const
 
 /** A message in the page flow: info, warning, error or success. Errors are announced (role="alert"). */
-export function Notice({ tone = "info", title, children, action, onDismiss, className }: {
+export function Notice({ tone = "info", title, children, action, onDismiss, className, role }: {
     tone?: keyof typeof TONES; title?: ReactNode; children?: ReactNode; action?: ReactNode; onDismiss?: () => void; className?: string
+    /** Defaults to alert for errors and status otherwise; "note" for static remarks that needn't be announced. */
+    role?: "alert" | "status" | "note"
 }) {
     const t = TONES[tone]
     return (
-        <div role={tone === "error" ? "alert" : "status"} className={cn("flex items-start gap-3 rounded-lg border px-4 py-3 text-sm", t.box, className)}>
+        <div role={role ?? (tone === "error" ? "alert" : "status")} className={cn("flex items-start gap-3 rounded-lg border px-4 py-3 text-sm", t.box, className)}>
             <t.icon className={cn("mt-0.5 size-4 shrink-0", t.icon_)} aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-0.5">
                 {title && <p className="font-medium text-foreground">{title}</p>}

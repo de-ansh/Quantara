@@ -301,8 +301,8 @@ test('the balance check shows the biggest exposures counting what funds own', as
   await expect(balance).toContainText('from portfolios published for');
   await expect(balance).toContainText('Not yet looked through: Newer Fund');
   await expect(balance).toContainText('Example Fund and Twin FundBoth own Example Ltd, Other Ltd62.5%');
-  await expect(balance.getByText('62.5%')).toHaveClass(/text-amber-500/);
-  await expect(balance.getByText('4.0%')).not.toHaveClass(/text-amber-500/);
+  await expect(balance.getByText('62.5%')).toHaveClass(/text-q-warning/);
+  await expect(balance.getByText('4.0%')).not.toHaveClass(/text-q-warning/);
 });
 
 test('a stock page shows your position across portfolios, and nothing when you hold none', async ({ page }) => {

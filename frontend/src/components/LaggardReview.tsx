@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { useLaggards, type Laggard } from "@/hooks/usePortfolios"
 import { fundName } from "@/lib/format"
 import { money, pct, tone } from "@/lib/money"
@@ -16,7 +18,7 @@ export default function LaggardReview() {
         <Panel id="laggards" title="Lagging their peers"
             description="Stocks against their sector over the last year, funds against their category over 3 years (else 1), across every portfolio.">
             {isLoading ? <PanelSkeleton rows={4} />
-                : isError || !data ? <PanelMessage alert>Couldn't check your holdings against their peers.</PanelMessage>
+                : isError || !data ? <div className="p-4"><Notice tone="error">Couldn't check your holdings against their peers.</Notice></div>
                 : (
                     <div className="p-4 space-y-4">
                         <p className="text-sm">
@@ -24,36 +26,27 @@ export default function LaggardReview() {
                                 : data.keeping_up ? `All ${data.keeping_up} holdings checked keep up with their peers.` : "Nothing could be checked yet."}
                         </p>
                         {laggards.length > 0 && (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="text-xs text-muted-foreground">
-                                            <th scope="col" className="py-1 pr-4 text-left font-medium">Holding</th>
-                                            <th scope="col" className="py-1 pr-4 text-right font-medium">Behind</th>
-                                            <th scope="col" className="hidden sm:table-cell py-1 pr-4 text-right font-medium">Value</th>
-                                            <th scope="col" className="py-1 text-right font-medium">Gain or loss</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-border">
-                                        {laggards.map(g => (
-                                            <tr key={g.code}>
-                                                <td className="py-1.5 pr-4">
-                                                    {g.kind === "stock" ? <Link to={`/research/${g.code}`} className="hover:underline">{g.name}</Link> : fundName(g.name)}
-                                                    <span className="block text-xs text-muted-foreground">
-                                                        {period(g)}: {g.return_pct.toFixed(1)}% a year vs {g.peer_median.toFixed(1)}% for {g.peers}
-                                                        {g.held_in.length > 0 && ` · in ${g.held_in.join(", ")}`}
-                                                    </span>
-                                                </td>
-                                                <td className={cn("py-1.5 pr-4 text-right tabular-nums whitespace-nowrap", g.behind >= 10 && "text-q-risk-high")}>{g.behind.toFixed(1)} pts</td>
-                                                <td className="hidden sm:table-cell py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{money(g.value, "INR")}</td>
-                                                <td className={cn("py-1.5 text-right tabular-nums whitespace-nowrap", tone(g.gain))}>
-                                                    {money(g.gain, "INR", true)} <span className="block sm:inline text-xs">{pct(g.gain_pct)}</span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <Table className="-mx-4 w-[calc(100%+2rem)]">
+                                <THead><tr><Th>Holding</Th><Th numeric>Behind</Th><Th numeric className="hidden sm:table-cell">Value</Th><Th numeric>Gain or loss</Th></tr></THead>
+                                <TBody>
+                                    {laggards.map(g => (
+                                        <Tr key={g.code}>
+                                            <Td rowHeader>
+                                                {g.kind === "stock" ? <Link to={`/research/${g.code}`} className="text-foreground hover:text-primary">{g.name}</Link> : fundName(g.name)}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {period(g)}: {g.return_pct.toFixed(1)}% a year vs {g.peer_median.toFixed(1)}% for {g.peers}
+                                                    {g.held_in.length > 0 && ` · in ${g.held_in.join(", ")}`}
+                                                </span>
+                                            </Td>
+                                            <Td numeric className={cn(g.behind >= 10 && "text-q-risk-high")}>{g.behind.toFixed(1)} pts</Td>
+                                            <Td numeric className="hidden sm:table-cell">{money(g.value, "INR")}</Td>
+                                            <Td numeric className={tone(g.gain)}>
+                                                {money(g.gain, "INR", true)} <span className="block text-xs sm:inline">{pct(g.gain_pct)}</span>
+                                            </Td>
+                                        </Tr>
+                                    ))}
+                                </TBody>
+                            </Table>
                         )}
                         <div className="text-xs text-muted-foreground space-y-1">
                             {laggards.length > 0 && <p>Trailing for a while isn't a reason to sell on its own: open the stock and check its results and news first. Selling one at a loss can offset gains elsewhere, see <Link to="/tax" className="underline">Tax harvesting</Link>.</p>}

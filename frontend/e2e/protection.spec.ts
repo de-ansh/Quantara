@@ -25,10 +25,12 @@ test('insurance cover starts from what Quantara knows, saves the household and s
   await expect(page.getByLabel('Savings and investments')).toHaveValue('300000');
 
   await page.getByLabel('Your income').fill('2400000');
-  await page.getByLabel('Married?').selectOption('Married');
+  await page.getByLabel('Married?').click();
+  await page.getByRole('option', { name: 'Yes' }).click();
   await page.getByLabel("Partner's income").fill('1200000');
   await page.getByRole('button', { name: 'Add someone' }).click();
-  await page.getByLabel('Relation').selectOption('parent');
+  await page.getByLabel('Relation').click();
+  await page.getByRole('option', { name: 'Parent' }).click();
   await page.getByLabel('Age', { exact: true }).nth(1).fill('66');
   await expect(page.getByLabel("Your parents' health cover")).toBeVisible();  // asked only once a parent depends on you
   await page.getByLabel('Diabetes').check();
@@ -138,7 +140,7 @@ test('the AI fills the form from a description, writes the plan, explains a resu
   await expect(page.getByLabel('Your income')).toHaveValue('1800000');
   await expect(page.getByLabel('Occupation')).toHaveValue('Software engineer');
   await expect(page.getByLabel('Home loan left')).toHaveValue('4500000');
-  await expect(page.getByLabel('Relation')).toHaveValue('child');
+  await expect(page.getByLabel('Relation')).toHaveText('Child');
   await expect(page.getByLabel('Health cover from my employer')).toBeChecked();
   await expect(page.getByRole('status')).toContainText('Monthly expenses not given');
   await expect(page.getByLabel('Age', { exact: true }).first()).toHaveValue('34');

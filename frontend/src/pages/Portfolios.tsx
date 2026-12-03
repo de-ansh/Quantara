@@ -1,10 +1,14 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Pencil, Play, Plus, RefreshCw, Trash2, Upload, Wallet, X } from "lucide-react"
+import { Pencil, Play, Plus, RefreshCw, Trash2, Wallet, X } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
-import { Button } from "@/components/ui/button"
-import { cn, timeAgo } from "@/lib/utils"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
+import { Button, FileButton } from "@/components/ui/button"
+import { EmptyState, Notice } from "@/components/ui/feedback"
+import { Field, Input, InputGroup } from "@/components/ui/field"
+import { StackedBar } from "@/components/ui/meter"
+import { timeAgo } from "@/lib/utils"
 import { cleanTickerDisplay, getCurrencySymbol } from "@/lib/currency"
 import { apiErrorDetail } from "@/lib/api"
 import { fileAsCsv, parseHoldingsCsv } from "@/lib/holdingsCsv"
@@ -189,51 +193,30 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
         }
     }
 
-    const inputClass = "w-full bg-background border border-border text-sm px-3 py-2 rounded-md text-foreground focus:border-primary focus:ring-0 outline-none"
-    const labelClass = "text-xs font-medium text-muted-foreground"
 
     return (
         <Panel id="portfolio-editor" title={draft.id ? "Edit portfolio" : "New portfolio"}
-            action={<button onClick={onClose} aria-label="Close editor" className="text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}>
+            action={<Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close editor"><X aria-hidden="true" /></Button>}>
             <div className="p-4 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="space-y-1">
-                        <span className={labelClass}>Name</span>
-                        <input className={inputClass} value={draft.name} maxLength={100}
-                            onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} placeholder="Core growth" />
-                    </label>
-                    <label className="space-y-1">
-                        <span className={labelClass}>Amount invested</span>
-                        <input className={cn(inputClass, "tabular-nums")} type="number" min={1} value={draft.initialInvestment}
-                            onChange={e => setDraft(d => ({ ...d, initialInvestment: e.target.value }))} />
-                    </label>
+                    <Field label="Name">
+                        <Input value={draft.name} maxLength={100} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} placeholder="Core growth" />
+                    </Field>
+                    <Field label="Amount invested">
+                        <Input type="number" inputMode="decimal" min={1} value={draft.initialInvestment} onChange={e => setDraft(d => ({ ...d, initialInvestment: e.target.value }))} />
+                    </Field>
                 </div>
-                <label className="space-y-1 block">
-                    <span className={labelClass}>Description (optional)</span>
-                    <input className={inputClass} value={draft.description}
-                        onChange={e => setDraft(d => ({ ...d, description: e.target.value }))} />
-                </label>
+                <Field label="Description" hint="optional">
+                    <Input value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))} />
+                </Field>
 
                 <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-medium text-foreground">Holdings</span>
-                        <div className="flex items-center gap-3 text-xs">
-                            <span className={cn("tabular-nums", Math.abs(total - 100) <= 0.5 ? "text-q-risk-low" : "text-amber-600 dark:text-amber-400")}>
-                                Weights total {total.toFixed(1)}%
-                            </span>
-                            <button type="button" onClick={normalize} className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
-                                <RefreshCw className="size-3" /> Scale to 100%
-                            </button>
-                            <label title="Fill the holdings from your broker's holdings export (CSV or Excel)"
-                                className="flex items-center gap-1 text-primary hover:underline cursor-pointer focus-within:ring-2 focus-within:ring-primary rounded-sm">
-                                <Upload className="size-3" /> Import file
-                                <input type="file" accept=".csv,.xlsx,.xls,text/csv" className="sr-only" aria-label="Import holdings CSV"
-                                    onChange={e => {
-                                        const file = e.target.files?.[0]
-                                        e.target.value = ""  // choosing the same file again still triggers a change
-                                        if (file) void importCsv(file)
-                                    }} />
-                            </label>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <Badge variant={Math.abs(total - 100) <= 0.5 ? "positive" : "warning"}>Weights total {total.toFixed(1)}%</Badge>
+                            <Button variant="ghost" size="xs" onClick={normalize}><RefreshCw aria-hidden="true" />Scale to 100%</Button>
+                            <FileButton size="xs" accept=".csv,.xlsx,.xls,text/csv" inputLabel="Import holdings CSV" label="Import file" onFiles={files => void importCsv(files[0])} />
                         </div>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -242,32 +225,23 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                     </p>
                     {draft.rows.map(row => (
                         <div key={row.key} className="flex items-center gap-2">
-                            <input className={cn(inputClass, "uppercase flex-1")} placeholder="Ticker (e.g. AAPL, TCS.NS)"
-                                aria-label="Ticker" value={row.ticker}
-                                onChange={e => updateRow(row.key, { ticker: e.target.value })} />
-                            <div className="relative w-28">
-                                <input className={cn(inputClass, "tabular-nums pr-7")} type="number" min={0} max={100} step={0.1}
-                                    aria-label={`Weight for ${row.ticker || "holding"}`} value={row.weight}
-                                    onChange={e => updateRow(row.key, { weight: e.target.value })} />
-                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
-                            </div>
-                            <input className={cn(inputClass, "tabular-nums w-24")} type="number" min={0} step="any" placeholder="Shares"
-                                aria-label={`Shares of ${row.ticker || "holding"}`} value={row.shares}
-                                onChange={e => updateRow(row.key, { shares: e.target.value })} />
-                            <input className={cn(inputClass, "tabular-nums w-28")} type="number" min={0} step="any" placeholder="Avg cost"
-                                aria-label={`Average cost of ${row.ticker || "holding"}`} value={row.cost}
-                                onChange={e => updateRow(row.key, { cost: e.target.value })} />
-                            <button type="button" aria-label="Remove holding" disabled={draft.rows.length <= 1}
-                                onClick={() => setDraft(d => ({ ...d, rows: d.rows.filter(r => r.key !== row.key) }))}
-                                className="p-2 text-muted-foreground hover:text-q-risk-high disabled:opacity-30">
-                                <Trash2 className="size-4" />
-                            </button>
+                            <Input className="min-w-0 flex-1 uppercase" placeholder="Ticker (e.g. AAPL, TCS.NS)"
+                                aria-label="Ticker" value={row.ticker} onChange={e => updateRow(row.key, { ticker: e.target.value })} />
+                            <InputGroup className="w-24 shrink-0" suffix="%" type="number" inputMode="decimal" min={0} max={100} step={0.1}
+                                aria-label={`Weight for ${row.ticker || "holding"}`} value={row.weight} onChange={e => updateRow(row.key, { weight: e.target.value })} />
+                            <Input className="w-24 shrink-0" type="number" inputMode="decimal" min={0} step="any" placeholder="Shares"
+                                aria-label={`Shares of ${row.ticker || "holding"}`} value={row.shares} onChange={e => updateRow(row.key, { shares: e.target.value })} />
+                            <Input className="w-28 shrink-0" type="number" inputMode="decimal" min={0} step="any" placeholder="Avg cost"
+                                aria-label={`Average cost of ${row.ticker || "holding"}`} value={row.cost} onChange={e => updateRow(row.key, { cost: e.target.value })} />
+                            <Button variant="ghost" size="icon-sm" aria-label="Remove holding" disabled={draft.rows.length <= 1} className="shrink-0 hover:text-q-risk-high"
+                                onClick={() => setDraft(d => ({ ...d, rows: d.rows.filter(r => r.key !== row.key) }))}>
+                                <Trash2 aria-hidden="true" />
+                            </Button>
                         </div>
                     ))}
-                    <button type="button" onClick={() => setDraft(d => ({ ...d, rows: [...d.rows, newRow()] }))}
-                        className="flex items-center gap-1 text-sm text-primary hover:underline">
-                        <Plus className="size-4" /> Add holding
-                    </button>
+                    <Button variant="outline" size="sm" onClick={() => setDraft(d => ({ ...d, rows: [...d.rows, newRow()] }))}>
+                        <Plus aria-hidden="true" />Add holding
+                    </Button>
                 </div>
 
                 {draft.funds.length > 0 && (
@@ -283,11 +257,10 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                                     <span className="tabular-nums text-muted-foreground">
                                         {f.units.toLocaleString()} units{f.cost_basis ? ` @ ₹${f.cost_basis.toLocaleString("en-IN")}` : ""}
                                     </span>
-                                    <button type="button" aria-label={`Remove ${f.name}`}
-                                        onClick={() => setDraft(d => ({ ...d, funds: d.funds.filter(x => x.scheme_code !== f.scheme_code) }))}
-                                        className="p-1 text-muted-foreground hover:text-q-risk-high">
-                                        <Trash2 className="size-4" />
-                                    </button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={`Remove ${f.name}`} className="hover:text-q-risk-high"
+                                        onClick={() => setDraft(d => ({ ...d, funds: d.funds.filter(x => x.scheme_code !== f.scheme_code) }))}>
+                                        <Trash2 aria-hidden="true" />
+                                    </Button>
                                 </li>
                             ))}
                         </ul>
@@ -295,13 +268,11 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                 )}
 
                 {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
-                {error && <p role="alert" className="text-sm text-q-risk-high">{error}</p>}
+                {error && <Notice tone="error">{error}</Notice>}
 
                 <div className="flex justify-end gap-2">
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button onClick={handleSave} disabled={save.isPending}>
-                        {save.isPending ? "Saving…" : "Save portfolio"}
-                    </Button>
+                    <Button onClick={handleSave} loading={save.isPending}>Save portfolio</Button>
                 </div>
             </div>
         </Panel>
@@ -338,20 +309,9 @@ function PortfolioCard({ portfolio, totals, onEdit }: { portfolio: Portfolio; to
 
                 {portfolio.positions.length > 0 && (
                     <>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                            {portfolio.positions.map((pos, i) => (
-                                <div key={pos.ticker} className={SEGMENT_COLORS[i % SEGMENT_COLORS.length]} style={{ width: `${pos.weight * 100}%` }} />
-                            ))}
-                        </div>
-                        <ul aria-label="Weights" className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                            {portfolio.positions.map((pos, i) => (
-                                <li key={pos.ticker} className="flex items-center gap-1.5">
-                                    <span className={cn("size-2 rounded-full", SEGMENT_COLORS[i % SEGMENT_COLORS.length])} aria-hidden="true" />
-                                    <span className="text-foreground font-medium">{cleanTickerDisplay(pos.ticker)}</span>
-                                    <span className="tabular-nums text-muted-foreground">{(pos.weight * 100).toFixed(1)}%</span>
-                                </li>
-                            ))}
-                        </ul>
+                        <StackedBar label="Weights" segments={portfolio.positions.map((pos, i) => ({
+                            label: cleanTickerDisplay(pos.ticker), pct: pos.weight * 100, className: SEGMENT_COLORS[i % SEGMENT_COLORS.length],
+                        }))} />
                     </>
                 )}
 
@@ -369,9 +329,8 @@ function PortfolioCard({ portfolio, totals, onEdit }: { portfolio: Portfolio; to
                         {confirming ? (
                             <span className="flex items-center gap-2 text-sm">
                                 Delete?
-                                <button className="font-medium text-q-risk-high hover:underline" disabled={remove.isPending}
-                                    onClick={() => remove.mutate(portfolio.id)}>Yes</button>
-                                <button className="text-muted-foreground hover:underline" onClick={() => setConfirming(false)}>No</button>
+                                <Button variant="destructive" size="xs" loading={remove.isPending} onClick={() => remove.mutate(portfolio.id)}>Yes</Button>
+                                <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>No</Button>
                             </span>
                         ) : (
                             <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={`Delete ${portfolio.name}`}
@@ -392,7 +351,7 @@ export default function Portfolios() {
     const totalsOf = (id: number) => values?.find(v => v.portfolio_id === id)?.performance.totals
     const valued = (values ?? []).filter(v => v.performance.totals.length > 0)
     const [editing, setEditing] = useState<Draft | null>(null)
-    const newButton = <Button onClick={() => setEditing(emptyDraft())} className="gap-1.5"><Plus className="size-4" /> New portfolio</Button>
+    const newButton = <Button onClick={() => setEditing(emptyDraft())} ><Plus aria-hidden="true" />New portfolio</Button>
 
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
@@ -411,15 +370,12 @@ export default function Portfolios() {
             )}
 
             {isLoading ? <Panel id="portfolio-list" title="Portfolios"><PanelSkeleton /></Panel>
-                : isError ? <Panel id="portfolio-list" title="Portfolios"><PanelMessage alert>Couldn't load portfolios.</PanelMessage></Panel>
+                : isError ? <Notice tone="error">Couldn't load portfolios.</Notice>
                 : portfolios.length === 0 && !editing ? (
-                    <Panel id="portfolio-list" title="No portfolios yet">
-                        <div className="p-4 space-y-3">
-                            <p className="text-sm text-muted-foreground">
-                                Create one here (you can import your broker's holdings file), or build an allocation in Simulation and save it.
-                            </p>
-                            {newButton}
-                        </div>
+                    <Panel id="portfolio-list" title="Portfolios">
+                        <EmptyState icon={Wallet} title="No portfolios yet" action={newButton}>
+                            Create one here (you can import your broker's holdings file), or build an allocation in Simulation and save it.
+                        </EmptyState>
                     </Panel>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

@@ -137,7 +137,7 @@ export default function Compare() {
                             <TBody>
                                 {rows.map(row => (
                                     <Tr key={row.label}>
-                                        <Td sticky className="text-muted-foreground">{row.label}</Td>
+                                        <Td sticky rowHeader className="text-muted-foreground">{row.label}</Td>
                                         {tickers.map((t, i) => <Td key={t} numeric={!row.text} align={row.text ? "right" : undefined} className="text-foreground">{row.value(i, t)}</Td>)}
                                     </Tr>
                                 ))}
@@ -154,7 +154,7 @@ export default function Compare() {
                                     <TBody className="divide-y-0">
                                         {tickers.map(a => (
                                             <tr key={a}>
-                                                <Td className="text-xs font-medium text-muted-foreground">{cleanTickerDisplay(a)}</Td>
+                                                <Td rowHeader className="text-xs font-medium text-muted-foreground">{cleanTickerDisplay(a)}</Td>
                                                 {tickers.map(b => {
                                                     const c = sim.correlation_matrix?.[a]?.[b]
                                                     return (

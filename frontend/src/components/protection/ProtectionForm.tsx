@@ -1,8 +1,12 @@
 import { useState, type ReactNode } from "react"
 import { Plus, Sparkles, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Notice } from "@/components/ui/feedback"
+import { Field, Input, Textarea } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
 import { applyDraft, CITY_TIERS, HEALTH_CONDITIONS, useDescribe, type Dependent, type ProfileDraft, type ProtectionProfile } from "@/hooks/useProtection"
 
-const INPUT = "h-9 w-full px-3 bg-background border border-border rounded-md text-sm font-normal tabular-nums outline-none focus:border-primary"
 const RISKS = { Tobacco: "I use tobacco", "Adventure hobbies": "Risky hobbies (diving, climbing, racing…)", "Frequent international travel": "I travel abroad often" } as const
 const BENEFITS = {
     "Group Term Life": "Life cover from my employer", "Group Health": "Health cover from my employer",
@@ -15,16 +19,17 @@ function Describe({ onDraft }: { onDraft: (d: ProfileDraft) => void }) {
     const run = useDescribe()
     return (
         <div className="space-y-2 rounded-lg border border-dashed border-border p-3">
-            <label htmlFor="describe" className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Sparkles className="size-4 text-primary" aria-hidden="true" />Or describe your household</label>
-            <textarea id="describe" value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={3}
-                placeholder="e.g. I'm 34, earn 18L a year in Pune, married, wife doesn't work, one son of 3. Home loan of 45L, EMI 42k. I have a 1 Cr term plan and 5L health cover."
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+            <Field label={<span className="inline-flex items-center gap-1.5 font-semibold"><Sparkles className="size-4 text-primary" aria-hidden="true" />Or describe your household</span>}>
+                <Textarea id="describe" value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={3}
+                    placeholder="e.g. I'm 34, earn 18L a year in Pune, married, wife doesn't work, one son of 3. Home loan of 45L, EMI 42k. I have a 1 Cr term plan and 5L health cover." />
+            </Field>
             <div className="flex flex-wrap items-center gap-3">
-                <button type="button" disabled={run.isPending || text.trim().length < 10} onClick={() => run.mutate(text.trim(), { onSuccess: onDraft })}
-                    className="h-8 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">{run.isPending ? "Reading…" : "Fill the form"}</button>
+                <Button variant="outline" size="sm" disabled={text.trim().length < 10} loading={run.isPending} onClick={() => run.mutate(text.trim(), { onSuccess: onDraft })}>
+                    <Sparkles aria-hidden="true" />{run.isPending ? "Reading…" : "Fill the form"}
+                </Button>
                 <span className="text-xs text-muted-foreground">English, Hindi or Hinglish. Check every field before saving.</span>
             </div>
-            {run.isError && <p role="alert" className="text-sm text-q-risk-high">Couldn't read that right now; fill the form below instead.</p>}
+            {run.isError && <Notice tone="error">Couldn't read that right now; fill the form below instead.</Notice>}
         </div>
     )
 }
@@ -41,19 +46,16 @@ function Fields({ legend, hint, children }: { legend: string; hint?: string; chi
 
 function Num({ label, value, onChange, hint, min = 0, max }: { label: string; value: number; onChange: (n: number) => void; hint?: string; min?: number; max?: number }) {
     return (
-        <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
-            <span>{label}{hint && <span className="ml-1.5 font-normal text-muted-foreground">{hint}</span>}</span>
-            <input type="number" inputMode="numeric" min={min} max={max} step="any" value={value || ""} placeholder="0"
-                onChange={e => onChange(Math.max(min, Number(e.target.value) || 0))} className={INPUT} />
-        </label>
+        <Field label={label} hint={hint}>
+            <Input type="number" inputMode="numeric" min={min} max={max} step="any" value={value || ""} placeholder="0"
+                onChange={e => onChange(Math.max(min, Number(e.target.value) || 0))} />
+        </Field>
     )
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
     return (
-        <label className="flex items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="size-4 accent-primary" />{label}
-        </label>
+        <Checkbox label={label} checked={checked} onCheckedChange={onChange} />
     )
 }
 
@@ -75,19 +77,15 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
         <form className="space-y-6" onSubmit={e => { e.preventDefault(); onSave({ ...p, dependents: p.dependent_details.length }) }}>
             <Fields legend="You">
                 <Num label="Age" value={p.age} onChange={set("age")} min={18} max={80} />
-                <label className="flex flex-col gap-1 text-sm font-medium text-foreground">City
-                    <select value={p.city_tier} onChange={e => set("city_tier")(e.target.value as ProtectionProfile["city_tier"])} className={INPUT}>
-                        {CITY_TIERS.map(t => <option key={t}>{t}</option>)}
-                    </select>
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium text-foreground">Married?
-                    <select value={p.marital_status} onChange={e => set("marital_status")(e.target.value as ProtectionProfile["marital_status"])} className={INPUT}>
-                        <option value="Single">No</option><option value="Married">Yes</option>
-                    </select>
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium text-foreground">Occupation
-                    <input value={p.occupation} maxLength={100} onChange={e => set("occupation")(e.target.value)} placeholder="e.g. Software engineer" className={INPUT} />
-                </label>
+                <Field label="City">
+                    <Select value={p.city_tier} onValueChange={set("city_tier")} options={CITY_TIERS.map(t => ({ value: t, label: t }))} />
+                </Field>
+                <Field label="Married?">
+                    <Select value={p.marital_status} onValueChange={set("marital_status")} options={[{ value: "Single", label: "No" }, { value: "Married", label: "Yes" }]} />
+                </Field>
+                <Field label="Occupation">
+                    <Input value={p.occupation} maxLength={100} onChange={e => set("occupation")(e.target.value)} placeholder="e.g. Software engineer" />
+                </Field>
                 {p.marital_status === "Married" && <>
                     <Num label="Partner's income" hint="₹ a year, 0 if none" value={p.spouse_income} onChange={set("spouse_income")} />
                     <Num label="Partner's age" value={p.spouse_age} onChange={set("spouse_age")} max={120} />
@@ -99,18 +97,19 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
                 <p className="-mt-2 text-xs text-muted-foreground">Children, parents or siblings you support. A partner without income is counted automatically.</p>
                 {p.dependent_details.map((d, i) => (
                     <div key={i} className="flex items-end gap-2">
-                        <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-foreground">Relation
-                            <select value={d.relation} onChange={e => setDependent(i, { relation: e.target.value as Dependent["relation"] })} className={INPUT}>
-                                <option value="child">Child</option><option value="parent">Parent</option><option value="sibling">Sibling</option>
-                            </select>
-                        </label>
+                        <Field label="Relation" className="flex-1">
+                            <Select value={d.relation} onValueChange={relation => setDependent(i, { relation })}
+                                options={[{ value: "child", label: "Child" }, { value: "parent", label: "Parent" }, { value: "sibling", label: "Sibling" }]} />
+                        </Field>
                         <div className="w-28"><Num label="Age" value={d.age} onChange={age => setDependent(i, { age })} max={120} /></div>
-                        <button type="button" aria-label={`Remove ${d.relation} aged ${d.age}`} onClick={() => set("dependent_details")(p.dependent_details.filter((_, j) => j !== i))}
-                            className="mb-0.5 grid size-8 place-items-center rounded-md border border-border text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                        <Button variant="outline" size="icon" aria-label={`Remove ${d.relation} aged ${d.age}`} onClick={() => set("dependent_details")(p.dependent_details.filter((_, j) => j !== i))}>
+                            <X aria-hidden="true" />
+                        </Button>
                     </div>
                 ))}
-                <button type="button" onClick={() => set("dependent_details")([...p.dependent_details, { relation: "child", age: 0 }])}
-                    className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted"><Plus className="size-4" />Add someone</button>
+                <Button variant="outline" size="sm" onClick={() => set("dependent_details")([...p.dependent_details, { relation: "child", age: 0 }])}>
+                    <Plus aria-hidden="true" />Add someone
+                </Button>
             </fieldset>
 
             <Fields legend="Money" hint="Before tax, in rupees.">
@@ -147,12 +146,10 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
                 <Num label="Weight" hint="kg, optional" value={p.weight_kg} onChange={set("weight_kg")} max={400} />
             </Fields>
 
-            {error && <p role="alert" className="text-sm text-q-risk-high">{error}</p>}
+            {error && <Notice tone="error">{error}</Notice>}
             <div className="flex gap-2">
-                <button type="submit" disabled={saving} className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
-                    {saving ? "Working it out…" : "Work out my cover"}
-                </button>
-                {onCancel && <button type="button" onClick={onCancel} className="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted">Cancel</button>}
+                <Button type="submit" loading={saving}>{saving ? "Working it out…" : "Work out my cover"}</Button>
+                {onCancel && <Button variant="outline" onClick={onCancel}>Cancel</Button>}
             </div>
         </form>
         </div>
