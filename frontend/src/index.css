@@ -2,66 +2,70 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Geist (SIL Open Font License), self-hosted: no request to a font CDN */
+@font-face { font-family: "Geist"; src: url("/fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* Signalwork palette: neutral greys, teal for actions and focus. Gains are a distinct green so "up" never reads as a
+   button, and losses stay red. */
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222 47% 11%;
+    --background: 60 11% 98%;
+    --foreground: 216 8% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 216 8% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 221 83% 53%;
+    --popover-foreground: 216 8% 12%;
+    --primary: 175 77% 26%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 90 7% 95%;
+    --secondary-foreground: 216 8% 12%;
+    --muted: 90 7% 95%;
+    --muted-foreground: 215 6% 40%;
+    --accent: 90 7% 95%;
+    --accent-foreground: 216 8% 12%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 80 5% 90%;
+    --input: 80 4% 84%;
+    --ring: 175 77% 26%;
     --radius: 0.5rem;
 
-    /* Quantara Specific (Light Mode) */
-    --q-positive: 161 94% 30%;
-    --q-warning: 35 92% 44%;
+    --q-positive: 142 72% 29%;
+    --q-warning: 26 90% 37%;
     --q-risk: 0 72% 51%;
-    --q-primary-accent: 221 83% 53%;
-    --q-surface: 210 20% 98%;
-    --q-border: 214 32% 91%;
+    --q-primary-accent: 175 77% 26%;
+    --q-surface: 60 11% 98%;
+    --q-border: 80 5% 90%;
   }
 
   .dark {
-    --background: 210 25% 6%;
-    --foreground: 210 40% 98%;
-    --card: 215 25% 11%;
-    --card-foreground: 210 40% 98%;
-    --popover: 215 25% 11%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 17%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 215 14% 22%;
-    --input: 215 14% 22%;
-    --ring: 224 76% 48%;
+    --background: 210 9% 4%;
+    --foreground: 210 7% 90%;
+    --card: 210 9% 8%;
+    --card-foreground: 210 7% 90%;
+    --popover: 210 9% 8%;
+    --popover-foreground: 210 7% 90%;
+    --primary: 172 66% 50%;
+    --primary-foreground: 210 9% 4%;
+    --secondary: 210 10% 12%;
+    --secondary-foreground: 210 7% 90%;
+    --muted: 210 10% 12%;
+    --muted-foreground: 214 6% 65%;
+    --accent: 210 10% 12%;
+    --accent-foreground: 210 7% 90%;
+    --destructive: 0 63% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 10% 15%;
+    --input: 216 9% 20%;
+    --ring: 172 66% 50%;
 
-    /* Quantara Specific (Dark Mode) */
-    --q-positive: 128 49% 49%;
-    --q-warning: 41 72% 48%;
+    --q-positive: 142 69% 58%;
+    --q-warning: 43 96% 56%;
     --q-risk: 1 92% 63%;
-    --q-primary-accent: 217 91% 60%;
-    --q-surface: 215 25% 11%;
-    --q-border: 215 14% 22%;
+    --q-primary-accent: 172 66% 50%;
+    --q-surface: 210 9% 8%;
+    --q-border: 218 10% 15%;
   }
 }
 
