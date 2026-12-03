@@ -1,4 +1,5 @@
-"""Protection profile: the household details the insurance cover planner works from
+"""Protection profile and snapshots: the household details the insurance cover planner works from, and dated
+snapshots of its score, gaps and premiums
 
 Revision ID: 20261203_0033
 Revises: 20261202_0032
@@ -19,7 +20,9 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.add_column("users", sa.Column("protection_profile", sa.JSON(), nullable=True))
+    op.add_column("users", sa.Column("protection_snapshots", sa.JSON(), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("users", "protection_snapshots")
     op.drop_column("users", "protection_profile")

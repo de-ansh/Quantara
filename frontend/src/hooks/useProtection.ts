@@ -93,7 +93,11 @@ export const useSaveProtection = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (profile: ProtectionProfile) => (await apiClient.put<Protection>('/protection', profile)).data,
-        onSuccess: data => queryClient.setQueryData(KEY, data),
+        onSuccess: data => {
+            queryClient.setQueryData(KEY, data);
+            queryClient.invalidateQueries({ queryKey: [...KEY, 'options'] });
+            queryClient.invalidateQueries({ queryKey: [...KEY, 'family'] });
+        },
     });
 };
 
@@ -104,3 +108,83 @@ export function lakhs(value: number): string {
     if (n >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
     return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
+
+// ---- Plans, insurers, family, calculators and snapshots (the rest of what ShieldIQ did)
+
+export type CoverType = 'term_life' | 'health' | 'critical_illness' | 'personal_accident';
+export interface PlanOption {
+    id: string; type: CoverType; name: string; insurer: string; structure: string; features: string[]; trade_offs: string[];
+    exclusions: string[]; waiting_period: string; clarity_score: number; best_for: string;
+    cover: number; annual_premium: number; monthly_premium: number; note: string | null; recommended: boolean;
+}
+export interface PlanType {
+    type: CoverType; label: string; cover: number; cover_rationale: string; options: PlanOption[];
+    recommended_id: string | null; recommendation_reason: string;
+}
+export interface MeasureValue { id: string; value: number }
+interface Ranked { insurer: string; score: number; rank: number; strengths: MeasureValue[]; watch_out: MeasureValue | null; solvency_ratio: number; offices: number }
+export interface LifeInsurer extends Ranked {
+    claims_handled: number; paid_by_number_pct: number; paid_by_amount_pct: number; settled_within30_days_pct: number;
+    complaints_per10k_policies: number; three_year: { paid_by_amount_pct: number; settled_within30_days_pct: number };
+}
+export interface HealthInsurer extends Ranked {
+    claims_handled: number; paid_pct: number; repudiated_pct: number; incurred_claims_ratio_pct: number; complaints_per10k_policies: number;
+    three_year: { paid_pct: number; repudiated_pct: number };
+}
+export interface GeneralHealthInsurer {
+    insurer: string; retail_health_premium_cr: number; retail_claims_ratio_pct: number; retail_claims_ratio_pct3y: number;
+    solvency_ratio: number; offices: number; government_owned: boolean;
+}
+export interface PlanOptions {
+    types: PlanType[];
+    insurers: {
+        source: { period: string; three_year_period: string; publisher: string; documents: string; url: string };
+        life: LifeInsurer[]; health: HealthInsurer[]; adjustments: string[]; general_health: GeneralHealthInsurer[];
+    };
+    disclaimer: string;
+}
+export interface FamilyMember {
+    id: string; role: 'you' | 'spouse' | 'child' | 'parent' | 'sibling'; age: number | null; age_assumed: boolean; earning: boolean;
+    not_needed: { type: CoverType; reason: string }[]; notes: string[];
+}
+export interface FamilyPolicy {
+    id: string; type: CoverType; buy_as: 'own_policy' | 'family_floater' | 'senior_policy'; covers: string[]; cover: number; existing: number;
+    annual_premium: number; status: 'buy' | 'covered'; priority: 'essential' | 'recommended' | 'optional'; in_strategy: boolean;
+    reason: string; look_for: { feature: string; why: string }[];
+}
+export interface FamilyPlan {
+    members: FamilyMember[]; policies: FamilyPolicy[]; total_annual_premium: number; additional_annual_premium: number;
+    share_of_household_income: number;
+}
+export interface Snapshot { id: string; name: string; saved_on: string; score: number; rating: string; life_gap: number; health_gap: number; annual_premium: number }
+
+export const usePlanOptions = (enabled: boolean) => useQuery({
+    queryKey: [...KEY, 'options'], enabled,
+    queryFn: async () => (await apiClient.get<PlanOptions>('/protection/options')).data,
+});
+export const useFamilyPlan = (enabled: boolean) => useQuery({
+    queryKey: [...KEY, 'family'], enabled,
+    queryFn: async () => (await apiClient.get<FamilyPlan>('/protection/family')).data,
+});
+export const useSnapshots = () => useQuery({
+    queryKey: [...KEY, 'snapshots'],
+    queryFn: async () => (await apiClient.get<Snapshot[]>('/protection/snapshots')).data,
+});
+export const useSaveSnapshot = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (name: string) => (await apiClient.post<Snapshot>('/protection/snapshots', { name })).data,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: [...KEY, 'snapshots'] }),
+    });
+};
+export const useDeleteSnapshot = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => { await apiClient.delete(`/protection/snapshots/${id}`); },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: [...KEY, 'snapshots'] }),
+    });
+};
+/** One of the calculators: life (human life value), health (cover planner) or risk ("what if"). */
+export const useCalculator = <T,>(kind: 'life' | 'health' | 'risk') => useMutation({
+    mutationFn: async (body: Record<string, unknown>) => (await apiClient.post<T>(`/protection/calculators/${kind}`, body)).data,
+});

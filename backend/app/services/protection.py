@@ -148,13 +148,23 @@ def income_to_replace(income: float, spouse_income: float, annual_expenses: floa
     return min(contribution, max(0.0, max(annual_expenses, contribution) - spouse_income * share))
 
 
-def human_life_value(annual_contribution: float, years: int, growth_pct: float) -> float:
-    """Present value of the contribution the family would lose, growing with salary and discounted at 8%."""
-    total, c = 0.0, annual_contribution
+def calculate_hlv(income: float, years: int, growth_pct: float, existing_cover: float = 0,
+                  annual_contribution: float | None = None) -> dict[str, float]:
+    """Human life value: the present value of the contribution the family would lose, growing with salary and
+    discounted at 8%."""
+    total = 0.0
+    c = income * ASSUMPTIONS["income_contribution_share"] if annual_contribution is None else annual_contribution
     for t in range(1, years + 1):
         c *= 1 + growth_pct / 100
         total += c / (1 + ASSUMPTIONS["discount_rate"] / 100) ** t
-    return max(100000, jround(total))
+    capital = jround(total)
+    recommended = max(100000, capital)
+    return {"recommended_cover": recommended, "capital_requirement": capital, "coverage_gap": max(0, recommended - existing_cover),
+            "income_replacement_window": years, "inflation_adjusted_target": jround(income * (1 + growth_pct / 100) ** years)}
+
+
+def human_life_value(annual_contribution: float, years: int, growth_pct: float) -> float:
+    return calculate_hlv(annual_contribution, years, growth_pct, annual_contribution=annual_contribution)["recommended_cover"]
 
 
 def household_of(p: ProtectionProfile) -> dict[str, Any]:
@@ -170,7 +180,8 @@ def household_of(p: ProtectionProfile) -> dict[str, Any]:
             "spouse_dependent": spouse_dependent, "count": len(p.dependent_details) + (1 if spouse_dependent else 0)}
 
 
-def plan_health_cover(adults: int, children: int, tier: str, existing: float, risks: list[str], eldest_age: int) -> dict[str, Any]:
+def plan_health_cover(adults: int, children: int, tier: str, existing: float, risks: list[str], eldest_age: int,
+                      employer: float = 0) -> dict[str, Any]:
     """Family health cover need by city, family size and risk, as a base policy plus a cheap super top-up."""
     per_tier = {"Tier 1 (Metro)": 1000000, "Tier 2 (Emerging Metro)": 750000, "Tier 3 (Urban Center)": 500000}[tier]
     need = per_tier * (1 + 0.25 * (max(1, adults + children) - 1))
@@ -189,7 +200,11 @@ def plan_health_cover(adults: int, children: int, tier: str, existing: float, ri
     rate = health_rate_per_lakh(eldest_age, tier)
     premium = jround(base / 100000 * rate + top_up / 100000 * rate * 0.25, 100)
 
+    total_cover = existing + employer
+    employer_share = jround(employer / total_cover * 100) if total_cover > 0 else 0
     notes = []
+    if employer_share >= 50:
+        notes.append("Over half your health cover comes from your employer and ends if you change jobs.")
     if is_tobacco(risks):
         notes.append("Tobacco use raises both the cover needed and premiums; declare it to avoid claim rejection.")
     if chronic:
@@ -213,7 +228,7 @@ def plan_health_cover(adults: int, children: int, tier: str, existing: float, ri
     elif gap_plan["id"] == "HL-BASE-TOPUP":
         notes.append(f"A super top-up with a {inr(base)} deductible is the cheapest way to add the remaining cover.")
     return {"recommended_cover": recommended, "base_policy": base, "super_top_up": top_up, "personal_cover_needed": personal_needed,
-            "estimated_annual_premium": premium, "employer_dependency_share": 0,
+            "estimated_annual_premium": premium, "employer_dependency_share": employer_share,
             "adequacy_score": jround(min(1, existing / recommended) * 100), "gap_plan": gap_plan, "notes": notes}
 
 

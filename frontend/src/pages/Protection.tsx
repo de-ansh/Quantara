@@ -1,9 +1,15 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Calculators from "@/components/protection/Calculators"
+import FamilyPlan from "@/components/protection/FamilyPlan"
+import History from "@/components/protection/History"
+import InsurerRanking from "@/components/protection/InsurerRanking"
+import PlanOptions from "@/components/protection/PlanOptions"
 import ProtectionForm from "@/components/protection/ProtectionForm"
-import { lakhs, startingProfile, useProtection, useSaveProtection, type Insight, type Strategy } from "@/hooks/useProtection"
+import { lakhs, startingProfile, useFamilyPlan, usePlanOptions, useProtection, useSaveProtection, type Insight, type Strategy } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
 const SEVERITY = {
@@ -108,6 +114,19 @@ function Findings({ insights }: { insights: Insight[] }) {
     )
 }
 
+const TABS = [
+    { id: "overview", label: "Overview" }, { id: "plans", label: "Plans" }, { id: "insurers", label: "Insurers" },
+    { id: "family", label: "Family" }, { id: "calculators", label: "Calculators" }, { id: "history", label: "History" },
+] as const
+type Tab = (typeof TABS)[number]["id"]
+const NEEDS_DETAILS: Tab[] = ["plans", "insurers", "family", "history"]
+
+function Loading({ id, isLoading, isError, children }: { id: string; isLoading: boolean; isError: boolean; children: React.ReactNode }) {
+    if (isLoading) return <Panel id={id} title="Loading"><PanelSkeleton rows={5} /></Panel>
+    if (isError) return <Panel id={id} title="Couldn't load"><PanelMessage alert>Couldn't load this. Try again in a moment.</PanelMessage></Panel>
+    return <>{children}</>
+}
+
 /** Insurance cover: what the household needs, what it holds, what the gaps cost, and what to fix first. */
 export default function Protection() {
     const { data, isLoading, isError } = useProtection()
@@ -115,12 +134,34 @@ export default function Protection() {
     const [editing, setEditing] = useState(false)
     const strategy = data?.strategy
     const showForm = editing || (data && !data.profile)
+    const [params, setParams] = useSearchParams()
+    const tabs = TABS.filter(t => data?.profile || !NEEDS_DETAILS.includes(t.id))
+    const tab: Tab = tabs.find(t => t.id === params.get("tab"))?.id ?? "overview"
+    const options = usePlanOptions(!!data?.profile && (tab === "plans" || tab === "insurers"))
+    const family = useFamilyPlan(!!data?.profile && tab === "family")
 
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
             <PageHeader title="Insurance cover" description="How much life, health, critical-illness and accident cover your household needs, what you have, and what closing the gaps costs. Your details stay in your account." />
+            {data && (
+                <div className="flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Insurance cover sections">
+                    {tabs.map(t => (
+                        <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
+                            ref={tab === t.id ? el => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
+                            onClick={() => setParams(t.id === "overview" ? {} : { tab: t.id }, { replace: true })}
+                            className={cn("shrink-0 border-b-2 px-4 py-2 text-sm font-semibold", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
+            )}
             {isLoading ? <Panel id="cover" title="Your cover"><PanelSkeleton rows={5} /></Panel>
                 : isError || !data ? <Panel id="cover" title="Your cover"><PanelMessage alert>Couldn't load your cover plan.</PanelMessage></Panel>
+                : tab === "plans" ? <Loading id="plans" isLoading={options.isLoading} isError={options.isError}>{options.data && <PlanOptions data={options.data} />}</Loading>
+                : tab === "insurers" ? <Loading id="insurers" isLoading={options.isLoading} isError={options.isError}>{options.data && <InsurerRanking data={options.data.insurers} />}</Loading>
+                : tab === "family" ? <Loading id="family" isLoading={family.isLoading} isError={family.isError}>{family.data && <FamilyPlan data={family.data} />}</Loading>
+                : tab === "calculators" ? <Calculators profile={data.profile} />
+                : tab === "history" && strategy ? <History strategy={strategy} />
                 : showForm ? (
                     <Panel id="cover-details" title="Your household"
                         description={data.profile ? undefined : "A few details about your family, money and existing policies. Age, expenses and savings start from what Quantara already knows."}>

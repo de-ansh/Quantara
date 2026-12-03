@@ -52,3 +52,59 @@ test('insurance cover starts from what Quantara knows, saves the household and s
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(score).toBeVisible();
 });
+
+test('the insurance tabs show plan options, insurers, the family plan, calculators and snapshots', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' })));
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route =>
+    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+  await page.route('**/api/v1/protection', route => route.fulfill({ json: { profile: saved.profile, strategy: saved.strategy, saved_on: '2026-12-03', suggested: {} } }));
+  await page.route('**/api/v1/protection/options', route => route.fulfill({ json: saved.options }));
+  await page.route('**/api/v1/protection/family', route => route.fulfill({ json: saved.family }));
+  let calc: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/protection/calculators/life', route => {
+    calc = route.request().postDataJSON();
+    return route.fulfill({ json: { recommended_cover: 25000000, capital_requirement: 25000000, coverage_gap: 15000000, income_replacement_window: 22, inflation_adjusted_target: 8600000 } });
+  });
+  const snaps: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/protection/snapshots**', route => {
+    if (route.request().method() === 'POST') snaps.unshift({ id: 'a1', saved_on: '2026-12-03', score: 12, rating: 'High Risk', life_gap: 1, health_gap: 2, annual_premium: 3, ...route.request().postDataJSON() });
+    return route.fulfill({ json: route.request().method() === 'POST' ? snaps[0] : snaps });
+  });
+
+  await page.goto('/insurance');
+  const tabs = page.getByRole('tablist', { name: 'Insurance cover sections' });
+
+  await tabs.getByRole('tab', { name: 'Plans' }).click();
+  await expect(page).toHaveURL(/tab=plans/);
+  const term = page.getByRole('region', { name: /Term Life/ });
+  await expect(term.getByRole('listitem').filter({ hasText: 'Recommended' })).toContainText('Term + Accident & Waiver Riders');
+  await term.getByRole('listitem').first().getByRole('button', { name: 'Details' }).click();
+  await expect(term).toContainText('Suicide within 12 months');
+  await term.getByRole('checkbox', { name: 'Compare' }).nth(0).check();
+  await term.getByRole('checkbox', { name: 'Compare' }).nth(3).check();
+  await expect(page.getByRole('region', { name: 'Compare' })).toContainText('Pure Level Term states its benefits and exclusions most plainly');
+
+  await tabs.getByRole('tab', { name: 'Insurers' }).click();
+  const life = page.getByRole('region', { name: 'Life insurers' });
+  await expect(life.getByRole('listitem').first()).toContainText('HDFC Life');
+  await expect(life).toContainText('your cover runs past ₹1 Cr');
+  await expect(page.getByRole('region', { name: 'General insurers selling health' })).toContainText('New India Assurance · government');
+
+  await tabs.getByRole('tab', { name: 'Family' }).click();
+  await expect(page.getByRole('region', { name: 'To buy for the whole family' })).toContainText('₹1.5L a year');
+  await expect(page.getByRole('region', { name: 'Policies' })).toContainText('for Parent 1, Parent 2, senior policy');
+
+  await tabs.getByRole('tab', { name: 'Calculators' }).click();
+  const lifeCalc = page.getByRole('region', { name: 'Life cover' });
+  await expect(lifeCalc.getByLabel('Your income')).toHaveValue('2400000');  // started from the saved details
+  await lifeCalc.getByRole('button', { name: 'Work it out' }).click();
+  await expect(lifeCalc).toContainText('About ₹1.50 Cr more term cover would replace it.');
+  expect(calc).toMatchObject({ income: 2400000, years: 22, spouse_income: 1200000 });
+
+  await tabs.getByRole('tab', { name: 'History' }).click();
+  await page.getByLabel('Snapshot name').fill('Before buying term');
+  await page.getByRole('button', { name: 'Save snapshot' }).click();
+  await expect(page.getByRole('region', { name: 'History' })).toContainText('Before buying term');
+});

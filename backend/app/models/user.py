@@ -39,6 +39,8 @@ class User(Base):
     sip_funds: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Household details for the insurance cover planner (app.services.protection.ProtectionProfile), plus saved_on
     protection_profile: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Dated snapshots of the cover plan (name, score, gaps, premium), newest first; at most 50
+    protection_snapshots: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
     # External Credentials & Overrides
     openai_api_key: Mapped[str | None] = mapped_column(

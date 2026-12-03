@@ -1,8 +1,9 @@
 """Insurance cover planning: the household's details in, its life, health, critical-illness and accident cover needs,
 gaps, prices and findings out (app.services.protection). What Quantara already knows is offered as a starting point."""
 
+import secrets
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -12,7 +13,15 @@ from app.api.v1.portfolio import _merged
 from app.core.dependencies import CurrentUser, DBSession
 from app.models.portfolio import Portfolio
 from app.models.user import User
-from app.services.protection import ProtectionProfile, build_strategy
+from app.services import protection_plans as plans
+from app.services.protection import (
+    CityTier,
+    ProtectionProfile,
+    build_strategy,
+    calculate_hlv,
+    income_to_replace,
+    plan_health_cover,
+)
 
 router = APIRouter()
 
@@ -53,18 +62,34 @@ async def _user(db: Any, current_user: dict) -> User:
     return user
 
 
-@router.get("", response_model=Protection)
-async def get_protection(current_user: CurrentUser, db: DBSession) -> Protection:
-    """Your saved household details, the cover plan they give, and what Quantara can fill in for you."""
-    user = await _user(db, current_user)
-    suggested = await _suggested(db, user)
+def _saved(user: User) -> tuple[ProtectionProfile, date | None] | None:
     if not user.protection_profile:
-        return Protection(suggested=suggested)
+        return None
     saved = dict(user.protection_profile)
     saved_on = date.fromisoformat(saved.pop("saved_on")) if saved.get("saved_on") else None
     profile = ProtectionProfile(**saved)
     if saved_on:  # read back a year older for each year since it was saved
         profile.age = min(80, profile.age + _years_since(saved_on))
+    return profile, saved_on
+
+
+async def _profile(db: Any, current_user: dict) -> tuple[User, ProtectionProfile]:
+    user = await _user(db, current_user)
+    found = _saved(user)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Save your household details on the Insurance cover page first")
+    return user, found[0]
+
+
+@router.get("", response_model=Protection)
+async def get_protection(current_user: CurrentUser, db: DBSession) -> Protection:
+    """Your saved household details, the cover plan they give, and what Quantara can fill in for you."""
+    user = await _user(db, current_user)
+    suggested = await _suggested(db, user)
+    found = _saved(user)
+    if found is None:
+        return Protection(suggested=suggested)
+    profile, saved_on = found
     return Protection(profile=profile, saved_on=saved_on, suggested=suggested, strategy=build_strategy(profile))
 
 
@@ -80,4 +105,133 @@ async def save_protection(body: ProtectionProfile, current_user: CurrentUser, db
 async def forget_protection(current_user: CurrentUser, db: DBSession) -> None:
     user = await _user(db, current_user)
     user.protection_profile = None
+    await db.commit()
+
+
+@router.get("/options")
+async def plan_options(current_user: CurrentUser, db: DBSession) -> dict[str, Any]:
+    """Four ways to buy each cover type, priced for your household with one recommended, and insurers ranked on their
+    IRDAI claim records for your household."""
+    _, profile = await _profile(db, current_user)
+    s = build_strategy(profile)
+    d = plans.data()
+    return {"types": plans.options_for(profile, s),
+            "insurers": {"source": d["source"], **plans.rank_insurers(profile, s), "general_health": d["general_health"]},
+            "disclaimer": "Plan types with indicative premiums from rate tables, not insurer quotes. Insurer claim records are "
+                          "official IRDAI figures; get actual quotes before buying."}
+
+
+@router.get("/family")
+async def family_plan(current_user: CurrentUser, db: DBSession) -> dict[str, Any]:
+    """What each person in your household should hold, how to buy it, and what it costs."""
+    _, profile = await _profile(db, current_user)
+    return plans.plan_family(profile, build_strategy(profile))
+
+
+@router.get("/catalog")
+async def catalog(current_user: CurrentUser) -> list[dict[str, Any]]:
+    """Every plan type, priced for a reference household (a married 35-year-old in a metro on ₹20L a year)."""
+    return plans.catalog()
+
+
+@router.get("/catalog/{plan_id}")
+async def catalog_plan(plan_id: str, current_user: CurrentUser) -> dict[str, Any]:
+    found = next((x for x in plans.catalog() if x["id"].lower() == plan_id.lower()), None)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such plan type")
+    return found
+
+
+class CompareRequest(BaseModel):
+    ids: list[str] = Field(..., max_length=16)
+
+
+@router.post("/compare")
+async def compare(body: CompareRequest, current_user: CurrentUser) -> dict[str, Any]:
+    return plans.compare(body.ids)
+
+
+class LifeCalculator(BaseModel):
+    income: float = Field(..., gt=0, le=1e10)
+    years: int = Field(..., ge=1, le=60)
+    inflation: float = Field(..., ge=0, le=20, description="% a year the income grows")
+    existing_cover: float = Field(0, ge=0, le=1e11)
+    spouse_income: float = Field(0, ge=0, le=1e10)
+    monthly_expenses: float = Field(0, ge=0, le=1e9)
+
+
+@router.post("/calculators/life")
+async def life_calculator(body: LifeCalculator, current_user: CurrentUser) -> dict[str, Any]:
+    """Human life value: the cover that replaces what the family loses, after a working partner's take-home."""
+    return calculate_hlv(body.income, body.years, body.inflation, body.existing_cover,
+                         income_to_replace(body.income, body.spouse_income, body.monthly_expenses * 12))
+
+
+class RiskScenario(BaseModel):
+    scenario: Literal["death", "illness", "disability"]
+    cost: float = Field(..., gt=0, le=1e10, description="treatment or final costs today")
+    years: int = Field(..., ge=1, le=50, description="recovery window")
+    inflation: float = Field(..., ge=0, le=25)
+    existing_cover: float = Field(0, ge=0, le=1e11)
+    age: int = Field(35, ge=18, le=100)
+    income: float = Field(0, ge=0, le=1e10)
+    monthly_expenses: float = Field(0, ge=0, le=1e9)
+
+
+@router.post("/calculators/risk")
+async def risk_simulator(body: RiskScenario, current_user: CurrentUser) -> dict[str, Any]:
+    """What a death, illness or disability would cost, how much your cover absorbs, and how long it lasts."""
+    return plans.simulate_risk(**body.model_dump())
+
+
+class HealthPlanner(BaseModel):
+    adults: int = Field(..., ge=1, le=6)
+    children: int = Field(..., ge=0, le=10)
+    city_tier: CityTier
+    employer_cover: float = Field(0, ge=0, le=1e9)
+    existing_cover: float = Field(0, ge=0, le=1e9)
+    risks: list[str] = Field(default_factory=list, max_length=10)
+    eldest_age: int = Field(35, ge=18, le=100)
+
+
+@router.post("/calculators/health")
+async def health_planner(body: HealthPlanner, current_user: CurrentUser) -> dict[str, Any]:
+    """Family health cover by city, family size and risks, as a base policy plus a super top-up."""
+    return plan_health_cover(body.adults, body.children, body.city_tier, body.existing_cover, body.risks, body.eldest_age, body.employer_cover)
+
+
+MAX_SNAPSHOTS = 50
+
+
+class SnapshotRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+@router.get("/snapshots")
+async def snapshots(current_user: CurrentUser, db: DBSession) -> list[dict[str, Any]]:
+    """Dated snapshots of your cover plan, newest first, to see how the gaps change."""
+    user = await _user(db, current_user)
+    return list(user.protection_snapshots or [])
+
+
+@router.post("/snapshots", status_code=status.HTTP_201_CREATED)
+async def save_snapshot(body: SnapshotRequest, current_user: CurrentUser, db: DBSession) -> dict[str, Any]:
+    """Record today's score, gaps and premium; the figures come from your saved details, never from the request."""
+    user, profile = await _profile(db, current_user)
+    s = build_strategy(profile)
+    snap = {"id": secrets.token_hex(6), "name": body.name.strip(), "saved_on": date.today().isoformat(), "score": s["score"],
+            "rating": s["rating"], "life_gap": s["life"]["gap"], "health_gap": s["health"]["gap"] + (s["parents_health"] or {}).get("gap", 0),
+            "annual_premium": s["affordability"]["estimated_annual_premium"]}
+    user.protection_snapshots = [snap, *(user.protection_snapshots or [])][:MAX_SNAPSHOTS]
+    await db.commit()
+    return snap
+
+
+@router.delete("/snapshots/{snapshot_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_snapshot(snapshot_id: str, current_user: CurrentUser, db: DBSession) -> None:
+    user = await _user(db, current_user)
+    kept = [x for x in (user.protection_snapshots or []) if x.get("id") != snapshot_id]
+    if len(kept) == len(user.protection_snapshots or []):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such snapshot")
+    user.protection_snapshots = kept or None
     await db.commit()
