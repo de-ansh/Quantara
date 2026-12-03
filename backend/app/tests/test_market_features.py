@@ -7,7 +7,7 @@ import pytest
 from app.api.v1 import market
 from app.core.clock import utcnow
 from app.models.stock import Stock
-from app.services import nse_market
+from app.services import nse_market, yahoo_market
 from app.services.event_alerts import digest
 from app.services.nse_market import (
     action_kind,
@@ -104,7 +104,11 @@ async def test_overview_movers_skip_stale_prices_and_report_a_missing_feed(clien
     async def quotes():
         return dict(market._FALLBACK_QUOTES)
 
+    async def yahoo_down():
+        return None
+
     monkeypatch.setattr(nse_market, "market_feeds", feeds)
+    monkeypatch.setattr(yahoo_market, "market_feed", yahoo_down)  # the fallback is down too
     monkeypatch.setattr(market, "_get_quotes", quotes)
     resp = await client.get("/api/v1/market/overview", headers=await _headers(client))
     assert resp.status_code == 200
