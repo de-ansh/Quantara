@@ -3,7 +3,9 @@ import { Link } from "react-router-dom"
 import { CalendarClock } from "lucide-react"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
 import { cn } from "@/lib/utils"
-import { dayPct as movePct, money, pct, tone } from "@/lib/money"
+import { dayPct as movePct } from "@/lib/money"
+import { Amount, Change } from "@/components/ui/data"
+import { Button } from "@/components/ui/button"
 import DayChange from "@/components/DayChange"
 import { fundName, shortDay, staleNav } from "@/lib/format"
 import { usePortfolioUpdates, type HoldingPerformance, type HoldingUpdate, type PortfolioUpdates } from "@/hooks/usePortfolios"
@@ -52,9 +54,9 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] tabular-nums">
                     {totals.map(t => (
                         <span key={t.currency} className="flex flex-wrap gap-x-3 gap-y-0.5 [&>span]:whitespace-nowrap">
-                            <span className="text-foreground font-bold">{money(t.market_value, t.currency)}</span>
-                            <span className={tone(t.day_change)}>Today {money(t.day_change, t.currency, true)}</span>
-                            <span className={tone(t.unrealized_pnl)}>P&amp;L {money(t.unrealized_pnl, t.currency, true)} ({pct(t.unrealized_pnl_pct)})</span>
+                            <Amount value={t.market_value} currency={t.currency} className="font-semibold text-foreground" />
+                            <span>Today <Amount value={t.day_change} currency={t.currency} signed /></span>
+                            <span>P&amp;L <Amount value={t.unrealized_pnl} currency={t.currency} signed /> (<Change value={t.unrealized_pnl_pct} />)</span>
                         </span>
                     ))}
                     <span className="text-muted-foreground">{withNews ? `${withNews} with news` : "No news this week"}</span>
@@ -85,8 +87,8 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
                                 )}
                                 <span className="flex justify-end gap-3 text-xs tabular-nums shrink-0">
                                     <span className="w-14 text-right"><DayChange pct={dayPct(h)} /></span>
-                                    <span className="w-24 text-right text-foreground">{money(h.market_value, h.currency)}</span>
-                                    <span className={cn("w-16 text-right", tone(h.unrealized_pnl_pct))}>{pct(h.unrealized_pnl_pct)}</span>
+                                    <Amount value={h.market_value} currency={h.currency} className="w-24 text-right text-foreground" />
+                                    <Change value={h.unrealized_pnl_pct} className="w-16 justify-end" />
                                 </span>
                             </div>
                             {news(h).length > 0 && (
@@ -98,10 +100,11 @@ function PortfolioBlock({ p }: { p: PortfolioUpdates }) {
                     ))}
                 </ul>
                 {rows.length > Math.max(COLLAPSED, withNews) && (
-                    <button type="button" onClick={() => setExpanded(e => !e)} aria-expanded={expanded}
-                        className="w-full px-4 py-2 text-xs font-medium text-primary hover:bg-muted/40 text-left">
-                        {expanded ? "Show fewer" : `Show all ${rows.length} holdings`}
-                    </button>
+                    <div className="px-2 py-1">
+                        <Button variant="ghost" size="sm" onClick={() => setExpanded(e => !e)} aria-expanded={expanded} className="text-primary">
+                            {expanded ? "Show fewer" : `Show all ${rows.length} holdings`}
+                        </Button>
+                    </div>
                 )}
                 </>
             )}
@@ -116,7 +119,7 @@ export default function PortfolioUpdatesCard() {
 
     return (
         <Panel id="portfolio-updates" title="Your holdings" description="Each portfolio's holdings with news from the last 7 days and what's due in the next 14"
-            action={<Link to="/portfolios" className="text-xs font-medium text-primary hover:underline">Manage portfolios</Link>}>
+            action={<Button asChild variant="link" size="xs"><Link to="/portfolios">Manage portfolios</Link></Button>}>
             {isLoading ? <PanelSkeleton /> : isError ? <PanelMessage alert>Couldn't load portfolio updates.</PanelMessage> : (
                 <>
                     {portfolios?.map(p => <PortfolioBlock key={p.portfolio_id} p={p} />)}

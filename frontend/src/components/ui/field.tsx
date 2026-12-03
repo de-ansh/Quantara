@@ -60,3 +60,15 @@ export function Field({ label, hint, error, description, className, children }: 
         </div>
     )
 }
+
+/** A search box: magnifier inside, and Esc clears it. Always give it an aria-label (or put it in a Field). */
+export const SearchInput = React.forwardRef<HTMLInputElement, Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & { value: string; onValueChange: (v: string) => void }>(
+    ({ value, onValueChange, className, ...props }, ref) => (
+        <div className={cn("relative", className)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <Input ref={ref} type="search" value={value} onChange={e => onValueChange(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && value) { e.preventDefault(); onValueChange("") } }}
+                className="pl-9 [&::-webkit-search-cancel-button]:hidden" {...props} />
+        </div>
+    ),
+)
+SearchInput.displayName = "SearchInput"

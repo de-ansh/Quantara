@@ -48,3 +48,21 @@ export function Segmented<V extends string>({ value, onValueChange, items, label
         </div>
     )
 }
+
+/** Filter chips: pick one category (or "All") from a wrapping row. Each chip is a pressed/unpressed button. */
+export function Chips<V extends string>({ value, onValueChange, items, label, allLabel = "All", className }: {
+    value: V | null; onValueChange: (v: V | null) => void; items: readonly TabItem<V>[]; label: string; allLabel?: ReactNode | null; className?: string
+}) {
+    const chip = (on: boolean) => cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground")
+    return (
+        <div role="group" aria-label={label} className={cn("flex flex-wrap gap-1.5", className)}>
+            {allLabel !== null && <button type="button" aria-pressed={value === null} onClick={() => onValueChange(null)} className={chip(value === null)}>{allLabel}</button>}
+            {items.map(t => (
+                <button key={t.value} type="button" aria-pressed={value === t.value} onClick={() => onValueChange(allLabel === null && value === t.value ? null : t.value)} className={chip(value === t.value)}>
+                    {t.label}{t.count != null && <span className="tabular-nums opacity-70">{t.count}</span>}
+                </button>
+            ))}
+        </div>
+    )
+}

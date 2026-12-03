@@ -2,12 +2,20 @@ import { Fragment, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
-import DayChange from "@/components/DayChange"
+import { ChevronRight } from "lucide-react"
 import { cleanTickerDisplay } from "@/lib/currency"
-import { chipClass, cn } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { indexLevel } from "@/lib/format"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
+import { Change } from "@/components/ui/data"
+import { EmptyState, Notice, SkeletonRows } from "@/components/ui/feedback"
+import { SearchInput } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Chips, TabPanel, Tabs } from "@/components/ui/tabs"
+import { Tip } from "@/components/ui/tooltip"
 
 interface IndexSummary {
     name: string; category: string; last: number | null; change_pct: number | null; pe: number | null; pb: number | null
@@ -25,12 +33,9 @@ interface Etf {
 }
 
 const num = (n: number | null, digits = 2) => (n === null ? "—" : n.toLocaleString("en-IN", { maximumFractionDigits: digits }))
-const pct = (n: number | null) => (n === null ? "—" : <span className={n > 0 ? "text-q-risk-low" : n < 0 ? "text-q-risk-high" : ""}>{n > 0 ? "+" : ""}{n.toFixed(2)}%</span>)
+const pct = (n: number | null) => (n === null ? "—" : <Change value={n} />)
 const crore = (n: number | null) => (n === null ? "—" : `₹${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr`)
-const chip = chipClass
-const Unavailable = ({ what }: { what: string }) => <PanelMessage alert>{what} unavailable from NSE right now.</PanelMessage>
-const th = "px-2 py-2 font-medium text-right"
-const td = "px-2 py-2 text-right tabular-nums"
+const Unavailable = ({ what }: { what: string }) => <div className="p-4"><Notice tone="warning">{what} unavailable from NSE right now.</Notice></div>
 
 function Constituents({ name }: { name: string }) {
     const { data, isLoading, isError } = useQuery({
@@ -38,34 +43,29 @@ function Constituents({ name }: { name: string }) {
         queryFn: async () => (await apiClient.get<{ members: IndexMember[] | null }>(`/market/indices/${encodeURIComponent(name)}`)).data,
         staleTime: 5 * 60 * 1000,
     })
-    if (isLoading) return <p role="status" className="text-sm text-muted-foreground">Loading constituents…</p>
-    if (isError) return <p role="alert" className="text-sm text-muted-foreground">Couldn't load constituents.</p>
+    if (isLoading) return <SkeletonRows rows={3} className="p-0" />
+    if (isError) return <Notice tone="error">Couldn't load constituents.</Notice>
     if (!data?.members) return <p className="text-sm text-muted-foreground">NSE doesn't publish a constituent list for this index.</p>
     const moves = data.members.map(m => m.change_pct).filter((c): c is number => c !== null)
     const up = moves.filter(c => c > 0).length
     return (
         <div className="space-y-2">
             <p className="text-xs text-muted-foreground">{data.members.length} stock{data.members.length === 1 ? "" : "s"}, largest first. {up} up and {moves.length - up} down today, among those with prices.</p>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground text-left">
-                        <tr><th className="py-1.5 pr-3 font-medium">Stock</th><th className="py-1.5 px-2 font-medium">Sector</th><th className="py-1.5 px-2 font-medium text-right">Price</th>
-                            <th className="py-1.5 px-2 font-medium text-right">Today</th><th className="py-1.5 px-2 font-medium text-right">P/E</th><th className="py-1.5 pl-2 font-medium text-right">1Y</th></tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                        {data.members.map(m => (
-                            <tr key={m.ticker}>
-                                <td className="py-1.5 pr-3"><Link to={`/research/${m.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(m.ticker)}</Link> <span className="text-xs text-muted-foreground">{m.name}</span></td>
-                                <td className="py-1.5 px-2 text-xs text-muted-foreground">{m.sector ?? "—"}</td>
-                                <td className="py-1.5 px-2 text-right tabular-nums">{m.price === null ? "—" : `₹${num(m.price)}`}</td>
-                                <td className="py-1.5 px-2 text-right tabular-nums">{m.change_pct === null ? "—" : <DayChange pct={m.change_pct} />}</td>
-                                <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{num(m.pe, 1)}</td>
-                                <td className="py-1.5 pl-2 text-right tabular-nums">{pct(m.return_1y_pct)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            <Table>
+                <THead><tr><Th>Stock</Th><Th>Sector</Th><Th numeric>Price</Th><Th numeric>Today</Th><Th numeric>P/E</Th><Th numeric>1Y</Th></tr></THead>
+                <TBody>
+                    {data.members.map(m => (
+                        <Tr key={m.ticker}>
+                            <Td><Link to={`/research/${m.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(m.ticker)}</Link> <span className="text-xs text-muted-foreground">{m.name}</span></Td>
+                            <Td className="text-xs text-muted-foreground">{m.sector ?? "—"}</Td>
+                            <Td numeric>{m.price === null ? "—" : `₹${num(m.price)}`}</Td>
+                            <Td numeric>{pct(m.change_pct)}</Td>
+                            <Td numeric className="text-muted-foreground">{num(m.pe, 1)}</Td>
+                            <Td numeric>{pct(m.return_1y_pct)}</Td>
+                        </Tr>
+                    ))}
+                </TBody>
+            </Table>
         </div>
     )
 }
@@ -84,46 +84,39 @@ function Indices() {
     const rows = data.filter(i => !category || i.category === category)
     return (
         <div className="space-y-3">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Index category">
-                <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>All</button>
-                {categories.map(c => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c}</button>)}
-            </div>
+            <Chips label="Index category" value={category} onValueChange={setCategory} items={categories.map(c => ({ value: c, label: c }))} />
             <Panel id="index-list" title={`${rows.length} ind${rows.length === 1 ? "ex" : "ices"}`} description="Open an index to see its stocks. 1M and 1Y are price returns.">
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground text-left">
-                        <tr>
-                            <th className="px-4 py-2 font-medium">Index</th><th className={th}>Level</th><th className={th}>Today</th>
-                            <th className={th}>1M</th><th className={th}>1Y</th><th className={th}>P/E</th>
-                            <th className={th}>P/B</th><th className={th}>Div. yield</th><th className={th}>Adv / Dec</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
+                <Table label="Indices">
+                    <THead><tr>
+                        <Th sticky>Index</Th><Th numeric>Level</Th><Th numeric>Today</Th><Th numeric>1M</Th><Th numeric>1Y</Th>
+                        <Th numeric>P/E</Th><Th numeric>P/B</Th><Th numeric>Div. yield</Th><Th numeric>Adv / Dec</Th>
+                    </tr></THead>
+                    <TBody>
                         {rows.map(i => (
                             <Fragment key={i.name}>
-                                <tr className="hover:bg-muted/30">
-                                    <td className="px-4 py-2">
-                                        <button type="button" aria-expanded={open === i.name} onClick={() => setOpen(open === i.name ? null : i.name)} className="font-medium text-foreground hover:text-primary text-left">
-                                            {i.name}
+                                <Tr>
+                                    <Td sticky>
+                                        <button type="button" aria-expanded={open === i.name} onClick={() => setOpen(open === i.name ? null : i.name)}
+                                            className="inline-flex items-center gap-1.5 text-left font-medium text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
+                                            <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open === i.name && "rotate-90")} aria-hidden="true" />{i.name}
                                         </button>
-                                    </td>
-                                    <td className={td}>{indexLevel(i.last)}</td>
-                                    <td className={td}>{pct(i.change_pct)}</td>
-                                    <td className={td}>{pct(i.return_30d)}</td>
-                                    <td className={td}>{pct(i.return_1y)}</td>
-                                    <td className={cn(td, "text-muted-foreground")}>{num(i.pe, 1)}</td>
-                                    <td className={cn(td, "text-muted-foreground")}>{num(i.pb, 1)}</td>
-                                    <td className={cn(td, "text-muted-foreground")}>{i.dividend_yield === null ? "—" : `${i.dividend_yield}%`}</td>
-                                    <td className={cn(td, "text-muted-foreground")}>{i.advances === null ? "—" : `${i.advances} / ${i.declines}`}</td>
-                                </tr>
+                                    </Td>
+                                    <Td numeric>{indexLevel(i.last)}</Td>
+                                    <Td numeric>{pct(i.change_pct)}</Td>
+                                    <Td numeric>{pct(i.return_30d)}</Td>
+                                    <Td numeric>{pct(i.return_1y)}</Td>
+                                    <Td numeric className="text-muted-foreground">{num(i.pe, 1)}</Td>
+                                    <Td numeric className="text-muted-foreground">{num(i.pb, 1)}</Td>
+                                    <Td numeric className="text-muted-foreground">{i.dividend_yield === null ? "—" : `${i.dividend_yield}%`}</Td>
+                                    <Td numeric className="text-muted-foreground">{i.advances === null ? "—" : `${i.advances} / ${i.declines}`}</Td>
+                                </Tr>
                                 {open === i.name && (
-                                    <tr><td colSpan={9} className="px-4 py-3 bg-muted/20"><Constituents name={i.name} /></td></tr>
+                                    <tr><td colSpan={9} className="bg-muted/20 px-4 py-3"><Constituents name={i.name} /></td></tr>
                                 )}
                             </Fragment>
                         ))}
-                    </tbody>
-                </table>
-            </div>
+                    </TBody>
+                </Table>
             </Panel>
         </div>
     )
@@ -154,51 +147,41 @@ function Etfs() {
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-                <input aria-label="Search ETFs" value={query} onChange={e => setQuery(e.target.value)} placeholder="Symbol or underlying…"
-                    className="h-9 w-56 px-3 bg-background border border-border rounded-md text-sm text-foreground outline-none focus:border-primary" />
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">Sort
-                    <select aria-label="Sort ETFs" value={sort} onChange={e => setSort(e.target.value as EtfSort)} className="h-9 px-2 bg-background border border-border rounded-md text-sm text-foreground">
-                        <option value="traded_value">Most traded</option><option value="return_1y">1-year return</option><option value="change_pct">Today</option>
-                    </select>
-                </label>
+                <SearchInput aria-label="Search ETFs" value={query} onValueChange={setQuery} placeholder="Symbol or underlying…" className="w-full sm:w-60" />
+                <Select aria-label="Sort ETFs" value={sort} onValueChange={setSort} className="w-44"
+                    options={[{ value: "traded_value", label: "Most traded" }, { value: "return_1y", label: "1-year return" }, { value: "change_pct", label: "Today" }]} />
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="ETF category">
-                <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>All <span className="tabular-nums opacity-60">{data.length}</span></button>
-                {categories.map(([c, n]) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c} <span className="tabular-nums opacity-60">{n}</span></button>)}
-            </div>
+            <Chips label="ETF category" value={category} onValueChange={setCategory} allLabel={<>All <span className="tabular-nums opacity-70">{data.length}</span></>}
+                items={categories.map(([c, n]) => ({ value: c, label: c, count: n }))} />
             <Panel id="etf-list" title={`${rows.length} ETF${rows.length === 1 ? "" : "s"}`}
                 description={<>"vs NAV" is the price against the fund's last published net asset value; a gap of 1% or more is highlighted, since buying at a premium costs you that gap.{rows.length > 300 ? " Showing the first 300." : ""}</>}>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground text-left">
-                        <tr>
-                            <th className="px-4 py-2 font-medium">ETF</th><th className={th}>Price</th><th className={th}>Today</th>
-                            <th className={th} title="Price vs the fund's net asset value; negative is a discount">vs NAV</th>
-                            <th className={th}>Traded</th><th className={th}>1M</th><th className={th}>1Y</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                        {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-4 text-muted-foreground">No ETFs match.</td></tr>}
+                <Table label="ETFs">
+                    <THead><tr>
+                        <Th sticky>ETF</Th><Th numeric>Price</Th><Th numeric>Today</Th>
+                        <Th numeric><Tip label="Price vs the fund's net asset value; negative is a discount"><span className="underline decoration-dotted underline-offset-4">vs NAV</span></Tip></Th>
+                        <Th numeric>Traded</Th><Th numeric>1M</Th><Th numeric>1Y</Th>
+                    </tr></THead>
+                    <TBody>
+                        {rows.length === 0 && <tr><td colSpan={7}><EmptyState title="No ETFs match">Try another category or clear the search.</EmptyState></td></tr>}
                         {rows.slice(0, 300).map(e => (
-                            <tr key={e.symbol}>
-                                <td className="px-4 py-2">
+                            <Tr key={e.symbol}>
+                                <Td sticky>
                                     <span className="font-medium text-foreground">{e.symbol}</span>
-                                    <span className="ml-2 text-xs text-muted-foreground">{e.category}</span>
-                                    <div className="text-xs text-muted-foreground max-w-[360px] truncate">{e.underlying}</div>
-                                </td>
-                                <td className={td}>{e.price === null ? "—" : `₹${num(e.price)}`}</td>
-                                <td className={td}>{pct(e.change_pct)}</td>
-                                <td className={cn(td, e.premium_pct !== null && Math.abs(e.premium_pct) >= 1 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+                                    <Badge className="ml-2">{e.category}</Badge>
+                                    <div className="max-w-[360px] truncate text-xs text-muted-foreground">{e.underlying}</div>
+                                </Td>
+                                <Td numeric>{e.price === null ? "—" : `₹${num(e.price)}`}</Td>
+                                <Td numeric>{pct(e.change_pct)}</Td>
+                                <Td numeric className={e.premium_pct !== null && Math.abs(e.premium_pct) >= 1 ? "font-medium text-q-warning" : "text-muted-foreground"}>
                                     {e.premium_pct === null ? "—" : `${e.premium_pct > 0 ? "+" : ""}${e.premium_pct.toFixed(2)}%`}
-                                </td>
-                                <td className={cn(td, "text-muted-foreground")}>{crore(e.traded_value)}</td>
-                                <td className={td}>{pct(e.return_30d)}</td>
-                                <td className={td}>{pct(e.return_1y)}</td>
-                            </tr>
+                                </Td>
+                                <Td numeric className="text-muted-foreground">{crore(e.traded_value)}</Td>
+                                <Td numeric>{pct(e.return_30d)}</Td>
+                                <Td numeric>{pct(e.return_1y)}</Td>
+                            </Tr>
                         ))}
-                    </tbody>
-                </table>
-            </div>
+                    </TBody>
+                </Table>
             </Panel>
         </div>
     )
@@ -210,15 +193,10 @@ export default function IndicesEtfs() {
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
             <PageHeader title="Indices & ETFs" description="Every NSE index with its valuation and stocks, and every NSE-listed ETF. Updates every 2 minutes." />
-            <div className="flex gap-1 border-b border-border" role="tablist">
-                {(["indices", "etfs"] as const).map(t => (
-                    <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)}
-                        className={cn("px-4 py-2 text-sm font-semibold border-b-2", tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                        {t === "indices" ? "Indices" : "ETFs"}
-                    </button>
-                ))}
-            </div>
-            {tab === "indices" ? <Indices /> : <Etfs />}
+            <Tabs label="Indices and ETFs" value={tab} onValueChange={setTab} items={[{ value: "indices", label: "Indices" }, { value: "etfs", label: "ETFs" }]}>
+                <TabPanel value="indices"><Indices /></TabPanel>
+                <TabPanel value="etfs"><Etfs /></TabPanel>
+            </Tabs>
         </div>
     )
 }

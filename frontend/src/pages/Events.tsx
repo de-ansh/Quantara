@@ -4,10 +4,14 @@ import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
 import { useWatchlist } from "@/hooks/useWatchlist"
 import { cleanTickerDisplay } from "@/lib/currency"
-import { chipClass } from "@/lib/utils"
 import PageHeader from "@/components/PageHeader"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Segmented } from "@/components/ui/tabs"
 import IpoAnalysisPanel from "@/components/IpoAnalysisPanel"
 import DeclaredResults from "@/components/DeclaredResults"
 
@@ -20,7 +24,6 @@ const TABS = ["Upcoming results", "Declared results", "Corporate actions", "IPOs
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—")
 const Stock = ({ ticker }: { ticker: string }) => <Link to={`/research/${ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(ticker)}</Link>
 const Empty = ({ text }: { text: string }) => <PanelMessage>{text}</PanelMessage>
-const headCell = "px-4 py-2 text-left font-medium text-xs text-muted-foreground"
 const DESCRIPTION: Record<(typeof TABS)[number], string> = {
     "Upcoming results": "Board meetings to approve results, soonest first",
     "Declared results": "Quarterly results filed recently, with growth on last year",
@@ -48,86 +51,71 @@ export default function Events() {
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
             <PageHeader title="Events" description="Results dates, declared results, corporate actions and IPOs, from NSE." />
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Event type">
-                    {TABS.map(t => (
-                        <button key={t} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}
-                            className={chipClass(t === tab)}>
-                            {t}
-                        </button>
-                    ))}
-                </div>
-                {tab !== "IPOs" && (
-                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} className="accent-primary" /> Watchlist only
-                    </label>
-                )}
+                <Segmented label="Event type" value={tab} onValueChange={setTab} items={TABS.map(t => ({ value: t, label: t }))} className="flex-wrap" />
+                {tab !== "IPOs" && <Checkbox checked={mineOnly} onCheckedChange={setMineOnly} label="Watchlist only" />}
             </div>
             {isLoading && <Panel id="events" title={tab}><PanelSkeleton rows={6} /></Panel>}
             {isError && !data && (
                 <Panel id="events" title={tab}>
-                    <div role="alert" className="p-4 space-y-3 text-sm">
-                        <p className="text-q-risk-high">Couldn't load events.</p>
-                        <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
-                    </div>
+                    <div className="p-4"><Notice tone="error" title="Couldn't load events" action={<Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>} /></div>
                 </Panel>
             )}
             {data && (
                 <Panel id="events" title={tab} description={DESCRIPTION[tab]}>
-                <div className="overflow-x-auto">
+                <div>
                     {tab === "Declared results" && <DeclaredResults only={mineOnly ? watched : null} />}
                     {tab === "Upcoming results" && (data.earnings === null ? <Empty text={UNAVAILABLE} /> : earnings.length === 0 ? <Empty text="No upcoming results." /> : (
-                        <table className="w-full text-sm">
-                            <thead><tr><th scope="col" className={headCell}>Date</th><th scope="col" className={headCell}>Stock</th><th scope="col" className={headCell}>Company</th></tr></thead>
-                            <tbody>{earnings.map(e => (
-                                <tr key={`${e.ticker}${e.date}`} className="border-t border-border">
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(e.date)}</td>
-                                    <td className="px-4 py-2"><Stock ticker={e.ticker} /></td>
-                                    <td className="px-4 py-2 text-muted-foreground">{e.company}</td>
-                                </tr>
-                            ))}</tbody>
-                        </table>
+                        <Table>
+                            <THead><tr><Th>Date</Th><Th>Stock</Th><Th>Company</Th></tr></THead>
+                            <TBody>{earnings.map(e => (
+                                <Tr key={`${e.ticker}${e.date}`}>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{day(e.date)}</Td>
+                                    <Td><Stock ticker={e.ticker} /></Td>
+                                    <Td className="text-muted-foreground">{e.company}</Td>
+                                </Tr>
+                            ))}</TBody>
+                        </Table>
                     ))}
                     {tab === "Corporate actions" && (data.corporate_actions === null ? <Empty text={UNAVAILABLE} /> : actions.length === 0 ? <Empty text="No upcoming corporate actions." /> : (
-                        <table className="w-full text-sm">
-                            <thead><tr><th scope="col" className={headCell}>Ex-date</th><th scope="col" className={headCell}>Stock</th><th scope="col" className={headCell}>Type</th><th scope="col" className={headCell}>Details</th></tr></thead>
-                            <tbody>{actions.map((a, i) => (
-                                <tr key={`${a.ticker}${i}`} className="border-t border-border">
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(a.ex_date)}</td>
-                                    <td className="px-4 py-2"><Stock ticker={a.ticker} /></td>
-                                    <td className="px-4 py-2 text-foreground">{a.kind}</td>
-                                    <td className="px-4 py-2 text-muted-foreground">{a.subject}</td>
-                                </tr>
-                            ))}</tbody>
-                        </table>
+                        <Table>
+                            <THead><tr><Th>Ex-date</Th><Th>Stock</Th><Th>Type</Th><Th>Details</Th></tr></THead>
+                            <TBody>{actions.map((a, i) => (
+                                <Tr key={`${a.ticker}${i}`}>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{day(a.ex_date)}</Td>
+                                    <Td><Stock ticker={a.ticker} /></Td>
+                                    <Td><Badge>{a.kind}</Badge></Td>
+                                    <Td className="text-muted-foreground">{a.subject}</Td>
+                                </Tr>
+                            ))}</TBody>
+                        </Table>
                     ))}
                     {tab === "IPOs" && (data.ipos === null ? <Empty text={UNAVAILABLE} /> : data.ipos.length === 0 ? <Empty text="No IPOs to show." /> : (
-                        <table className="w-full text-sm">
-                            <thead><tr><th scope="col" className={headCell}>Company</th><th scope="col" className={headCell}>Status</th><th scope="col" className={headCell}>Open</th><th scope="col" className={headCell}>Close</th><th scope="col" className={headCell}>Listed</th><th scope="col" className={headCell}>Price</th><th scope="col" className={headCell}>Segment</th><th scope="col" className={headCell}><span className="sr-only">Analysis</span></th></tr></thead>
-                            <tbody>{data.ipos.map((o, i) => {
+                        <Table>
+                            <THead><tr><Th>Company</Th><Th>Status</Th><Th>Open</Th><Th>Close</Th><Th>Listed</Th><Th>Price</Th><Th>Segment</Th><Th><span className="sr-only">Analysis</span></Th></tr></THead>
+                            <TBody>{data.ipos.map((o, i) => {
                                 const key = `${o.symbol}${i}`
                                 const series = (o.segment ?? "").toUpperCase().includes("SME") ? "SME" : "EQ"
                                 return (<Fragment key={key}>
-                                <tr className="border-t border-border">
-                                    <td className="px-4 py-2 text-foreground">{o.company}</td>
-                                    <td className="px-4 py-2 text-muted-foreground">{o.status}{o.subscribed_times !== null && ` (${o.subscribed_times}x)`}</td>
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(o.start_date)}</td>
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(o.end_date)}</td>
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{day(o.listing_date)}</td>
-                                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{o.price ?? "—"}</td>
-                                    <td className="px-4 py-2 text-muted-foreground">{o.segment ?? "—"}</td>
-                                    <td className="px-4 py-2">{o.symbol && (
-                                        <button type="button" aria-expanded={openIpo === key} onClick={() => setOpenIpo(openIpo === key ? null : key)}
-                                            className="whitespace-nowrap rounded-md border border-primary/50 px-2 py-1 text-xs text-primary hover:bg-primary/10">
+                                <Tr>
+                                    <Td className="text-foreground">{o.company}</Td>
+                                    <Td className="text-muted-foreground">{o.status}{o.subscribed_times !== null && ` (${o.subscribed_times}x)`}</Td>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{day(o.start_date)}</Td>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{day(o.end_date)}</Td>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{day(o.listing_date)}</Td>
+                                    <Td className="whitespace-nowrap text-muted-foreground">{o.price ?? "—"}</Td>
+                                    <Td className="text-muted-foreground">{o.segment ?? "—"}</Td>
+                                    <Td>{o.symbol && (
+                                        <Button variant="outline" size="xs" aria-expanded={openIpo === key} onClick={() => setOpenIpo(openIpo === key ? null : key)}>
                                             {openIpo === key ? "Hide" : "Analyze"}
-                                        </button>
-                                    )}</td>
-                                </tr>
+                                        </Button>
+                                    )}</Td>
+                                </Tr>
                                 {openIpo === key && o.symbol && (
                                     <tr className="bg-background/40"><td colSpan={8} className="p-4"><IpoAnalysisPanel symbol={o.symbol} series={series} /></td></tr>
                                 )}
                                 </Fragment>)
-                            })}</tbody>
-                        </table>
+                            })}</TBody>
+                        </Table>
                     ))}
                 </div>
                 </Panel>

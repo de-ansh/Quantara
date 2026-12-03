@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom"
-import DayChange from "@/components/DayChange"
+import { Star } from "lucide-react"
 import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import { Button } from "@/components/ui/button"
+import { Change } from "@/components/ui/data"
+import { EmptyState } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { useWatchlist } from "@/hooks/useWatchlist"
 import { riskWord } from "@/components/dashboard/riskWord"
 
@@ -9,35 +13,26 @@ export default function WatchlistPanel() {
     const { data: items = [], isLoading, isError } = useWatchlist()
     return (
         <Panel id="watchlist" title="Watchlist" description="Stocks you've starred"
-            action={<Link to="/explorer" className="text-xs font-medium text-primary hover:underline">Find stocks</Link>}>
+            action={<Button asChild variant="link" size="xs"><Link to="/explorer">Find stocks</Link></Button>}>
             {isLoading ? <PanelSkeleton /> : isError ? <PanelMessage alert>Couldn't load your watchlist.</PanelMessage> : items.length === 0 ? (
-                <PanelMessage>Star a stock on its page or in Find stocks to follow it here.</PanelMessage>
+                <EmptyState icon={Star} title="Nothing starred yet">Star a stock on its page or in Find stocks to follow it here.</EmptyState>
             ) : (
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="text-xs text-muted-foreground text-left">
-                            <th scope="col" className="px-4 py-2 font-medium">Stock</th>
-                            <th scope="col" className="px-2 py-2 font-medium text-right">Price</th>
-                            <th scope="col" className="px-2 py-2 font-medium text-right">Today</th>
-                            <th scope="col" className="px-4 py-2 font-medium text-right">Risk</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
+                <Table>
+                    <THead><tr><Th>Stock</Th><Th numeric>Price</Th><Th numeric>Today</Th><Th numeric>Risk</Th></tr></THead>
+                    <TBody>
                         {items.map(w => (
-                            <tr key={w.ticker} className="hover:bg-muted/40">
-                                <th scope="row" className="px-4 py-2 text-left font-normal">
+                            <Tr key={w.ticker}>
+                                <Td>
                                     <Link to={`/research/${w.ticker}`} className="font-medium text-foreground hover:text-primary">{w.ticker}</Link>
-                                    <span className="block text-xs text-muted-foreground truncate max-w-[16rem]">{w.name}</span>
-                                </th>
-                                <td className="px-2 py-2 text-right tabular-nums">{w.price}</td>
-                                <td className="px-2 py-2 text-right"><DayChange pct={w.change_pct} className="text-xs" /></td>
-                                <td className="px-4 py-2 text-right text-xs">
-                                    {riskWord(w.risk)}{w.risk !== null && <span className="text-muted-foreground"> · {Math.round(w.risk)}</span>}
-                                </td>
-                            </tr>
+                                    <span className="block max-w-[16rem] truncate text-xs text-muted-foreground">{w.name}</span>
+                                </Td>
+                                <Td numeric>{w.price}</Td>
+                                <Td numeric className="text-xs">{w.change_pct != null && <Change value={w.change_pct} />}</Td>
+                                <Td numeric className="text-xs">{riskWord(w.risk)}{w.risk !== null && <span className="text-muted-foreground"> · {Math.round(w.risk)}</span>}</Td>
+                            </Tr>
                         ))}
-                    </tbody>
-                </table>
+                    </TBody>
+                </Table>
             )}
         </Panel>
     )

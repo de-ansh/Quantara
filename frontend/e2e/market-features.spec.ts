@@ -28,7 +28,7 @@ test('markets shows live sections and says when a feed is down', async ({ page }
   await page.goto('/markets');
   await expect(page.getByText('25,044.65')).toBeVisible();
   await expect(page.getByText('231 up')).toBeVisible();
-  await expect(page.getByText('Institutional flows unavailable from NSE right now.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Some NSE data is unavailable right now' })).toContainText('Institutional flows will be back');
   await expect(page.getByRole('link', { name: 'TCS', exact: true })).toHaveAttribute('href', '/research/TCS.NS');
   await page.getByText('Defence').click();
   await expect(page.getByRole('link', { name: 'HAL', exact: true })).toBeVisible();
