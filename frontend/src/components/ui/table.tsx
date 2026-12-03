@@ -49,6 +49,8 @@ export function Th({ className, align = "left", numeric, sticky, sort, onSort, c
     )
 }
 
-export function Td({ className, align = "left", numeric, sticky, ...props }: React.TdHTMLAttributes<HTMLTableCellElement> & { align?: Align; numeric?: boolean; sticky?: boolean }) {
-    return <td className={cn("px-3 py-2.5 align-middle first:pl-4 last:pr-4", ALIGN[numeric ? "right" : align], numeric && "whitespace-nowrap tabular-nums", sticky && STICKY, className)} {...props} />
+/** A cell. `rowHeader` makes it the row's header (<th scope="row">), so screen readers announce it with each value. */
+export function Td({ className, align = "left", numeric, sticky, rowHeader, ...props }: React.TdHTMLAttributes<HTMLTableCellElement> & { align?: Align; numeric?: boolean; sticky?: boolean; rowHeader?: boolean }) {
+    const cls = cn("px-3 py-2.5 align-middle first:pl-4 last:pr-4", ALIGN[numeric ? "right" : align], numeric && "whitespace-nowrap tabular-nums", sticky && STICKY, rowHeader && "font-normal", className)
+    return rowHeader ? <th scope="row" className={cls} {...props} /> : <td className={cls} {...props} />
 }

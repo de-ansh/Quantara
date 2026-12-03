@@ -1,5 +1,7 @@
 import { Sparkles } from "lucide-react"
-import Panel, { PanelMessage } from "@/components/Panel"
+import Panel from "@/components/Panel"
+import { Notice } from "@/components/ui/feedback"
+import { Button } from "@/components/ui/button"
 import { useWrittenPlan } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
@@ -11,11 +13,10 @@ export default function WrittenPlan() {
     const plan = run.data
     return (
         <Panel id="cover-written" title="Your plan, written out" description="The AI writes it from the figures above; it doesn't add any of its own."
-            action={!plan && <button type="button" onClick={() => run.mutate()} disabled={run.isPending}
-                className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50">
-                <Sparkles className="size-4 text-primary" aria-hidden="true" />{run.isPending ? "Writing…" : "Write my plan"}</button>}>
-            {run.isError ? <PanelMessage alert>Couldn't write it right now; try again in a minute.</PanelMessage>
-                : !plan ? <PanelMessage>Where you stand, what to do in order, and what to watch out for.</PanelMessage> : (
+            action={!plan && <Button variant="outline" size="sm" loading={run.isPending} onClick={() => run.mutate()}>
+                {!run.isPending && <Sparkles className="text-primary" aria-hidden="true" />}{run.isPending ? "Writing…" : "Write my plan"}</Button>}>
+            {run.isError ? <div className="px-4 pb-4"><Notice tone="error">Couldn't write it right now; try again in a minute.</Notice></div>
+                : !plan ? <p className="px-4 pb-4 text-sm text-muted-foreground">Where you stand, what to do in order, and what to watch out for.</p> : (
                     <div className="space-y-4 px-4 pb-4 text-sm" aria-live="polite">
                         <p className="text-foreground">{plan.summary}</p>
                         <ol className="space-y-3">

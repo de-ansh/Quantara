@@ -1,6 +1,10 @@
 import { useState } from "react"
 import { CheckCircle2 } from "lucide-react"
 import Panel from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { lakhs, type PlanOption, type PlanOptions as Options } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
@@ -13,7 +17,7 @@ function Option({ o, picked, onPick }: { o: PlanOption; picked: boolean; onPick:
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">{o.name}
-                        {o.recommended && <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground"><CheckCircle2 className="size-3" aria-hidden="true" />Recommended</span>}
+                        {o.recommended && <Badge variant="info"><CheckCircle2 className="size-3" aria-hidden="true" />Recommended</Badge>}
                     </p>
                     <p className="text-xs text-muted-foreground">{o.structure}{o.note ? ` · ${o.note}` : ""}</p>
                 </div>
@@ -23,10 +27,8 @@ function Option({ o, picked, onPick }: { o: PlanOption; picked: boolean; onPick:
                 </p>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
-                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-primary hover:underline">{open ? "Hide details" : "Details"}</button>
-                <label className="flex items-center gap-1.5 text-muted-foreground">
-                    <input type="checkbox" checked={picked} onChange={e => onPick(e.target.checked)} className="size-3.5 accent-primary" />Compare
-                </label>
+                <Button variant="link" size="xs" className="px-0" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</Button>
+                <Checkbox checked={picked} onCheckedChange={onPick} label="Compare" className="text-xs text-muted-foreground" />
             </div>
             {open && (
                 <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
@@ -54,20 +56,18 @@ function Compare({ options, onClear }: { options: PlanOption[]; onClear: () => v
     ]
     return (
         <Panel id="plan-compare" title="Compare" description={`${best.name} states its benefits and exclusions most plainly of these (clarity ${best.clarity_score}/100).`}
-            action={<button type="button" onClick={onClear} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">Clear</button>}>
-            <div className="overflow-x-auto px-4 pb-4">
-                <table className="w-full min-w-[560px] text-xs">
-                    <thead><tr><th scope="col" className="w-28"><span className="sr-only">Plan</span></th>{options.map(o => <th key={o.id} scope="col" className="py-1 pr-3 text-left text-sm font-medium text-foreground">{o.name}</th>)}</tr></thead>
-                    <tbody className="divide-y divide-border">
-                        {rows.map(([label, cell]) => (
-                            <tr key={label} className="align-top">
-                                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-muted-foreground">{label}</th>
-                                {options.map(o => <td key={o.id} className="py-1.5 pr-3 text-foreground">{cell(o)}</td>)}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            action={<Button variant="outline" size="sm" onClick={onClear}>Clear</Button>}>
+            <Table className="min-w-[560px] text-xs">
+                <THead><tr><Th sticky className="w-28"><span className="sr-only">Plan</span></Th>{options.map(o => <Th key={o.id} className="text-sm text-foreground">{o.name}</Th>)}</tr></THead>
+                <TBody>
+                    {rows.map(([label, cell]) => (
+                        <Tr key={label}>
+                            <Td sticky rowHeader className="align-top font-medium text-muted-foreground">{label}</Td>
+                            {options.map(o => <Td key={o.id} className="align-top text-foreground">{cell(o)}</Td>)}
+                        </Tr>
+                    ))}
+                </TBody>
+            </Table>
         </Panel>
     )
 }

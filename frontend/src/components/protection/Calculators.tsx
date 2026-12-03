@@ -1,21 +1,22 @@
 import { useState, type ReactNode } from "react"
 import Panel from "@/components/Panel"
+import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Field, Input } from "@/components/ui/field"
+import { Select } from "@/components/ui/select"
 import { Sparkles } from "lucide-react"
 import { CITY_TIERS, lakhs, useCalculator, useExplain, type ProtectionProfile } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
-const INPUT = "h-9 w-full px-3 bg-background border border-border rounded-md text-sm font-normal tabular-nums outline-none focus:border-primary"
 type Values = Record<string, number | string | boolean>
 
-function Field({ label, name, v, set, hint, options }: { label: string; name: string; v: Values; set: (n: string, x: number | string) => void; hint?: string; options?: readonly (string | [string, string])[] }) {
+function CalcField({ label, name, v, set, hint, options }: { label: string; name: string; v: Values; set: (n: string, x: number | string) => void; hint?: string; options?: readonly (string | [string, string])[] }) {
     return (
-        <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
-            <span>{label}{hint && <span className="ml-1.5 font-normal text-muted-foreground">{hint}</span>}</span>
+        <Field label={label} hint={hint}>
             {options
-                ? <select value={String(v[name])} onChange={e => set(name, e.target.value)} className={INPUT}>
-                    {options.map(o => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o}>{o}</option>))}</select>
-                : <input type="number" inputMode="decimal" min={0} step="any" value={String(v[name] ?? "")} onChange={e => set(name, Number(e.target.value))} className={INPUT} />}
-        </label>
+                ? <Select value={String(v[name])} onValueChange={x => set(name, x)} options={options.map(o => (Array.isArray(o) ? { value: o[0], label: o[1] } : { value: o, label: o }))} />
+                : <Input type="number" inputMode="decimal" min={0} step="any" value={String(v[name] ?? "")} onChange={e => set(name, Number(e.target.value))} />}
+        </Field>
     )
 }
 
@@ -43,15 +44,14 @@ function Calculator<T>({ id, title, description, kind, start, fields, body, resu
         <Panel id={id} title={title} description={description}>
             <form className="space-y-3 px-4 pb-4" onSubmit={e => { e.preventDefault(); explain.reset(); run.mutate(sent) }}>
                 <div className="grid gap-3 sm:grid-cols-3">{fields(v, set)}</div>
-                <button type="submit" disabled={run.isPending} className="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">Work it out</button>
-                {run.isError && <p role="alert" className="text-sm text-q-risk-high">Check the numbers: some are missing or out of range.</p>}
+                <Button type="submit" variant="outline" loading={run.isPending}>Work it out</Button>
+                {run.isError && <Notice tone="error">Check the numbers: some are missing or out of range.</Notice>}
                 {run.data && result(run.data)}
                 {run.data && !explain.data && (
-                    <button type="button" disabled={explain.isPending} onClick={() => explain.mutate({ calculator: kind, inputs: sent, result: run.data as Record<string, unknown> })}
-                        className="flex items-center gap-1.5 text-sm text-primary hover:underline disabled:opacity-50">
-                        <Sparkles className="size-4" aria-hidden="true" />{explain.isPending ? "Explaining…" : "Explain this result"}</button>
+                    <Button variant="link" size="sm" className="px-0" loading={explain.isPending} onClick={() => explain.mutate({ calculator: kind, inputs: sent, result: run.data as Record<string, unknown> })}>
+                        {!explain.isPending && <Sparkles aria-hidden="true" />}{explain.isPending ? "Explaining…" : "Explain this result"}</Button>
                 )}
-                {explain.isError && <p role="alert" className="text-sm text-q-risk-high">Couldn't explain it right now.</p>}
+                {explain.isError && <Notice tone="error">Couldn't explain it right now.</Notice>}
                 {explain.data && (
                     <div className="space-y-2 text-sm" aria-live="polite">
                         <p className="text-foreground">{explain.data.summary}</p>
@@ -79,12 +79,12 @@ export default function Calculators({ profile }: { profile: ProtectionProfile | 
                 description="Human life value: what your income is worth to your family until you stop working, after a working partner's take-home."
                 start={{ income: p?.income || 1200000, years: Math.max(1, 60 - age), inflation: 6, existing_cover: p?.existing_life_cover ?? 0, spouse_income: p?.spouse_income ?? 0, monthly_expenses: p?.monthly_expenses ?? 0 }}
                 fields={(v, set) => <>
-                    <Field label="Your income" hint="a year" name="income" v={v} set={set} />
-                    <Field label="Years to replace" name="years" v={v} set={set} />
-                    <Field label="Income growth" hint="% a year" name="inflation" v={v} set={set} />
-                    <Field label="Term cover you hold" name="existing_cover" v={v} set={set} />
-                    <Field label="Partner's income" hint="a year" name="spouse_income" v={v} set={set} />
-                    <Field label="Household expenses" hint="a month" name="monthly_expenses" v={v} set={set} />
+                    <CalcField label="Your income" hint="a year" name="income" v={v} set={set} />
+                    <CalcField label="Years to replace" name="years" v={v} set={set} />
+                    <CalcField label="Income growth" hint="% a year" name="inflation" v={v} set={set} />
+                    <CalcField label="Term cover you hold" name="existing_cover" v={v} set={set} />
+                    <CalcField label="Partner's income" hint="a year" name="spouse_income" v={v} set={set} />
+                    <CalcField label="Household expenses" hint="a month" name="monthly_expenses" v={v} set={set} />
                 </>}
                 result={r => <Result rows={[["Cover needed", lakhs(r.recommended_cover)], ["Gap", lakhs(r.coverage_gap)], ["Your income then", lakhs(r.inflation_adjusted_target)]]}
                     tone={r.coverage_gap > 0 ? "bad" : "good"} note={r.coverage_gap > 0 ? `About ${lakhs(r.coverage_gap)} more term cover would replace it.` : "What you hold covers it."} />} />
@@ -95,14 +95,14 @@ export default function Calculators({ profile }: { profile: ProtectionProfile | 
                     employer_cover: 0, existing_cover: p?.existing_health_cover ?? 0, eldest_age: age, Tobacco: "no", "Chronic Condition": "no", Maternity: "no" }}
                 body={v => ({ adults: v.adults, children: v.children, city_tier: v.city_tier, employer_cover: v.employer_cover, existing_cover: v.existing_cover, eldest_age: v.eldest_age, risks: risks(v) })}
                 fields={(v, set) => <>
-                    <Field label="Adults" name="adults" v={v} set={set} />
-                    <Field label="Children" name="children" v={v} set={set} />
-                    <Field label="City" name="city_tier" v={v} set={set} options={CITY_TIERS} />
-                    <Field label="Eldest member's age" name="eldest_age" v={v} set={set} />
-                    <Field label="Your own health cover" name="existing_cover" v={v} set={set} />
-                    <Field label="Employer health cover" name="employer_cover" v={v} set={set} />
+                    <CalcField label="Adults" name="adults" v={v} set={set} />
+                    <CalcField label="Children" name="children" v={v} set={set} />
+                    <CalcField label="City" name="city_tier" v={v} set={set} options={CITY_TIERS} />
+                    <CalcField label="Eldest member's age" name="eldest_age" v={v} set={set} />
+                    <CalcField label="Your own health cover" name="existing_cover" v={v} set={set} />
+                    <CalcField label="Employer health cover" name="employer_cover" v={v} set={set} />
                     {(["Tobacco", "Chronic Condition", "Maternity"] as const).map(r =>
-                        <Field key={r} label={r === "Chronic Condition" ? "Long-term condition?" : r === "Maternity" ? "Planning a baby?" : "Tobacco?"} name={r} v={v} set={set} options={[["no", "No"], ["yes", "Yes"]]} />)}
+                        <CalcField key={r} label={r === "Chronic Condition" ? "Long-term condition?" : r === "Maternity" ? "Planning a baby?" : "Tobacco?"} name={r} v={v} set={set} options={[["no", "No"], ["yes", "Yes"]]} />)}
                 </>}
                 result={r => <Result rows={[["Cover needed", lakhs(r.recommended_cover)], ["Base policy", lakhs(r.base_policy)], ["Super top-up", lakhs(r.super_top_up)],
                     ["Still to buy", lakhs(r.personal_cover_needed)], ["About a year", lakhs(r.estimated_annual_premium)], ["You have", `${r.adequacy_score}%`]]}
@@ -112,14 +112,14 @@ export default function Calculators({ profile }: { profile: ProtectionProfile | 
                 description="What a death, serious illness or disability would cost the household, how much of it your cover absorbs, and how long the payout lasts."
                 start={{ scenario: "illness", cost: 1000000, years: 2, inflation: 6, existing_cover: p?.existing_health_cover ?? 0, age, income: p?.income ?? 0, monthly_expenses: p?.monthly_expenses ?? 0 }}
                 fields={(v, set) => <>
-                    <Field label="If" name="scenario" v={v} set={set} options={[["death", "I die"], ["illness", "I fall seriously ill"], ["disability", "I'm disabled"]]} />
-                    <Field label={v.scenario === "death" ? "Final costs" : "Treatment cost"} hint="today" name="cost" v={v} set={set} />
-                    <Field label="Recovery" hint="years" name="years" v={v} set={set} />
-                    <Field label="Cover that would pay" name="existing_cover" v={v} set={set} />
-                    <Field label="Your age" name="age" v={v} set={set} />
-                    <Field label="Your income" hint="a year" name="income" v={v} set={set} />
-                    <Field label="Household expenses" hint="a month" name="monthly_expenses" v={v} set={set} />
-                    <Field label="Inflation" hint="%" name="inflation" v={v} set={set} />
+                    <CalcField label="If" name="scenario" v={v} set={set} options={[["death", "I die"], ["illness", "I fall seriously ill"], ["disability", "I'm disabled"]]} />
+                    <CalcField label={v.scenario === "death" ? "Final costs" : "Treatment cost"} hint="today" name="cost" v={v} set={set} />
+                    <CalcField label="Recovery" hint="years" name="years" v={v} set={set} />
+                    <CalcField label="Cover that would pay" name="existing_cover" v={v} set={set} />
+                    <CalcField label="Your age" name="age" v={v} set={set} />
+                    <CalcField label="Your income" hint="a year" name="income" v={v} set={set} />
+                    <CalcField label="Household expenses" hint="a month" name="monthly_expenses" v={v} set={set} />
+                    <CalcField label="Inflation" hint="%" name="inflation" v={v} set={set} />
                 </>}
                 result={r => <Result rows={[["Total cost", lakhs(r.total_financial_impact)], ["Treatment", lakhs(r.treatment_cost_total)], ["Income lost", lakhs(r.earning_capacity_loss)],
                     ["Shortfall", lakhs(r.shortfall_amount)], ["Cover absorbs", `${r.adequacy_index}%`], ["Payout lasts", `${r.years_funded} years`]]}

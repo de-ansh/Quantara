@@ -1,7 +1,10 @@
 import { useState } from "react"
-import { Upload } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
 import Panel from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
+import { FileButton } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import apiClient, { apiErrorDetail } from "@/lib/api"
 import { fileAsCsv } from "@/lib/holdingsCsv"
 import { parseTradebookCsv, type TradeRow } from "@/lib/tradebookCsv"
@@ -25,8 +28,6 @@ interface Plan {
 
 const inr = (n: number) => `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n)).toLocaleString("en-IN")}`
 const ticker = (s: string) => s.replace(/\.(NS|BO)$/, "")
-const th = "px-3 py-2 text-left text-xs font-medium text-muted-foreground"
-const td = "px-3 py-2 tabular-nums"
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
@@ -77,17 +78,10 @@ export default function TaxHarvest() {
             <PageHeader title="Tax harvesting"
                 description="Upload your tradebook (in Zerodha: Console, then Reports, then Tradebook, equity segment, downloaded as Excel or CSV). Pick files covering every buy of the shares you still hold. Trades are used for this answer only and aren't saved." />
 
-            <label className="inline-flex w-fit items-center gap-2 rounded-md border border-primary text-primary px-4 py-2 text-sm font-medium cursor-pointer hover:bg-primary/10 focus-within:ring-2 focus-within:ring-primary">
-                <Upload className="size-4" /> {busy ? "Working…" : "Choose tradebook files"}
-                <input type="file" accept=".csv,.xlsx,.xls,text/csv" multiple className="sr-only" aria-label="Tradebook CSV files" disabled={busy}
-                    onChange={e => {
-                        const files = e.target.files
-                        if (files?.length) void load(files)
-                        e.target.value = ""
-                    }} />
-            </label>
+            <FileButton variant="default" size="default" accept=".csv,.xlsx,.xls,text/csv" multiple inputLabel="Tradebook CSV files"
+                label={busy ? "Working…" : "Choose tradebook files"} loading={busy} onFiles={files => void load(files)} />
 
-            {error && <p role="alert" className="text-sm text-q-risk-high">{error}</p>}
+            {error && <Notice tone="error" className="max-w-3xl">{error}</Notice>}
 
             {plan && (
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 max-w-6xl">
@@ -109,10 +103,10 @@ export default function TaxHarvest() {
                                     gains tax-free. Your cost rises by that much, so you pay up to <b>{inr(plan.tax_free_future_saving)}</b> less
                                     tax when you finally sell.
                                 </p>
-                                <table className="w-full"><thead><tr><th className={th}>Stock</th><th className={th}>Bought</th><th className={th}>Sell</th><th className={th}>Gain</th></tr></thead>
-                                    <tbody>{plan.tax_free_harvest.map(x => (
-                                        <tr key={x.symbol + x.bought} className="border-t border-q-border"><td className={td}>{ticker(x.symbol)}</td><td className={td}>{x.bought}</td><td className={td}>{x.quantity}</td><td className={td}>{inr(x.gain)}</td></tr>
-                                    ))}</tbody></table>
+                                <Table className="-mx-4 w-[calc(100%+2rem)]"><THead><tr><Th>Stock</Th><Th>Bought</Th><Th numeric>Sell</Th><Th numeric>Gain</Th></tr></THead>
+                                    <TBody>{plan.tax_free_harvest.map(x => (
+                                        <Tr key={x.symbol + x.bought}><Td rowHeader>{ticker(x.symbol)}</Td><Td className="tabular-nums">{x.bought}</Td><Td numeric>{x.quantity}</Td><Td numeric>{inr(x.gain)}</Td></Tr>
+                                    ))}</TBody></Table>
                                 <p className="text-xs text-muted-foreground">Sell by the last trading days of March so it settles in this financial year. The bought-back shares start a new 12-month clock.</p>
                             </>
                         ) : <p className="text-muted-foreground">{plan.exemption_left > 0 ? "No holding has a long-term gain to book." : "This year's allowance is already used."}</p>}
@@ -126,10 +120,10 @@ export default function TaxHarvest() {
                                         ? <>Selling these losing lots would cut this year's tax by <b>{inr(plan.loss_harvest_saving)}</b>.</>
                                         : <>These lots are at a loss, but there's no taxable gain this year for them to offset. A loss you book can be carried forward 8 years if you file your return on time.</>}
                                 </p>
-                                <table className="w-full"><thead><tr><th className={th}>Stock</th><th className={th}>Bought</th><th className={th}>Shares</th><th className={th}>Loss</th><th className={th}>Term</th></tr></thead>
-                                    <tbody>{plan.loss_harvest.map(x => (
-                                        <tr key={x.symbol + x.bought} className="border-t border-q-border"><td className={td}>{ticker(x.symbol)}</td><td className={td}>{x.bought}</td><td className={td}>{x.quantity}</td><td className={td}>{inr(x.loss)}</td><td className={td}>{x.long_term ? "Long" : "Short"}</td></tr>
-                                    ))}</tbody></table>
+                                <Table className="-mx-4 w-[calc(100%+2rem)]"><THead><tr><Th>Stock</Th><Th>Bought</Th><Th numeric>Shares</Th><Th numeric>Loss</Th><Th>Term</Th></tr></THead>
+                                    <TBody>{plan.loss_harvest.map(x => (
+                                        <Tr key={x.symbol + x.bought}><Td rowHeader>{ticker(x.symbol)}</Td><Td className="tabular-nums">{x.bought}</Td><Td numeric>{x.quantity}</Td><Td numeric>{inr(x.loss)}</Td><Td><Badge variant={x.long_term ? "neutral" : "info"}>{x.long_term ? "Long" : "Short"}</Badge></Td></Tr>
+                                    ))}</TBody></Table>
                                 <p className="text-xs text-muted-foreground">Short-term losses offset any gain; long-term losses offset only long-term gains.</p>
                             </>
                         ) : <p className="text-muted-foreground">No holding is at a loss.</p>}
@@ -137,10 +131,10 @@ export default function TaxHarvest() {
 
                     <Section title="3. Wait before selling these">
                         {plan.turning_long_term.length ? (
-                            <table className="w-full"><thead><tr><th className={th}>Stock</th><th className={th}>Long-term from</th><th className={th}>Gain</th><th className={th}>Tax if sold now</th></tr></thead>
-                                <tbody>{plan.turning_long_term.map(x => (
-                                    <tr key={x.symbol + x.bought} className="border-t border-q-border"><td className={td}>{ticker(x.symbol)}</td><td className={td}>{x.long_term_from}</td><td className={td}>{inr(x.gain)}</td><td className={td}>{inr(x.tax_if_sold_now)}</td></tr>
-                                ))}</tbody></table>
+                            <Table className="-mx-4 w-[calc(100%+2rem)]"><THead><tr><Th>Stock</Th><Th>Long-term from</Th><Th numeric>Gain</Th><Th numeric>Tax if sold now</Th></tr></THead>
+                                <TBody>{plan.turning_long_term.map(x => (
+                                    <Tr key={x.symbol + x.bought}><Td rowHeader>{ticker(x.symbol)}</Td><Td className="tabular-nums">{x.long_term_from}</Td><Td numeric>{inr(x.gain)}</Td><Td numeric>{inr(x.tax_if_sold_now)}</Td></Tr>
+                                ))}</TBody></Table>
                         ) : <p className="text-muted-foreground">Nothing with a gain turns long-term in the next 30 days.</p>}
                         <p className="text-xs text-muted-foreground">Held more than 12 months, a gain is taxed at 12.5% above the allowance instead of 20%.</p>
                     </Section>
@@ -148,10 +142,10 @@ export default function TaxHarvest() {
             )}
 
             {plan && (plan.warnings.length > 0 || plan.no_price.length > 0) && (
-                <div role="note" className="max-w-6xl rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1">
+                <Notice tone="warning" role="note" className="max-w-6xl">
                     {plan.warnings.map(w => <p key={w}>{w}</p>)}
                     {plan.no_price.length > 0 && <p>No current price for {plan.no_price.map(ticker).join(", ")}, so they're left out.</p>}
-                </div>
+                </Notice>
             )}
             {skipped.length > 0 && (
                 <details className="max-w-6xl text-xs text-muted-foreground">

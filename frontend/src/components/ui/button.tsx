@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Loader2 } from "lucide-react"
+import { Loader2, Upload } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 /** The one button. Variants: default (the page's main action), secondary/outline (everything else), ghost (toolbars),
@@ -58,5 +58,21 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = "Button"
 
+/** A button that opens the file picker. The input stays real (sr-only) so it is focusable and labelled;
+ *  it is cleared after each pick, so choosing the same file again still fires. */
+function FileButton({ onFiles, accept, multiple, label, inputLabel, loading, disabled, variant = "outline", size = "sm", className }: {
+    onFiles: (files: FileList) => void; accept?: string; multiple?: boolean; label: React.ReactNode; inputLabel: string
+    loading?: boolean; disabled?: boolean; variant?: ButtonProps["variant"]; size?: ButtonProps["size"]; className?: string
+}) {
+    const off = disabled || loading
+    return (
+        <label className={cn(buttonVariants({ variant, size }), "cursor-pointer focus-within:ring-2 focus-within:ring-ring", off && "pointer-events-none opacity-60", className)}>
+            {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}{label}
+            <input type="file" accept={accept} multiple={multiple} className="sr-only" aria-label={inputLabel} disabled={off}
+                onChange={e => { const files = e.target.files; if (files?.length) onFiles(files); e.target.value = "" }} />
+        </label>
+    )
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
-export { Button, buttonVariants }
+export { Button, buttonVariants, FileButton }

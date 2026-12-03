@@ -2,8 +2,12 @@ import { useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
 import { AlertTriangle, CheckCircle2 } from "lucide-react"
 import AdviceNotice from "@/components/AdviceNotice"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Field, InputGroup } from "@/components/ui/field"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { usePortfolioBalance, useSaveTargetMix, type PortfolioBalance, type TargetMix } from "@/hooks/usePortfolios"
 import { apiErrorDetail } from "@/lib/api"
 import { money } from "@/lib/money"
@@ -11,9 +15,9 @@ import { cn } from "@/lib/utils"
 import { WHERE, fundName, shortDay } from "@/lib/format"
 
 const CLASSES = ["equity", "debt", "cash", "gold"] as const
-const BAR = { equity: "bg-primary", debt: "bg-sky-500", cash: "bg-emerald-500", gold: "bg-amber-500" }
+// same colours as the mix on Home
+const BAR = { equity: "bg-primary", debt: "bg-primary/45", cash: "bg-muted-foreground/50", gold: "bg-q-warning" }
 const OVERLAP_HIGH = 50  // OVERLAP_FLAG_PCT in the backend
-const INPUT = "w-16 bg-background border border-border rounded-sm px-2 py-1 tabular-nums text-right text-foreground outline-none focus:border-primary"
 
 /** Your mix against your target, what looks lopsided, and what to sell and add to get back on target.
  *  `id="all"`: every portfolio as one, a stock held in several counted once. */
@@ -26,9 +30,9 @@ export default function BalanceCheck({ id }: { id: number | "all" }) {
     return (
         <Panel id={`balance-${id}`} title={id === "all" ? "Balance across all portfolios" : "Balance check"}
             description="Your mix against your target, single companies and sectors over your limits, Avoid ratings, and stocks you also hold elsewhere."
-            action={ok && !editing ? <Button variant="outline" size="sm" className="h-7" onClick={() => setEditing(true)}>Change target</Button> : undefined}>
+            action={ok && !editing ? <Button variant="outline" size="xs" onClick={() => setEditing(true)}>Change target</Button> : undefined}>
             {isLoading ? <PanelSkeleton rows={2} />
-                : isError || !ok ? <PanelMessage alert>Couldn't check this portfolio's balance.</PanelMessage>
+                : isError || !ok ? <div className="p-4"><Notice tone="error">Couldn't check this portfolio's balance.</Notice></div>
                 : (
                     <div className="p-4 space-y-5">
                         {editing ? <TargetForm target={data.target} onDone={() => setEditing(false)} /> : <Mix data={data} />}
@@ -41,12 +45,9 @@ export default function BalanceCheck({ id }: { id: number | "all" }) {
                                 <form className="flex items-center gap-2 text-sm text-muted-foreground"
                                     onSubmit={e => { e.preventDefault(); setNewMoney(Math.max(0, Number(draft) || 0)) }}>
                                     <label htmlFor={`new-money-${id}`}>Adding new money?</label>
-                                    <span className="relative">
-                                        <span className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true">₹</span>
-                                        <input id={`new-money-${id}`} type="number" min={0} step="any" value={draft} placeholder="0"
-                                            onChange={e => setDraft(e.target.value)} className={`${INPUT} w-28 pl-5`} />
-                                    </span>
-                                    <Button type="submit" size="sm" variant="outline" className="h-7">Update plan</Button>
+                                    <InputGroup id={`new-money-${id}`} prefix="₹" type="number" inputMode="decimal" min={0} step="any" value={draft} placeholder="0"
+                                        onChange={e => setDraft(e.target.value)} className="w-32" />
+                                    <Button type="submit" size="sm" variant="outline">Update plan</Button>
                                 </form>
                             </div>
                             <Plan data={data} newMoney={newMoney} />
@@ -106,7 +107,7 @@ function Overlaps({ data }: { data: PortfolioBalance }) {
                             {fundName(o.fund_a)} and {fundName(o.fund_b)}
                             <span className="block text-xs text-muted-foreground">Both own {o.shared.join(", ")}</span>
                         </span>
-                        <span className={cn("tabular-nums shrink-0", o.pct >= OVERLAP_HIGH && "text-amber-500 font-semibold")}>{o.pct.toFixed(1)}%</span>
+                        <span className={cn("tabular-nums shrink-0", o.pct >= OVERLAP_HIGH && "text-q-warning font-semibold")}>{o.pct.toFixed(1)}%</span>
                     </li>
                 ))}
             </ul>
@@ -125,31 +126,22 @@ function Exposures({ data }: { data: PortfolioBalance }) {
     return (
         <div className="space-y-2 pt-4 border-t border-border">
             <h3 className="text-sm font-semibold text-foreground">Biggest exposures, counting what your funds own</h3>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="text-xs text-muted-foreground">
-                            <th scope="col" className="py-1 pr-4 text-left font-medium">Company</th>
-                            <th scope="col" className="py-1 pr-4 text-right font-medium">Direct</th>
-                            <th scope="col" className="py-1 pr-4 text-right font-medium">Through funds</th>
-                            <th scope="col" className="py-1 text-right font-medium">Share</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                        {rows.map(e => (
-                            <tr key={e.ticker ?? e.name}>
-                                <td className="py-1.5 pr-4">
-                                    {e.ticker ? <Link to={`/research/${e.ticker}`} className="hover:underline">{e.name}</Link> : e.name}
-                                    {e.funds.length > 0 && <span className="block text-xs text-muted-foreground">via {e.funds.map(fundName).join(", ")}</span>}
-                                </td>
-                                <td className="py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{e.direct ? money(e.direct, "INR") : "—"}</td>
-                                <td className="py-1.5 pr-4 text-right tabular-nums whitespace-nowrap">{e.via_funds ? money(e.via_funds, "INR") : "—"}</td>
-                                <td className="py-1.5 text-right tabular-nums">{e.pct.toFixed(1)}%</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            <Table className="-mx-4 w-[calc(100%+2rem)]">
+                <THead><tr><Th>Company</Th><Th numeric>Direct</Th><Th numeric>Through funds</Th><Th numeric>Share</Th></tr></THead>
+                <TBody>
+                    {rows.map(e => (
+                        <Tr key={e.ticker ?? e.name}>
+                            <Td rowHeader>
+                                {e.ticker ? <Link to={`/research/${e.ticker}`} className="text-foreground hover:text-primary">{e.name}</Link> : e.name}
+                                {e.funds.length > 0 && <span className="block text-xs text-muted-foreground">via {e.funds.map(fundName).join(", ")}</span>}
+                            </Td>
+                            <Td numeric>{e.direct ? money(e.direct, "INR") : "—"}</Td>
+                            <Td numeric>{e.via_funds ? money(e.via_funds, "INR") : "—"}</Td>
+                            <Td numeric>{e.pct.toFixed(1)}%</Td>
+                        </Tr>
+                    ))}
+                </TBody>
+            </Table>
             <p className="text-xs text-muted-foreground">
                 {counted.length > 0 && <>Counts what {counted.length} fund{counted.length === 1 ? "" : "s"} own{counted.length === 1 ? "s" : ""}
                     {data.holdings_as_of && <>, from portfolios published for {shortDay(data.holdings_as_of)} {data.holdings_as_of.slice(0, 4)}</>}, via Groww. Funds also
@@ -170,7 +162,7 @@ function Flags({ data }: { data: PortfolioBalance }) {
         <ul className="space-y-3">
             {data.flags.map((f, i) => (
                 <li key={i} className="flex gap-2 text-sm">
-                    <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-500" aria-hidden="true" />
+                    <AlertTriangle className="size-4 shrink-0 mt-0.5 text-q-warning" aria-hidden="true" />
                     <div className="min-w-0">
                         <p className="font-medium text-foreground">
                             {f.ticker ? <Link to={`/research/${f.ticker}`} className="hover:underline">{f.title}</Link> : f.title}
@@ -214,7 +206,7 @@ function Plan({ data, newMoney }: { data: PortfolioBalance; newMoney: number }) 
                                 {(t.short_term_gain != null || t.wait_until) && (
                                     <span className="basis-full text-xs text-muted-foreground">
                                         {t.short_term_gain != null && `Short-term ${money(t.short_term_gain, t.currency, true)} · long-term ${money(t.long_term_gain ?? 0, t.currency, true)}`}
-                                        {t.wait_until && <span className="text-amber-600 dark:text-amber-400"> · part turns long-term on {shortDay(t.wait_until)}: waiting cuts its tax from 20% to 12.5%</span>}
+                                        {t.wait_until && <span className="text-q-warning"> · part turns long-term on {shortDay(t.wait_until)}: waiting cuts its tax from 20% to 12.5%</span>}
                                     </span>
                                 )}
                             </li>
@@ -269,19 +261,23 @@ function TargetForm({ target, onDone }: { target: TargetMix; onDone: () => void 
             <p className="text-sm text-foreground">Your target, used for every portfolio</p>
             <div className="flex flex-wrap gap-4 text-sm">
                 {CLASSES.map(c => (
-                    <label key={c} className="flex items-center gap-1.5 capitalize">
-                        {c}<input type="number" min={0} max={100} step="any" value={form[c]} onChange={set(c)} className={INPUT} />%
-                    </label>
+                    <Field key={c} label={<span className="capitalize">{c}</span>} className="w-24">
+                        <InputGroup suffix="%" type="number" inputMode="decimal" min={0} max={100} step="any" value={form[c]} onChange={set(c)} />
+                    </Field>
                 ))}
-                <span className={sum === 100 ? "text-muted-foreground" : "text-q-risk-high"} aria-live="polite">Total {sum}%</span>
+                <span className="self-end pb-1.5" aria-live="polite"><Badge variant={sum === 100 ? "positive" : "negative"}>Total {sum}%</Badge></span>
             </div>
             <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-1.5">Max in one company<input type="number" min={5} max={100} step="any" value={form.max_stock} onChange={set("max_stock")} className={INPUT} />%</label>
-                <label className="flex items-center gap-1.5">Max in one sector<input type="number" min={10} max={100} step="any" value={form.max_sector} onChange={set("max_sector")} className={INPUT} />%</label>
+                <Field label="Max in one company" className="w-40">
+                    <InputGroup suffix="%" type="number" inputMode="decimal" min={5} max={100} step="any" value={form.max_stock} onChange={set("max_stock")} />
+                </Field>
+                <Field label="Max in one sector" className="w-40">
+                    <InputGroup suffix="%" type="number" inputMode="decimal" min={10} max={100} step="any" value={form.max_sector} onChange={set("max_sector")} />
+                </Field>
             </div>
-            {save.isError && <p role="alert" className="text-sm text-q-risk-high">{apiErrorDetail(save.error) ?? "Couldn't save the target."}</p>}
+            {save.isError && <Notice tone="error">{apiErrorDetail(save.error) ?? "Couldn't save the target."}</Notice>}
             <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="sm" disabled={sum !== 100 || save.isPending}>Save target</Button>
+                <Button type="submit" size="sm" disabled={sum !== 100} loading={save.isPending}>Save target</Button>
                 <Button type="button" size="sm" variant="outline" onClick={onDone}>Cancel</Button>
                 {!target.is_default && (
                     <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null, { onSuccess: onDone })}>

@@ -214,7 +214,7 @@ export default function Risk() {
                                     <TBody>
                                         {scenarios.map(s => (
                                             <Tr key={s.id}>
-                                                <Td>
+                                                <Td rowHeader>
                                                     <span className="text-foreground">{s.name}</span>
                                                     <span className="block text-xs text-muted-foreground">{s.narrative ?? s.type}</span>
                                                 </Td>
@@ -276,7 +276,7 @@ export default function Risk() {
                                         <TBody>
                                             {corrData!.peers.map(p => (
                                                 <Tr key={p.ticker}>
-                                                    <Td>
+                                                    <Td rowHeader>
                                                         <Link to={`/risk/${p.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(p.ticker)}</Link>
                                                         <span className="block text-xs text-muted-foreground">{p.sector}</span>
                                                     </Td>

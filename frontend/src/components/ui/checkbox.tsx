@@ -25,7 +25,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(({ che
     return (
         <label className={cn("flex items-start gap-2.5 text-sm text-foreground", disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer", className)}>
             <span className="mt-0.5 flex">{box}</span>
-            <span className="space-y-0.5">
+            <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block">{label}</span>
                 {description && <span className="block text-xs text-muted-foreground">{description}</span>}
             </span>

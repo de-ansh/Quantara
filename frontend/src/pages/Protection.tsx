@@ -2,7 +2,11 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react"
 import PageHeader from "@/components/PageHeader"
-import Panel, { PanelMessage, PanelSkeleton } from "@/components/Panel"
+import Panel, { PanelSkeleton } from "@/components/Panel"
+import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/ui/feedback"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { TabPanel, Tabs } from "@/components/ui/tabs"
 import Calculators from "@/components/protection/Calculators"
 import FamilyPlan from "@/components/protection/FamilyPlan"
 import History from "@/components/protection/History"
@@ -66,33 +70,23 @@ function CoverTable({ s }: { s: Strategy }) {
                     </li>
                 ))}
             </ul>
-            <table className="hidden w-full text-sm sm:table">
-                <thead>
-                    <tr className="text-xs text-muted-foreground">
-                        <th scope="col" className="py-1 pr-4 text-left font-medium">Cover</th>
-                        <th scope="col" className="py-1 pr-4 text-right font-medium">Needed</th>
-                        <th scope="col" className="py-1 pr-4 text-right font-medium">You have</th>
-                        <th scope="col" className="py-1 pr-4 text-right font-medium">Gap</th>
-                        <th scope="col" className="py-1 text-right font-medium">Cost a year</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <Table className="-mx-4 hidden w-[calc(100%+2rem)] sm:table">
+                <THead><tr><Th>Cover</Th><Th numeric>Needed</Th><Th numeric>You have</Th><Th numeric>Gap</Th><Th numeric>Cost a year</Th></tr></THead>
+                <TBody>
                     {rows.map(r => (
-                        <tr key={r.name} className="align-top">
-                            <td className="py-2 pr-4">
+                        <Tr key={r.name}>
+                            <Td rowHeader className="align-top">
                                 <span className="font-medium text-foreground">{r.name}</span>
                                 {r.note && <span className="block max-w-md text-xs text-muted-foreground">{r.note}</span>}
-                            </td>
-                            <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">{lakhs(r.need)}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">{r.held ? lakhs(r.held) : "—"}</td>
-                            <td className={cn("py-2 pr-4 text-right tabular-nums whitespace-nowrap font-medium", r.gap > 0 ? "text-q-risk-high" : "text-q-risk-low")}>
-                                {gap(r.gap)}
-                            </td>
-                            <td className="py-2 text-right tabular-nums whitespace-nowrap text-muted-foreground">{r.gap > 0 && r.cost ? lakhs(r.cost) : "—"}</td>
-                        </tr>
+                            </Td>
+                            <Td numeric className="align-top">{lakhs(r.need)}</Td>
+                            <Td numeric className="align-top">{r.held ? lakhs(r.held) : "—"}</Td>
+                            <Td numeric className={cn("align-top font-medium", r.gap > 0 ? "text-q-risk-high" : "text-q-risk-low")}>{gap(r.gap)}</Td>
+                            <Td numeric className="align-top text-muted-foreground">{r.gap > 0 && r.cost ? lakhs(r.cost) : "—"}</Td>
+                        </Tr>
                     ))}
-                </tbody>
-            </table>
+                </TBody>
+            </Table>
         </div>
     )
 }
@@ -126,7 +120,7 @@ const NEEDS_DETAILS: Tab[] = ["plans", "insurers", "family", "history"]
 
 function Loading({ id, isLoading, isError, children }: { id: string; isLoading: boolean; isError: boolean; children: React.ReactNode }) {
     if (isLoading) return <Panel id={id} title="Loading"><PanelSkeleton rows={5} /></Panel>
-    if (isError) return <Panel id={id} title="Couldn't load"><PanelMessage alert>Couldn't load this. Try again in a moment.</PanelMessage></Panel>
+    if (isError) return <Panel id={id} title="Couldn't load"><div className="p-4"><Notice tone="error">Couldn't load this. Try again in a moment.</Notice></div></Panel>
     return <>{children}</>
 }
 
@@ -143,23 +137,9 @@ export default function Protection() {
     const options = usePlanOptions(!!data?.profile && (tab === "plans" || tab === "insurers"))
     const family = useFamilyPlan(!!data?.profile && tab === "family")
 
-    return (
-        <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
-            <PageHeader title="Insurance cover" description="How much life, health, critical-illness and accident cover your household needs, what you have, and what closing the gaps costs. Your details stay in your account." />
-            {data && (
-                <div className="flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Insurance cover sections">
-                    {tabs.map(t => (
-                        <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
-                            ref={tab === t.id ? el => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
-                            onClick={() => setParams(t.id === "overview" ? {} : { tab: t.id }, { replace: true })}
-                            className={cn("shrink-0 border-b-2 px-4 py-2 text-sm font-semibold", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
-            )}
-            {isLoading ? <Panel id="cover" title="Your cover"><PanelSkeleton rows={5} /></Panel>
-                : isError || !data ? <Panel id="cover" title="Your cover"><PanelMessage alert>Couldn't load your cover plan.</PanelMessage></Panel>
+    const body = (
+            isLoading ? <Panel id="cover" title="Your cover"><PanelSkeleton rows={5} /></Panel>
+                : isError || !data ? <Notice tone="error">Couldn't load your cover plan.</Notice>
                 : tab === "plans" ? <Loading id="plans" isLoading={options.isLoading} isError={options.isError}>{options.data && <PlanOptions data={options.data} />}</Loading>
                 : tab === "insurers" ? <Loading id="insurers" isLoading={options.isLoading} isError={options.isError}>{options.data && <InsurerRanking data={options.data.insurers} />}</Loading>
                 : tab === "family" ? <Loading id="family" isLoading={family.isLoading} isError={family.isError}>{family.data && <FamilyPlan data={family.data} />}</Loading>
@@ -177,7 +157,7 @@ export default function Protection() {
                 ) : strategy && (
                     <>
                         <Panel id="cover-score" title="Protection score"
-                            action={<button type="button" onClick={() => setEditing(true)} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">Edit details</button>}>
+                            action={<Button variant="outline" size="sm" onClick={() => setEditing(true)}>Edit details</Button>}>
                             <Score s={strategy} />
                         </Panel>
                         <Panel id="cover-gaps" title="Cover and gaps" description="Needed is for your household as it is today; employer cover isn't counted because it ends with the job.">
@@ -188,7 +168,18 @@ export default function Protection() {
                         </Panel>
                         <WrittenPlan />
                     </>
-                )}
+                )
+    )
+
+    return (
+        <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
+            <PageHeader title="Insurance cover" description="How much life, health, critical-illness and accident cover your household needs, what you have, and what closing the gaps costs. Your details stay in your account." />
+            {data ? (
+                <Tabs label="Insurance cover sections" value={tab} onValueChange={v => setParams(v === "overview" ? {} : { tab: v }, { replace: true })}
+                    items={tabs.map(t => ({ value: t.id, label: t.label }))}>
+                    <TabPanel value={tab} className="space-y-6">{body}</TabPanel>
+                </Tabs>
+            ) : body}
             <p role="note" className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
                 <Info className="size-3 shrink-0 mt-px" aria-hidden="true" />
                 <span>Guidance, not regulated insurance advice. Premiums are indicative estimates, not insurer quotes; insurers price and accept cover on their own underwriting.</span>
