@@ -188,3 +188,53 @@ export const useDeleteSnapshot = () => {
 export const useCalculator = <T,>(kind: 'life' | 'health' | 'risk') => useMutation({
     mutationFn: async (body: Record<string, unknown>) => (await apiClient.post<T>(`/protection/calculators/${kind}`, body)).data,
 });
+
+// ---- AI: written plan, calculator explanations, a profile from a description, a policy PDF read
+
+export interface WrittenPlan {
+    summary: string;
+    priorities: { title: string; action: string; rationale: string; urgency: 'high' | 'medium' | 'low' }[];
+    watchouts: string[];
+}
+export interface Explanation { summary: string; drivers: { factor: string; effect: string }[]; what_ifs: string[] }
+export type ProfileDraft = { [K in keyof ProtectionProfile]?: ProtectionProfile[K] | null } & {
+    dependent_details: { relation: Dependent['relation']; age: number | null }[]; notes: string[];
+};
+export interface PolicyRead {
+    terms: {
+        is_insurance_policy: boolean; policy_name: string | null; insurer: string | null;
+        policy_type: 'term_life' | 'health' | 'critical_illness' | 'personal_accident' | 'savings_or_ulip' | 'other';
+        sum_assured: number | null; annual_premium: number | null; policy_term_years: number | null; plain_summary: string;
+        key_benefits: string[]; exclusions: string[]; waiting_periods: string[]; sub_limits: string[]; red_flags: string[];
+    };
+    fit: { category: 'life' | 'health'; gap: number; covers_pct: number; remaining_gap: number; summary: string } | null;
+}
+
+export const useWrittenPlan = () => useMutation({
+    mutationFn: async () => (await apiClient.post<WrittenPlan>('/protection/ai/plan')).data,
+});
+export const useExplain = () => useMutation({
+    mutationFn: async (body: { calculator: 'life' | 'health' | 'risk'; inputs: Record<string, unknown>; result: Record<string, unknown> }) =>
+        (await apiClient.post<Explanation>('/protection/ai/explain', body)).data,
+});
+export const useDescribe = () => useMutation({
+    mutationFn: async (description: string) => (await apiClient.post<ProfileDraft>('/protection/ai/describe', { description })).data,
+});
+export const useReadPolicy = () => useMutation({
+    mutationFn: async (file: File) => {
+        const form = new FormData();
+        form.append('file', file);
+        return (await apiClient.post<PolicyRead>('/protection/ai/policy', form, { timeout: 120000 })).data;
+    },
+});
+
+/** The form with a description's draft laid over it: only what the description stated replaces a value. */
+export function applyDraft(p: ProtectionProfile, d: ProfileDraft): ProtectionProfile {
+    const out: ProtectionProfile = { ...p };
+    for (const [k, v] of Object.entries(d)) {
+        if (v === null || v === undefined || k === 'notes' || (Array.isArray(v) && v.length === 0)) continue;
+        (out as unknown as Record<string, unknown>)[k] = v;
+    }
+    if (d.dependent_details.length) out.dependent_details = d.dependent_details.map(x => ({ relation: x.relation, age: x.age ?? 0 }));
+    return out;
+}

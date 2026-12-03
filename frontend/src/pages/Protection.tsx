@@ -8,7 +8,9 @@ import FamilyPlan from "@/components/protection/FamilyPlan"
 import History from "@/components/protection/History"
 import InsurerRanking from "@/components/protection/InsurerRanking"
 import PlanOptions from "@/components/protection/PlanOptions"
+import PolicyCheck from "@/components/protection/PolicyCheck"
 import ProtectionForm from "@/components/protection/ProtectionForm"
+import WrittenPlan from "@/components/protection/WrittenPlan"
 import { lakhs, startingProfile, useFamilyPlan, usePlanOptions, useProtection, useSaveProtection, type Insight, type Strategy } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
@@ -116,7 +118,8 @@ function Findings({ insights }: { insights: Insight[] }) {
 
 const TABS = [
     { id: "overview", label: "Overview" }, { id: "plans", label: "Plans" }, { id: "insurers", label: "Insurers" },
-    { id: "family", label: "Family" }, { id: "calculators", label: "Calculators" }, { id: "history", label: "History" },
+    { id: "family", label: "Family" }, { id: "calculators", label: "Calculators" }, { id: "policy", label: "Policy check" },
+    { id: "history", label: "History" },
 ] as const
 type Tab = (typeof TABS)[number]["id"]
 const NEEDS_DETAILS: Tab[] = ["plans", "insurers", "family", "history"]
@@ -161,6 +164,7 @@ export default function Protection() {
                 : tab === "insurers" ? <Loading id="insurers" isLoading={options.isLoading} isError={options.isError}>{options.data && <InsurerRanking data={options.data.insurers} />}</Loading>
                 : tab === "family" ? <Loading id="family" isLoading={family.isLoading} isError={family.isError}>{family.data && <FamilyPlan data={family.data} />}</Loading>
                 : tab === "calculators" ? <Calculators profile={data.profile} />
+                : tab === "policy" ? <PolicyCheck />
                 : tab === "history" && strategy ? <History strategy={strategy} />
                 : showForm ? (
                     <Panel id="cover-details" title="Your household"
@@ -182,6 +186,7 @@ export default function Protection() {
                         <Panel id="cover-findings" title="What to do" description="Most urgent first.">
                             <Findings insights={strategy.insights} />
                         </Panel>
+                        <WrittenPlan />
                     </>
                 )}
             <p role="note" className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">

@@ -1,10 +1,33 @@
 import { useState, type ReactNode } from "react"
-import { Plus, X } from "lucide-react"
-import { CITY_TIERS, HEALTH_CONDITIONS, type Dependent, type ProtectionProfile } from "@/hooks/useProtection"
+import { Plus, Sparkles, X } from "lucide-react"
+import { applyDraft, CITY_TIERS, HEALTH_CONDITIONS, useDescribe, type Dependent, type ProfileDraft, type ProtectionProfile } from "@/hooks/useProtection"
 
 const INPUT = "h-9 w-full px-3 bg-background border border-border rounded-md text-sm font-normal tabular-nums outline-none focus:border-primary"
-const RISKS = { Tobacco: "I use tobacco", "Adventure hobbies": "Risky hobbies (diving, climbing, racing…)" } as const
-const BENEFITS = { "Group Term Life": "Life cover from my employer", "Group Health": "Health cover from my employer" } as const
+const RISKS = { Tobacco: "I use tobacco", "Adventure hobbies": "Risky hobbies (diving, climbing, racing…)", "Frequent international travel": "I travel abroad often" } as const
+const BENEFITS = {
+    "Group Term Life": "Life cover from my employer", "Group Health": "Health cover from my employer",
+    "Critical Illness": "Critical illness cover from my employer", "Accident Cover": "Accident cover from my employer",
+} as const
+
+/** Describe the household in your own words; the AI fills the form for you to check. Nothing is saved until you do. */
+function Describe({ onDraft }: { onDraft: (d: ProfileDraft) => void }) {
+    const [text, setText] = useState("")
+    const run = useDescribe()
+    return (
+        <div className="space-y-2 rounded-lg border border-dashed border-border p-3">
+            <label htmlFor="describe" className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Sparkles className="size-4 text-primary" aria-hidden="true" />Or describe your household</label>
+            <textarea id="describe" value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={3}
+                placeholder="e.g. I'm 34, earn 18L a year in Pune, married, wife doesn't work, one son of 3. Home loan of 45L, EMI 42k. I have a 1 Cr term plan and 5L health cover."
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+            <div className="flex flex-wrap items-center gap-3">
+                <button type="button" disabled={run.isPending || text.trim().length < 10} onClick={() => run.mutate(text.trim(), { onSuccess: onDraft })}
+                    className="h-8 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">{run.isPending ? "Reading…" : "Fill the form"}</button>
+                <span className="text-xs text-muted-foreground">English, Hindi or Hinglish. Check every field before saving.</span>
+            </div>
+            {run.isError && <p role="alert" className="text-sm text-q-risk-high">Couldn't read that right now; fill the form below instead.</p>}
+        </div>
+    )
+}
 
 function Fields({ legend, hint, children }: { legend: string; hint?: string; children: ReactNode }) {
     return (
@@ -40,12 +63,16 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
     start: ProtectionProfile; onSave: (p: ProtectionProfile) => void; onCancel?: () => void; saving: boolean; error?: string
 }) {
     const [p, setP] = useState(start)
+    const [notes, setNotes] = useState<string[]>([])
     const set = <K extends keyof ProtectionProfile>(k: K) => (v: ProtectionProfile[K]) => setP(prev => ({ ...prev, [k]: v }))
     const setDependent = (i: number, d: Partial<Dependent>) =>
         set("dependent_details")(p.dependent_details.map((x, j) => (j === i ? { ...x, ...d } : x)))
 
     return (
-        <form className="space-y-6 p-4" onSubmit={e => { e.preventDefault(); onSave({ ...p, dependents: p.dependent_details.length }) }}>
+        <div className="space-y-6 p-4">
+        <Describe onDraft={d => { setP(prev => applyDraft(prev, d)); setNotes(d.notes) }} />
+        {notes.length > 0 && <ul role="status" className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">{notes.map(n => <li key={n}>{n}</li>)}</ul>}
+        <form className="space-y-6" onSubmit={e => { e.preventDefault(); onSave({ ...p, dependents: p.dependent_details.length }) }}>
             <Fields legend="You">
                 <Num label="Age" value={p.age} onChange={set("age")} min={18} max={80} />
                 <label className="flex flex-col gap-1 text-sm font-medium text-foreground">City
@@ -58,7 +85,13 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
                         <option value="Single">No</option><option value="Married">Yes</option>
                     </select>
                 </label>
-                {p.marital_status === "Married" && <Num label="Partner's income" hint="₹ a year, 0 if none" value={p.spouse_income} onChange={set("spouse_income")} />}
+                <label className="flex flex-col gap-1 text-sm font-medium text-foreground">Occupation
+                    <input value={p.occupation} maxLength={100} onChange={e => set("occupation")(e.target.value)} placeholder="e.g. Software engineer" className={INPUT} />
+                </label>
+                {p.marital_status === "Married" && <>
+                    <Num label="Partner's income" hint="₹ a year, 0 if none" value={p.spouse_income} onChange={set("spouse_income")} />
+                    <Num label="Partner's age" value={p.spouse_age} onChange={set("spouse_age")} max={120} />
+                </>}
             </Fields>
 
             <fieldset className="space-y-3">
@@ -122,5 +155,6 @@ export default function ProtectionForm({ start, onSave, onCancel, saving, error 
                 {onCancel && <button type="button" onClick={onCancel} className="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted">Cancel</button>}
             </div>
         </form>
+        </div>
     )
 }

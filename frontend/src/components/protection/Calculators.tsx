@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import Panel from "@/components/Panel"
-import { CITY_TIERS, lakhs, useCalculator, type ProtectionProfile } from "@/hooks/useProtection"
+import { Sparkles } from "lucide-react"
+import { CITY_TIERS, lakhs, useCalculator, useExplain, type ProtectionProfile } from "@/hooks/useProtection"
 import { cn } from "@/lib/utils"
 
 const INPUT = "h-9 w-full px-3 bg-background border border-border rounded-md text-sm font-normal tabular-nums outline-none focus:border-primary"
@@ -35,14 +36,29 @@ function Calculator<T>({ id, title, description, kind, start, fields, body, resu
 }) {
     const [v, setV] = useState(start)
     const run = useCalculator<T>(kind)
+    const explain = useExplain()
     const set = (n: string, x: number | string) => setV(prev => ({ ...prev, [n]: x }))
+    const sent = body ? body(v) : v
     return (
         <Panel id={id} title={title} description={description}>
-            <form className="space-y-3 px-4 pb-4" onSubmit={e => { e.preventDefault(); run.mutate(body ? body(v) : v) }}>
+            <form className="space-y-3 px-4 pb-4" onSubmit={e => { e.preventDefault(); explain.reset(); run.mutate(sent) }}>
                 <div className="grid gap-3 sm:grid-cols-3">{fields(v, set)}</div>
                 <button type="submit" disabled={run.isPending} className="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">Work it out</button>
                 {run.isError && <p role="alert" className="text-sm text-q-risk-high">Check the numbers: some are missing or out of range.</p>}
                 {run.data && result(run.data)}
+                {run.data && !explain.data && (
+                    <button type="button" disabled={explain.isPending} onClick={() => explain.mutate({ calculator: kind, inputs: sent, result: run.data as Record<string, unknown> })}
+                        className="flex items-center gap-1.5 text-sm text-primary hover:underline disabled:opacity-50">
+                        <Sparkles className="size-4" aria-hidden="true" />{explain.isPending ? "Explaining…" : "Explain this result"}</button>
+                )}
+                {explain.isError && <p role="alert" className="text-sm text-q-risk-high">Couldn't explain it right now.</p>}
+                {explain.data && (
+                    <div className="space-y-2 text-sm" aria-live="polite">
+                        <p className="text-foreground">{explain.data.summary}</p>
+                        <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">{explain.data.drivers.map(d => <li key={d.factor}><span className="text-foreground">{d.factor}</span>: {d.effect}</li>)}</ul>
+                        {explain.data.what_ifs.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">{explain.data.what_ifs.map(w => <li key={w}>{w}</li>)}</ul>}
+                    </div>
+                )}
             </form>
         </Panel>
     )

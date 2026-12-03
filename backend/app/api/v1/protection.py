@@ -5,14 +5,17 @@ import secrets
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from openai.types.chat import ChatCompletionToolParam
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.v1.portfolio import _merged
-from app.core.dependencies import CurrentUser, DBSession
+from app.core.dependencies import CurrentUser, DBSession, RedisClient, enforce_rate_limit
+from app.core.logging import get_logger
 from app.models.portfolio import Portfolio
 from app.models.user import User
+from app.services import protection_ai as ai
 from app.services import protection_plans as plans
 from app.services.protection import (
     CityTier,
@@ -24,6 +27,7 @@ from app.services.protection import (
 )
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 
 class Suggested(BaseModel):
@@ -235,3 +239,109 @@ async def delete_snapshot(snapshot_id: str, current_user: CurrentUser, db: DBSes
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such snapshot")
     user.protection_snapshots = kept or None
     await db.commit()
+
+
+# ---- AI: a written plan, calculator explanations, a profile from a description, and a policy PDF read
+AI_PER_HOUR = 30
+MAX_PDF_BYTES = 10 * 1024 * 1024
+
+
+async def _ai(redis: Any, current_user: dict, make: Any) -> Any:
+    await enforce_rate_limit(redis, f"protection-ai:{current_user['id']}", AI_PER_HOUR, 3600)
+    try:
+        return await make()
+    except ai.AiError as e:
+        logger.error(f"Protection AI failed: {e}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The assistant is unavailable right now; try again in a minute") from e
+
+
+@router.post("/ai/plan", response_model=ai.WrittenPlan)
+async def written_plan(current_user: CurrentUser, db: DBSession, redis: RedisClient) -> Any:
+    """Your cover plan written out: where you stand, what to do in order, and what to watch."""
+    _, profile = await _profile(db, current_user)
+    return await _ai(redis, current_user, lambda: ai.written_plan(current_user, redis, profile, build_strategy(profile)))
+
+
+class ExplainRequest(BaseModel):
+    calculator: Literal["life", "health", "risk"]
+    inputs: dict[str, Any] = Field(..., max_length=20)
+    result: dict[str, Any] = Field(..., max_length=20)
+
+
+@router.post("/ai/explain", response_model=ai.Explanation)
+async def explain(body: ExplainRequest, current_user: CurrentUser, redis: RedisClient) -> Any:
+    """A calculator result in plain words: what drives it, and what would move it."""
+    return await _ai(redis, current_user, lambda: ai.explain(current_user, redis, body.calculator, body.inputs, body.result))
+
+
+class DescribeRequest(BaseModel):
+    description: str = Field(..., min_length=10, max_length=2000)
+
+
+@router.post("/ai/describe", response_model=ai.ProfileDraft)
+async def describe(body: DescribeRequest, current_user: CurrentUser, redis: RedisClient) -> Any:
+    """Your household from your own words, to review in the form; nothing is saved."""
+    return await _ai(redis, current_user, lambda: ai.draft_profile(current_user, body.description))
+
+
+@router.post("/ai/policy")
+async def read_policy(current_user: CurrentUser, db: DBSession, redis: RedisClient, file: UploadFile = File(...)) -> dict[str, Any]:
+    """A policy document's key terms, exclusions, waiting periods and red flags, and how much of your gap it closes."""
+    pdf = await file.read(MAX_PDF_BYTES + 1)
+    if len(pdf) > MAX_PDF_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The PDF is over 10 MB")
+    if not pdf.startswith(b"%PDF"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't a PDF")
+    found = _saved(await _user(db, current_user))
+    strategy = build_strategy(found[0]) if found else None
+    out: dict[str, Any] = await _ai(redis, current_user, lambda: ai.read_policy(current_user, redis, (file.filename or "policy.pdf")[:100], pdf, strategy))
+    return out
+
+
+# ---- For the chat assistant (web and Slack)
+COVER_PROMPT = """
+Insurance cover (my_cover tool):
+- Use my_cover for any question about life, health, critical-illness or accident insurance, the user's cover gaps, \
+premiums, which plan type or insurer to choose, or cover for a family member. Quote its figures; never invent them.
+- Plan premiums are estimates for plan types, never an insurer's quote: never attach them to a named insurer; \
+tell the user to get actual quotes before buying.
+- Name insurers only when the user asks which insurer to choose or about a named insurer.
+- Choosing an insurer: use only the ranked IRDAI records in my_cover (life insurers for term cover, health insurers \
+for health cover). Give the top three of the relevant ranking in its order, with score, and its strengths and \
+watch-out quoted as figures (e.g. "100% paid within 30 days, 5.1 complaints per 10,000 policies"), saying they're \
+IRDAI claim and service records; never reorder or rank by your own judgment, and present it as a \
+ranking of published records, not advice to buy. General insurers selling health are unranked: quote only their \
+claims ratio (over 100% means paying out more than they earn) and solvency (below 1.5 is under IRDAI's minimum).
+- If my_cover says no details are saved, point the user to the Insurance cover page."""
+
+COVER_TOOL: ChatCompletionToolParam = {"type": "function", "function": {
+    "name": "my_cover",
+    "description": "The user's insurance cover plan: life, health, critical-illness and accident needs and gaps, "
+                   "estimated premiums, findings, the plan types recommended for each gap, the family plan, and "
+                   "insurers ranked on IRDAI claim records for this household.",
+    "parameters": {"type": "object", "properties": {}},
+}}
+
+
+async def my_cover(user: dict, db: Any) -> dict[str, Any]:
+    u = await db.get(User, int(user["id"]))
+    found = _saved(u) if u else None
+    if found is None:
+        return {"note": "no household details saved yet; the user can enter them on the Insurance cover page"}
+    profile = found[0]
+    s = build_strategy(profile)
+    ranking = plans.rank_insurers(profile, s)
+    compact = ("insurer", "rank", "score", "strengths", "watch_out", "three_year", "solvency_ratio")
+    return {
+        "score": s["score"], "rating": s["rating"], "life": s["life"], "health": {k: s["health"][k] for k in ("recommended_cover", "existing", "gap")},
+        "parents_health": s["parents_health"], "critical_illness": s["critical_illness"], "personal_accident": s["personal_accident"],
+        "premiums": {k: s["affordability"][k] for k in ("estimated_annual_premium", "premium_budget", "tax")},
+        "findings": [f"{i['title']}: {i['detail']}" for i in s["insights"]],
+        "plan_types": [{"type": t["label"], "cover": t["cover"], "recommended": next((o["name"] for o in t["options"] if o["recommended"]), None),
+                        "why": t["recommendation_reason"], "options": [{"name": o["name"], "annual_premium": o["annual_premium"], "best_for": o["best_for"]} for o in t["options"]]}
+                       for t in plans.options_for(profile, s)],
+        "family": plans.plan_family(profile, s),
+        "insurers": {"period": plans.data()["source"]["three_year_period"], "adjustments": ranking["adjustments"],
+                     "life": [{k: r[k] for k in compact} for r in ranking["life"]], "health": [{k: r[k] for k in compact} for r in ranking["health"]],
+                     "general_health_unranked": plans.data()["general_health"]},
+    }

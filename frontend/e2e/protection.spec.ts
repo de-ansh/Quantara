@@ -20,7 +20,7 @@ test('insurance cover starts from what Quantara knows, saves the household and s
   await page.goto('/insurance');
   await expect(page.getByRole('link', { name: 'Insurance cover' })).toBeVisible();
   // Age, expenses and savings come from the retirement goal and portfolios
-  await expect(page.getByLabel('Age')).toHaveValue('38');
+  await expect(page.getByLabel('Age', { exact: true })).toHaveValue('38');
   await expect(page.getByLabel('Household expenses')).toHaveValue('110000');
   await expect(page.getByLabel('Savings and investments')).toHaveValue('300000');
 
@@ -29,7 +29,7 @@ test('insurance cover starts from what Quantara knows, saves the household and s
   await page.getByLabel("Partner's income").fill('1200000');
   await page.getByRole('button', { name: 'Add someone' }).click();
   await page.getByLabel('Relation').selectOption('parent');
-  await page.getByLabel('Age').nth(1).fill('66');
+  await page.getByLabel('Age', { exact: true }).nth(1).fill('66');
   await expect(page.getByLabel("Your parents' health cover")).toBeVisible();  // asked only once a parent depends on you
   await page.getByLabel('Diabetes').check();
   await page.getByRole('button', { name: 'Work out my cover' }).click();
@@ -107,4 +107,59 @@ test('the insurance tabs show plan options, insurers, the family plan, calculato
   await page.getByLabel('Snapshot name').fill('Before buying term');
   await page.getByRole('button', { name: 'Save snapshot' }).click();
   await expect(page.getByRole('region', { name: 'History' })).toContainText('Before buying term');
+});
+
+test('the AI fills the form from a description, writes the plan, explains a result and reads a policy', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' })));
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route =>
+    route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+  let profile: unknown = null;
+  await page.route('**/api/v1/protection', route => route.fulfill({ json: profile
+    ? { profile: saved.profile, strategy: saved.strategy, saved_on: '2026-12-03', suggested: {} }
+    : { profile: null, strategy: null, saved_on: null, suggested: { age: 30, monthly_expenses: null, liquid_savings: null } } }));
+  await page.route('**/api/v1/protection/ai/describe', route => route.fulfill({ json: {
+    age: 34, income: 1800000, marital_status: 'Married', occupation: 'Software engineer', city_tier: 'Tier 2 (Emerging Metro)', spouse_income: 0,
+    dependent_details: [{ relation: 'child', age: 3 }], home_loan: 4500000, employer_benefits: ['Group Health'], lifestyle_risks: [], health_conditions: [],
+    monthly_expenses: null, notes: ['Monthly expenses not given'] } }));
+  await page.route('**/api/v1/protection/ai/plan', route => route.fulfill({ json: {
+    summary: 'Your family relies on one income and the life cover gap is the biggest risk.', watchouts: ['Employer health cover ends with the job.'],
+    priorities: [{ title: 'Buy term cover', action: 'Add about ₹1.75 Cr of term cover.', rationale: 'It replaces your income.', urgency: 'high' }] } }));
+  await page.route('**/api/v1/protection/calculators/life', route => route.fulfill({ json: { recommended_cover: 25000000, capital_requirement: 25000000, coverage_gap: 15000000, income_replacement_window: 22, inflation_adjusted_target: 8600000 } }));
+  await page.route('**/api/v1/protection/ai/explain', route => route.fulfill({ json: { summary: 'Most of it is the years left to work.', drivers: [{ factor: 'Years to replace', effect: 'Each extra year adds cover.' }], what_ifs: [] } }));
+  await page.route('**/api/v1/protection/ai/policy', route => route.fulfill({ json: { fit: { category: 'life', gap: 17210519, covers_pct: 58, remaining_gap: 7210519, summary: 'If this is new cover, it closes 58% of your ₹1.72 Cr life gap, leaving ₹72.1L.' },
+    terms: { is_insurance_policy: true, policy_name: 'Example Term Plan', insurer: 'Example Life', policy_type: 'term_life', sum_assured: 10000000, annual_premium: 12000, policy_term_years: 30,
+      plain_summary: 'Pays your nominee on death.', key_benefits: ['Lump sum on death'], exclusions: ['Suicide in the first year'], waiting_periods: [], sub_limits: [], red_flags: ['Non-disclosure of smoking voids claims'] } } }));
+
+  await page.goto('/insurance');
+  await page.getByLabel('Or describe your household').fill("I'm 34, earn 18L in Pune, married, wife doesn't work, son of 3, home loan 45L");
+  await page.getByRole('button', { name: 'Fill the form' }).click();
+  await expect(page.getByLabel('Your income')).toHaveValue('1800000');
+  await expect(page.getByLabel('Occupation')).toHaveValue('Software engineer');
+  await expect(page.getByLabel('Home loan left')).toHaveValue('4500000');
+  await expect(page.getByLabel('Relation')).toHaveValue('child');
+  await expect(page.getByLabel('Health cover from my employer')).toBeChecked();
+  await expect(page.getByRole('status')).toContainText('Monthly expenses not given');
+  await expect(page.getByLabel('Age', { exact: true }).first()).toHaveValue('34');
+
+  profile = saved.profile;
+  await page.reload();
+  const written = page.getByRole('region', { name: 'Your plan, written out' });
+  await written.getByRole('button', { name: 'Write my plan' }).click();
+  await expect(written).toContainText('Buy term cover · high urgency');
+  await expect(written).toContainText('Employer health cover ends with the job.');
+
+  await page.getByRole('tab', { name: 'Calculators' }).click();
+  const lifeCalc = page.getByRole('region', { name: 'Life cover' });
+  await lifeCalc.getByRole('button', { name: 'Work it out' }).click();
+  await lifeCalc.getByRole('button', { name: 'Explain this result' }).click();
+  await expect(lifeCalc).toContainText('Years to replace: Each extra year adds cover.');
+
+  await page.getByRole('tab', { name: 'Policy check' }).click();
+  await page.getByLabel('Policy PDF').setInputFiles({ name: 'term.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 example') });
+  const check = page.getByRole('region', { name: 'Policy check' });
+  await expect(check).toContainText('closes 58% of your ₹1.72 Cr life gap');
+  await expect(check).toContainText('Non-disclosure of smoking voids claims');
+  await expect(check).toContainText('₹1.00 Cr');
 });
