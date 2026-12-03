@@ -415,6 +415,8 @@ class IpoIssue(BaseModel):
     price: str | None
     segment: str | None
     subscribed_times: float | None
+    document_url: str | None = None  # the SEBI filing, when the issue comes from SEBI's RHP list
+    analysable: bool = True  # the AI analysis needs NSE's IPO details, which the server can't reach
 
 
 class MarketEventsResponse(BaseModel):
@@ -428,13 +430,18 @@ class MarketEventsResponse(BaseModel):
 @router.get("/events", response_model=MarketEventsResponse)
 async def get_market_events(current_user: CurrentUser, db: DBSession) -> MarketEventsResponse:
     """Upcoming results, corporate actions and IPOs from NSE. When NSE's API refuses (it blocks cloud servers), results
-    dates and corporate actions come from the exchanges' RSS feeds and Yahoo; IPOs stay None."""
+    dates and corporate actions come from the exchanges' RSS feeds and Yahoo, IPOs from SEBI's prospectus list and NSE's
+    listing dates."""
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     events = await nse_market.event_feeds(today)
     if events["earnings"] is None:
         events["earnings"] = await exchange_feeds.upcoming_results(db, today)
     if events["corporate_actions"] is None:
         events["corporate_actions"] = await exchange_feeds.corporate_actions(db, today)
+    if events["ipos"] is None:
+        from app.services.ipo_feeds import ipos
+
+        events["ipos"] = await ipos(today)
     return MarketEventsResponse(**events)
 
 

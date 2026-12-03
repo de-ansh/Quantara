@@ -17,7 +17,7 @@ import DeclaredResults from "@/components/DeclaredResults"
 
 interface Earnings { ticker: string; company: string | null; date: string; detail: string | null }
 interface Action { ticker: string; company: string | null; subject: string | null; kind: string; ex_date: string | null; record_date: string | null }
-interface Ipo { symbol: string | null; company: string | null; status: string; start_date: string | null; end_date: string | null; listing_date: string | null; price: string | null; segment: string | null; subscribed_times: number | null }
+interface Ipo { symbol: string | null; company: string | null; status: string; start_date: string | null; end_date: string | null; listing_date: string | null; price: string | null; segment: string | null; subscribed_times: number | null; document_url?: string | null; analysable?: boolean }
 interface MarketEvents { earnings: Earnings[] | null; corporate_actions: Action[] | null; ipos: Ipo[] | null }
 
 const TABS = ["Upcoming results", "Declared results", "Corporate actions", "IPOs"] as const
@@ -25,10 +25,10 @@ const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleD
 const Stock = ({ ticker }: { ticker: string }) => <Link to={`/research/${ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(ticker)}</Link>
 const Empty = ({ text }: { text: string }) => <PanelMessage>{text}</PanelMessage>
 const DESCRIPTION: Record<(typeof TABS)[number], string> = {
-    "Upcoming results": "Board meetings to approve results, soonest first",
+    "Upcoming results": "Results dates, soonest first: announced board meetings, and expected dates where none is announced yet",
     "Declared results": "Quarterly results filed recently, with growth on last year",
     "Corporate actions": "Dividends, splits, bonuses and buybacks by ex-date (buy before it to qualify)",
-    IPOs: "Current and upcoming issues. Analyze reads the offer document",
+    IPOs: "Upcoming issues and new NSE listings. Where NSE's issue details are available, Analyze reads the offer document",
 }
 const UNAVAILABLE = "Unavailable from NSE right now."
 
@@ -97,20 +97,20 @@ export default function Events() {
                                 const series = (o.segment ?? "").toUpperCase().includes("SME") ? "SME" : "EQ"
                                 return (<Fragment key={key}>
                                 <Tr>
-                                    <Td className="text-foreground">{o.company}</Td>
+                                    <Td className="text-foreground">{o.document_url ? <a href={o.document_url} target="_blank" rel="noreferrer" className="hover:text-primary hover:underline">{o.company}</a> : o.company}</Td>
                                     <Td className="text-muted-foreground">{o.status}{o.subscribed_times !== null && ` (${o.subscribed_times}x)`}</Td>
                                     <Td className="whitespace-nowrap text-muted-foreground">{day(o.start_date)}</Td>
                                     <Td className="whitespace-nowrap text-muted-foreground">{day(o.end_date)}</Td>
                                     <Td className="whitespace-nowrap text-muted-foreground">{day(o.listing_date)}</Td>
                                     <Td className="whitespace-nowrap text-muted-foreground">{o.price ?? "—"}</Td>
                                     <Td className="text-muted-foreground">{o.segment ?? "—"}</Td>
-                                    <Td>{o.symbol && (
+                                    <Td>{o.symbol && o.analysable !== false && (
                                         <Button variant="outline" size="xs" aria-expanded={openIpo === key} onClick={() => setOpenIpo(openIpo === key ? null : key)}>
                                             {openIpo === key ? "Hide" : "Analyze"}
                                         </Button>
                                     )}</Td>
                                 </Tr>
-                                {openIpo === key && o.symbol && (
+                                {openIpo === key && o.symbol && o.analysable !== false && (
                                     <tr className="bg-background/40"><td colSpan={8} className="p-4"><IpoAnalysisPanel symbol={o.symbol} series={series} /></td></tr>
                                 )}
                                 </Fragment>)

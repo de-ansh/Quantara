@@ -92,6 +92,12 @@ async def test_pages_fall_back_to_the_kept_feeds_when_nse_refuses(client, db_ses
 
     monkeypatch.setattr(nse_market, "nse_json", refused)
     monkeypatch.setattr(concalls_service.nse_market, "nse_json", refused)
+
+    async def no_ipos(today):
+        return None
+
+    from app.services import ipo_feeds
+    monkeypatch.setattr(ipo_feeds, "ipos", no_ipos)
     login = await client.post("/api/v1/auth/login", json={"email": "test@quantara.com", "password": "password"})
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
@@ -100,4 +106,35 @@ async def test_pages_fall_back_to_the_kept_feeds_when_nse_refuses(client, db_ses
     calls = await client.get("/api/v1/market/concalls?days=30", headers=headers)
     assert [c["kind"] for c in calls.json()] == ["transcript"]
     events = (await client.get("/api/v1/market/events", headers=headers)).json()
-    assert events["ipos"] is None and isinstance(events["earnings"], list) and isinstance(events["corporate_actions"], list)
+    assert isinstance(events["earnings"], list) and isinstance(events["corporate_actions"], list)
+
+
+SEBI_PAGE = """<table><tr><th>Date</th><th>Title</th></tr>
+<tr> <td>Dec 02, 2026</td> <td><a href="https://www.sebi.gov.in/filings/public-issues/dec-2026/example-forgings-limited-rhp_1.html" target="_blank" title="Example Forgings Limited – RHP <br><a href= 'x'>Example Forgings Limited – Abridged Prospectus</a>">Example Forgings Limited – RHP</a></td></tr>
+<tr> <td>Nov 30, 2026</td> <td><a href="https://www.sebi.gov.in/filings/public-issues/nov-2026/example-transformers-india-limited-rhp_2.html" target="_blank" title="EXAMPLE TRANSFORMERS (INDIA) LIMITED - RHP <br>">x</a></td></tr>
+<tr> <td>Sep 01, 2026</td> <td><a href="https://www.sebi.gov.in/filings/public-issues/sep-2026/old-co-limited-rhp_3.html" target="_blank" title="Old Co Limited - RHP">x</a></td></tr>
+</table>"""
+EQUITY_L = """SYMBOL,NAME OF COMPANY, SERIES, DATE OF LISTING, PAID UP VALUE, MARKET LOT, ISIN NUMBER, FACE VALUE
+EXTRANS,Example Transformers (India) Limited,EQ,03-DEC-2026,10,1,INE000A01011,10
+NEWCO,New Co Limited,EQ,05-NOV-2026,10,1,INE000A01012,10
+NEWCO-RE,New Co Limited-RE,RE,02-DEC-2026,10,1,INE000A01014,10
+OLDCO,Old Listed Limited,EQ,06-OCT-2008,5,1,INE000A01013,5
+"""
+
+
+@pytest.mark.asyncio
+async def test_ipos_come_from_sebi_prospectuses_and_nse_listing_dates(monkeypatch):
+    from app.services import ipo_feeds
+
+    async def text(client, url):
+        return SEBI_PAGE if "sebi" in url else EQUITY_L
+
+    monkeypatch.setattr(ipo_feeds, "_text", text)
+    rows = await ipo_feeds.ipos(date(2026, 12, 4))
+    # Upcoming first; a company that has since listed shows once, as listed; old filings and listings are left out
+    assert [(r["company"], r["status"]) for r in rows] == [
+        ("Example Forgings Limited", "Prospectus filed 02 Dec"),
+        ("Example Transformers (India) Limited", "New listing"), ("New Co Limited", "New listing")]
+    assert rows[0]["document_url"].endswith("rhp_1.html") and rows[0]["symbol"] is None
+    assert rows[1]["symbol"] == "EXTRANS" and rows[1]["listing_date"] == "2026-12-03"
+    assert not any(r["analysable"] for r in rows)

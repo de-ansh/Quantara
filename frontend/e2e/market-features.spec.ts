@@ -535,3 +535,21 @@ test('events hide the IPOs tab when there is no IPO source', async ({ page }) =>
   await expect(page.getByRole('row', { name: /EXLABS/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'IPOs' })).toHaveCount(0);
 });
+
+test('IPOs from SEBI prospectuses link to the filing and offer no analysis', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/api/v1/market/events', route => route.fulfill({ json: {
+    earnings: [], corporate_actions: [],
+    ipos: [
+      { symbol: null, company: 'Example Forgings Limited', status: 'Prospectus filed 02 Dec', start_date: null, end_date: null, listing_date: null,
+        price: null, segment: 'Main board', subscribed_times: null, document_url: 'https://www.sebi.gov.in/filings/public-issues/x.html', analysable: false },
+      { symbol: 'NEWCO', company: 'New Co Limited', status: 'New listing', start_date: null, end_date: null, listing_date: '2026-12-03',
+        price: null, segment: 'EQ', subscribed_times: null, document_url: null, analysable: false },
+    ],
+  } }));
+  await page.goto('/events');
+  await page.getByRole('button', { name: 'IPOs' }).click();
+  await expect(page.getByRole('link', { name: 'Example Forgings Limited' })).toHaveAttribute('href', /sebi\.gov\.in/);
+  await expect(page.getByRole('row', { name: /New Co Limited/ })).toContainText('New listing');
+  await expect(page.getByRole('button', { name: 'Analyze' })).toHaveCount(0);
+});
