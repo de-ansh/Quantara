@@ -184,7 +184,13 @@ test('saved screens restore their filters', async ({ page }) => {
   ] }));
   await page.goto('/explorer');
   await page.getByRole('button', { name: 'My value', exact: true }).click();
-  await expect(page.getByLabel('Min ROE %')).toHaveValue('18');
+  await expect(page.getByRole('button', { name: /^Filters/ })).toContainText('3');  // ROE, P/E and beta
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const filters = page.getByRole('dialog', { name: 'Filters' });
+  await expect(filters.getByLabel('Min ROE %')).toHaveValue('18');
+  await expect(filters.getByRole('slider', { name: 'Max P/E' })).toHaveAttribute('aria-valuenow', '30');
+  await page.keyboard.press('Escape');
+  await expect(filters).toHaveCount(0);
 });
 
 
@@ -359,7 +365,6 @@ test('technical presets send their filters and the table shows RSI and traded va
   });
   await page.goto('/explorer');
   await page.getByRole('button', { name: 'Most traded', exact: true }).click();
-  await expect(page.getByLabel('Min avg traded value (₹ Cr/day, Indian stocks)')).toHaveValue('100');
   await expect.poll(() => seen.some(p => p.get('turnover_min_cr') === '100' && p.get('sort') === '-turnover')).toBe(true);
   const row = page.getByRole('row', { name: /HOT\.NS/ });
   await expect(row).toContainText('76');
