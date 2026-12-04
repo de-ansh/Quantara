@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { isStaleBuildError, reloadOnce } from "@/lib/reloadOnce"
 import { useLocation } from "react-router-dom"
 
 interface State {
@@ -14,6 +15,7 @@ class Boundary extends Component<{ children: ReactNode }, State> {
     }
 
     componentDidCatch(error: Error, info: ErrorInfo) {
+        if (isStaleBuildError(error) && reloadOnce()) return  // a deploy renamed this page's file: load the new build
         console.error("Page crashed:", error, info.componentStack)
     }
 
