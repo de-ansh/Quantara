@@ -88,9 +88,9 @@ async def get_market_status(current_user: CurrentUser) -> MarketStatusResponse:
 
     now_utc = datetime.now(UTC)
 
-    ist_now = now_utc.astimezone(ZoneInfo("Asia/Kolkata"))
-    ist_mins = ist_now.hour * 60 + ist_now.minute
-    is_nse_open = ist_now.weekday() < 5 and (9 * 60 + 15 <= ist_mins <= 15 * 60 + 30)
+    from app.core.market_hours import nse_open
+
+    is_nse_open = nse_open(now_utc)
 
     india_market = MarketRegionInfo(
         name="NSE / BSE",
@@ -230,6 +230,10 @@ class DataHealthResponse(BaseModel):
     directory_stale: bool
     tracked: int = 0  # stocks the background jobs maintain
     with_fundamentals: int = 0  # of those, how many have fundamentals so far (a call needs them)
+    nse_open: bool = False
+    # Median age of Yahoo's latest trade for held and watched stocks at the last minute-by-minute pass (market hours)
+    quote_lag_seconds: float | None = None
+    quote_lag_measured_at: str | None = None
 
 
 @router.get("/data-health", response_model=DataHealthResponse)
@@ -239,8 +243,10 @@ async def get_data_health(current_user: CurrentUser, db: DBSession) -> DataHealt
     from sqlalchemy import func, select
 
     from app.core.clock import utcnow
+    from app.core.market_hours import nse_open
     from app.models.listed_security import ListedSecurity
     from app.models.stock import Stock
+    from app.services.live_prices import last_lag
 
     prices = (await db.execute(select(func.max(Stock.price_updated_at)))).scalar()
     directory = (await db.execute(select(func.max(ListedSecurity.updated_at)))).scalar()
@@ -255,6 +261,9 @@ async def get_data_health(current_user: CurrentUser, db: DBSession) -> DataHealt
         directory_stale=directory is not None and now - directory > timedelta(hours=DIRECTORY_STALE_AFTER_HOURS),
         tracked=tracked,
         with_fundamentals=with_fundamentals,
+        nse_open=nse_open(),
+        quote_lag_seconds=last_lag["median_seconds"],
+        quote_lag_measured_at=last_lag["measured_at"],
     )
 
 

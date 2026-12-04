@@ -23,6 +23,7 @@ logger = get_logger(__name__)
 # Arbitrary app-wide key for the Postgres advisory lock guarding the price refresh.
 PRICE_REFRESH_LOCK_ID = 7_301_002
 PRICE_REFRESH_INTERVAL_SECONDS = 15 * 60
+MARKET_HOURS_INTERVAL_SECONDS = 5 * 60  # every tracked stock; held and watched ones also go every minute (live_prices)
 # With every NSE share tracked (~2,600), one Yahoo request for all of them gets throttled
 PRICE_BATCH = 250
 PRICE_BATCH_PAUSE_SECONDS = 2.0
@@ -352,4 +353,6 @@ async def run_periodic_price_refresh(interval_seconds: int = PRICE_REFRESH_INTER
         except Exception as e:
             logger.error(f"Error in price refresh: {e}", exc_info=True)
             sentry_sdk.capture_exception(e)  # no-op when Sentry is not configured
-        await sleep_wall(interval_seconds)
+        from app.core.market_hours import nse_open
+
+        await sleep_wall(min(interval_seconds, MARKET_HOURS_INTERVAL_SECONDS) if nse_open() else interval_seconds)

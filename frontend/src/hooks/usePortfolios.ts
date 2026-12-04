@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMarketRefetch } from '@/hooks/useMarketStatus';
 import apiClient from '@/lib/api';
 
 export interface PortfolioPosition {
@@ -114,10 +115,11 @@ export interface PortfolioPerformance {
 }
 
 export const usePortfolioPerformance = (id: number) => {
+    const refetchInterval = useMarketRefetch();
     return useQuery({
         queryKey: ['portfolioPerformance', id],
         queryFn: async () => (await apiClient.get<PortfolioPerformance>(`/portfolio/${id}/performance`)).data,
-        refetchInterval: 5 * 60 * 1000,
+        refetchInterval,
     });
 };
 
@@ -138,10 +140,11 @@ export interface PortfolioUpdates {
 
 /** Every portfolio valued now, with the last week's news and the next two weeks' events per holding. */
 export const usePortfolioUpdates = () => {
+    const refetchInterval = useMarketRefetch();
     return useQuery({
         queryKey: ['portfolioUpdates'],
         queryFn: async () => (await apiClient.get<{ portfolios: PortfolioUpdates[] }>('/portfolio/updates')).data.portfolios,
-        refetchInterval: 5 * 60 * 1000,
+        refetchInterval,
     });
 };
 

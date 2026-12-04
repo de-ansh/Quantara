@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { useMarketRefetch } from "@/hooks/useMarketStatus"
 import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
 import { ChevronRight } from "lucide-react"
@@ -59,10 +60,11 @@ function Movers({ title, rows, note = "Among tracked NSE stocks with at least â‚
 }
 
 export default function Markets() {
+    const refetchInterval = useMarketRefetch()
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ["market", "overview"],
         queryFn: async () => (await apiClient.get<Overview>("/market/overview")).data,
-        refetchInterval: 120_000,
+        refetchInterval,
     })
     const { data: themes } = useQuery({
         queryKey: ["market", "themes"],
