@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMarketRefetch } from '@/hooks/useMarketStatus';
 import apiClient from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
@@ -17,9 +18,11 @@ const KEY = ['watchlist'];
 
 export const useWatchlist = () => {
     const { token } = useAuth();
+    const refetchInterval = useMarketRefetch();
     return useQuery({
         // Header widgets mount before sign-in completes; wait for a session
         enabled: !!token,
+        refetchInterval,
         queryKey: KEY,
         queryFn: async () => {
             const { data } = await apiClient.get<{ items: WatchlistEntry[] }>('/watchlist/');

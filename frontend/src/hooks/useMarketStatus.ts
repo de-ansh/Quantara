@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 export interface MarketRegion {
     name: string;
@@ -31,3 +32,11 @@ export const useMarketStatus = (enabled = true) =>
         enabled,
         refetchInterval: 60_000,
     });
+
+/** How often a price-showing query should ask again: every minute while NSE trades (the server's live pass for held
+ *  and watched stocks is per minute, the full pass every 5), `closedMs` otherwise. */
+export const useMarketRefetch = (closedMs = 5 * 60_000): number => {
+    const { token } = useAuth();
+    const { data } = useMarketStatus(!!token); // headers mount before sign-in; don't ask without a session
+    return data?.india_market?.status === 'OPEN' ? 60_000 : closedMs;
+};

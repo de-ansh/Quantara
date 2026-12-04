@@ -22,8 +22,8 @@ logger = get_logger(__name__)
 
 SPARK = "https://query1.finance.yahoo.com/v8/finance/spark"
 SPARK_BATCH = 20  # Yahoo's limit per request
-INDEX_TTL = 120.0
-ETF_TTL = 600.0
+INDEX_TTL = 60.0
+ETF_TTL = 120.0
 _HEADERS = {"User-Agent": "Quantara/1.0", "Accept": "application/json"}
 
 BROAD, SECTOR, THEME, STRATEGY = "Broad Market Indices", "Sectoral Indices", "Thematic Indices", "Strategy Indices"
@@ -52,13 +52,14 @@ HEADLINE = ("NIFTY 50", "NIFTY NEXT 50", "NIFTY BANK", "NIFTY MIDCAP 100", "NIFT
 _cache: dict[str, tuple[float, Any]] = {}
 
 
-async def _spark(symbols: list[str]) -> dict[str, dict]:
-    """A year of daily closes per symbol, 20 symbols a request; symbols Yahoo doesn't return are left out."""
+async def _spark(symbols: list[str], range_: str = "1y", interval: str = "1d") -> dict[str, dict]:
+    """Closes per symbol (a year of daily ones by default), 20 symbols a request; symbols Yahoo doesn't return are
+    left out."""
     sem = asyncio.Semaphore(4)
 
     async def batch(client: httpx.AsyncClient, chunk: list[str]) -> dict[str, dict]:
         async with sem:
-            url = f"{SPARK}?symbols={','.join(quote(s) for s in chunk)}&range=1y&interval=1d"
+            url = f"{SPARK}?symbols={','.join(quote(s) for s in chunk)}&range={range_}&interval={interval}"
             resp = await client.get(url)
             resp.raise_for_status()
             data = resp.json()

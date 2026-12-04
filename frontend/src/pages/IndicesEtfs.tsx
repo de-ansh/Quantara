@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react"
+import { useMarketRefetch } from "@/hooks/useMarketStatus"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
@@ -76,7 +77,7 @@ function Indices() {
     const { data, isLoading, isError } = useQuery({
         queryKey: ["indices"],
         queryFn: async () => (await apiClient.get<IndexSummary[] | null>("/market/indices")).data,
-        refetchInterval: 120_000,
+        refetchInterval: useMarketRefetch(),
     })
     const categories = useMemo(() => [...new Set((data ?? []).map(i => i.category))], [data])
     if (isLoading) return <Panel id="index-list" title="Indices"><PanelSkeleton rows={6} /></Panel>
@@ -135,7 +136,7 @@ function Etfs() {
     const { data, isLoading, isError } = useQuery({
         queryKey: ["etfs"],
         queryFn: async () => (await apiClient.get<Etf[] | null>("/market/etfs")).data,
-        refetchInterval: 120_000,
+        refetchInterval: useMarketRefetch(),
     })
     const categories = useMemo(() => {
         const counts = new Map<string, number>()
@@ -199,7 +200,7 @@ export default function IndicesEtfs() {
     const [tab, setTab] = useState<"indices" | "etfs">("indices")
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
-            <PageHeader title="Indices & ETFs" description="NSE indices with their levels and returns, and every NSE-listed ETF against its NAV. Updates every 2 minutes." />
+            <PageHeader title="Indices & ETFs" description="NSE indices with their levels and returns, and every NSE-listed ETF against its NAV. Updates every minute while the market is open." />
             <Tabs label="Indices and ETFs" value={tab} onValueChange={setTab} items={[{ value: "indices", label: "Indices" }, { value: "etfs", label: "ETFs" }]}>
                 <TabPanel value="indices"><Indices /></TabPanel>
                 <TabPanel value="etfs"><Etfs /></TabPanel>

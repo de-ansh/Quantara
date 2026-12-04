@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/feedback"
 import { StackedBar } from "@/components/ui/meter"
 import { usePortfolioBalance, usePortfolioUpdates } from "@/hooks/usePortfolios"
 import { dayPct, sumTotals } from "@/lib/money"
+import { quoteTime } from "@/hooks/useLiveQuote"
 
 const MIX = [
     { key: "equity", label: "Equity", className: "bg-primary" },
@@ -24,6 +25,7 @@ export default function NetWorth() {
         .sort((a, b) => (a.currency === "INR" ? -1 : b.currency === "INR" ? 1 : 0))
     const [main, ...others] = totals
     const mix = balance?.mix?.INR
+    const asOf = (portfolios ?? []).map(p => p.performance.prices_as_of).filter((t): t is string => !!t).sort().at(-1)
     const inr = (p: NonNullable<typeof portfolios>[number]) => p.performance.totals.find(t => t.currency === "INR")?.market_value ?? 0
     const split = (portfolios ?? []).filter(p => inr(p) > 0).map(p => ({ id: p.portfolio_id, name: p.name, value: inr(p) })).sort((a, b) => b.value - a.value)
 
@@ -45,6 +47,7 @@ export default function NetWorth() {
                             <Stat label="Gain or loss so far" value={<Amount value={main.unrealized_pnl} currency={main.currency} signed />} sub={<Change value={main.unrealized_pnl_pct} />} />
                             <Stat label="Invested" value={<Amount value={main.cost_value} currency={main.currency} />} />
                         </div>
+                        {asOf && <p className="-mt-3 text-xs text-muted-foreground">Prices as of {quoteTime(asOf)}</p>}
                         {mix && (
                             <div className="space-y-1.5 border-t border-border pt-4">
                                 <div className="flex items-baseline justify-between text-xs">

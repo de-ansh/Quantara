@@ -189,3 +189,15 @@ test('home sums up this month: the plan to follow and the insurance gaps', async
   await expect(month).toContainText('Save what you invest each month to get a checklist.');
   await expect(month).toContainText('Check how much life and health cover your family needs.');
 });
+
+test('a running delay in market hours is said out loud', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' })));
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route => route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+  await page.route('**/api/v1/market/data-health', route => route.fulfill({ json: {
+    prices_updated_at: new Date().toISOString(), prices_stale: false, directory_updated_at: new Date().toISOString(), directory_stale: false,
+    nse_open: true, quote_lag_seconds: 900 } }));
+  await page.goto('/');
+  await expect(page.getByRole('alert').filter({ hasText: 'about 15 minutes behind the market' })).toBeVisible();
+});
