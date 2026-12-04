@@ -15,6 +15,9 @@ engine = create_async_engine(
     pool_size=settings.database_pool_size,
     max_overflow=settings.database_max_overflow,
     pool_pre_ping=True,
+    # A Postgres connection keeps every query plan it has cached; open all day they grew to 150-400 MB each
+    # (4.6 GB for 16, the server near out of memory). Replacing them every 30 minutes hands that memory back.
+    pool_recycle=1800,
 )
 
 # Create async session factory
