@@ -222,3 +222,26 @@ test.describe('Watchlist', () => {
     expect(state.watchlist.map(w => w.ticker)).toEqual(['AAPL']);
   });
 });
+
+test('mutual funds import from a consolidated account statement', async ({ page }) => {
+  await mockApi(page);
+  let sent = '';
+  await page.route('**/api/v1/portfolio/funds/cas', async route => {
+    sent = route.request().postData() ?? '';
+    return route.fulfill({ json: {
+      funds: [{ scheme_code: 120001, name: 'Example Flexi Cap Fund - Direct Plan - Growth', units: 150, cost_basis: 120 }],
+      skipped: ['Example Gold Fund - Direct Growth: no matching AMFI scheme'],
+    } });
+  });
+  await page.goto('/portfolios');
+  await page.getByRole('button', { name: 'New portfolio' }).first().click();
+  const file = page.getByLabel('CAS statement PDF');
+  await expect(file).toBeDisabled();  // nothing to unlock the PDF with yet
+  await page.getByLabel('CAS password').fill('ABCDE1234F');
+  await file.setInputFiles({ name: 'cas.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 example') });
+  await expect(page.getByRole('status')).toContainText('Imported 1 mutual fund from your statement');
+  await expect(page.getByRole('status')).toContainText('Skipped 1');
+  await expect(page.getByText('Example Flexi Cap Fund - Direct Plan - Growth')).toBeVisible();
+  expect(sent).toContain('ABCDE1234F');
+  await expect(page.getByLabel('CAS password')).toHaveValue('');  // not kept on screen afterwards
+});

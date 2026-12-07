@@ -39,6 +39,14 @@ export interface FundMatch {
 }
 
 /** The AMFI scheme each imported row means (null: no single scheme fits, or a listed ETF that stays a stock). */
+/** Every fund in a CAMS/KFintech consolidated account statement, matched to schemes; the PDF isn't stored. */
+export const importCas = async (file: File, password: string) => {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('password', password);
+    return (await apiClient.post<{ funds: PortfolioFund[]; skipped: string[] }>('/portfolio/funds/cas', body)).data;
+};
+
 export const matchFunds = async (rows: { isin: string | null; name: string }[]) =>
     (await apiClient.post<{ matches: (FundMatch | null)[] }>('/portfolio/funds/match', { funds: rows })).data.matches;
 

@@ -4,6 +4,8 @@ import PageHeader from "@/components/PageHeader"
 import MarketToday from "@/components/dashboard/MarketToday"
 import NetWorth from "@/components/dashboard/NetWorth"
 import ThisMonth from "@/components/dashboard/ThisMonth"
+import GetStarted from "@/components/dashboard/GetStarted"
+import SinceLastVisit from "@/components/dashboard/SinceLastVisit"
 import WatchlistPanel from "@/components/dashboard/WatchlistPanel"
 import SignalsPanel from "@/components/dashboard/SignalsPanel"
 import IdeasPanel from "@/components/dashboard/IdeasPanel"
@@ -32,6 +34,9 @@ export default function Dashboard() {
                     Verdicts and ideas assume a moderate risk profile. <Link to="/account">Set your own</Link> to tailor them.
                 </Notice>
             )}
+
+            <GetStarted />
+            <SinceLastVisit />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2"><NetWorth /></div>

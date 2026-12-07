@@ -201,3 +201,69 @@ test('a running delay in market hours is said out loud', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('alert').filter({ hasText: 'about 15 minutes behind the market' })).toBeVisible();
 });
+
+async function homeApi(page: import('@playwright/test').Page, opts: { lastVisit?: string } = {}) {
+  await page.addInitScript(last => {
+    localStorage.setItem('quantara_user', JSON.stringify({ id: '1', email: 'analyst@quantara.com' }));
+    if (last) localStorage.setItem('quantara-last-visit', last);
+  }, opts.lastVisit ?? '');
+  await page.route('**/api/v1/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/watchlist/**', route => route.fulfill({ json: route.request().url().includes('alerts') ? { alerts: [], unread_count: 0 } : { items: [] } }));
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ json: { access_token: 'tok' } }));
+}
+
+test('a new user sees what to set up, and can hide it for good', async ({ page }) => {
+  await homeApi(page);
+  await page.route('**/api/v1/portfolio/', route => route.fulfill({ json: { portfolios: [], total_count: 0 } }));
+  await page.route('**/api/v1/users/me', route => route.fulfill({ json: { id: 1, email: 'analyst@quantara.com', risk_level: 'Moderate' } }));
+  await page.route('**/api/v1/portfolio/action-plan**', route => route.fulfill({ json: { monthly: null, basis: null, steps: [], review_count: 0 } }));
+  await page.route('**/api/v1/protection', route => route.fulfill({ json: { profile: null, strategy: null, saved_on: null, suggested: {} } }));
+  await page.goto('/');
+  const setup = page.getByRole('region', { name: 'Get started' });
+  await expect(setup).toContainText('1 of 4 done');  // the risk level is already set
+  await expect(setup.getByRole('link', { name: /Add your holdings/ })).toHaveAttribute('href', '/portfolios');
+  await setup.getByRole('button', { name: 'Hide' }).click();
+  await expect(setup).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Get started' })).toHaveCount(0);  // stays hidden
+});
+
+test('home says what changed since the last visit, verdict changes first', async ({ page }) => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  await homeApi(page, { lastVisit: new Date(Date.now() - 3 * 86400000).toISOString() });
+  await page.route('**/api/v1/portfolio/updates', route => route.fulfill({ json: { portfolios: [{
+    portfolio_id: 7, name: 'Core',
+    performance: { portfolio_id: 7, prices_as_of: null, weight_only_tickers: [], totals: [], holdings: [
+      { kind: 'stock', ticker: 'ITC.NS', name: 'ITC', sector: null, currency: 'INR', shares: 1, avg_cost: 0, price: 0, cost_value: 0, market_value: 0,
+        unrealized_pnl: null, unrealized_pnl_pct: null, day_change: null, weight_by_value: null }] },
+    updates: { 'ITC.NS': [
+      { kind: 'results', day: day(-1), text: 'Q2 results filed', tone: 'neutral', upcoming: false },
+      { kind: 'verdict', day: day(0), text: 'Verdict changed: Hold → Buy', tone: 'good', upcoming: false },
+      { kind: 'event', day: day(-10), text: 'Old news before the last visit', tone: 'neutral', upcoming: false },
+      { kind: 'event', day: day(5), text: 'Board meeting ahead', tone: 'neutral', upcoming: true },
+    ] },
+  }] } }));
+  await page.route('**/api/v1/watchlist/alerts', route => route.fulfill({ json: { unread_count: 1, alerts: [
+    { id: 1, kind: 'price', message: 'ITC is above 300', ticker: 'ITC.NS', signal_type: 'price', strength: 0, detected_at: new Date().toISOString(), unread: true }] } }));
+  await page.route('**/api/v1/portfolio/action-plan**', route => route.fulfill({ json: { monthly: 10000, basis: 'x', review_count: 0, steps: [
+    { action: 'buy', kind: 'fund', code: '1', name: 'Example Fund', amount: 5000, where: [], why: '' },
+    { action: 'buy', kind: 'fund', code: '2', name: 'Other Fund', amount: 5000, where: [], why: '' }] } }));
+  await page.goto('/');
+  const since = page.getByRole('region', { name: 'Since you last looked' });
+  await expect(since).toContainText('Your last visit was 3d ago');
+  const lines = since.getByRole('listitem');
+  await expect(lines.first()).toContainText('Verdict changed: Hold → Buy');
+  await expect(since).toContainText('Q2 results filed');
+  await expect(since).not.toContainText('Old news before the last visit');
+  await expect(since).not.toContainText('Board meeting ahead');  // upcoming, not news
+  await expect(since).toContainText('1 alert fired: ITC is above 300');
+  await expect(since.getByRole('link', { name: '2 steps left in this month\'s plan' })).toHaveAttribute('href', '/plan');
+});
+
+test('a first visit shows no "since you last looked"', async ({ page }) => {
+  await homeApi(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Since you last looked' })).toHaveCount(0);
+});

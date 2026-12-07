@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
 import pandas as pd
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, desc, select
 
@@ -1530,6 +1530,50 @@ async def match_fund_rows(request: FundMatchRequest, current_user: CurrentUser, 
     return FundMatchResponse(
         matches=[FundMatch(scheme_code=f.scheme_code, name=f.name, nav=f.nav) if f else None for f in found]
     )
+
+
+class CasFund(BaseModel):
+    scheme_code: int
+    name: str
+    units: float
+    cost_basis: float  # average cost per unit; 0 when the statement gives none
+
+
+class CasImportResponse(BaseModel):
+    funds: list[CasFund]
+    skipped: list[str]
+
+
+@router.post("/funds/cas", response_model=CasImportResponse)
+async def import_cas(
+    current_user: CurrentUser, db: DBSession, file: UploadFile = File(...), password: str = Form(..., max_length=100),
+) -> CasImportResponse:
+    """Every fund in a CAMS/KFintech consolidated account statement, matched to AMFI schemes. Nothing is saved:
+    the editor fills in from this and the user saves the portfolio."""
+    import asyncio
+
+    from app.services.cas_import import CasError, holdings, read_cas
+
+    data = await file.read()
+    try:
+        cas = await asyncio.to_thread(read_cas, data, password)
+    except CasError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
+    rows = holdings(cas)
+    found = await match_funds(db, [(r["isin"], r["name"]) for r in rows])
+    funds: dict[int, CasFund] = {}
+    skipped = []
+    for r, f in zip(rows, found, strict=True):
+        if f is None:
+            skipped.append(f"{r['name']}: no matching AMFI scheme (an exchange-listed ETF is imported as a stock instead)")
+        elif f.scheme_code in funds:  # two statement rows, one scheme: add them up
+            prev = funds[f.scheme_code]
+            units = prev.units + r["units"]
+            cost = (prev.cost_basis * prev.units + r["cost_basis"] * r["units"]) / units
+            funds[f.scheme_code] = CasFund(scheme_code=f.scheme_code, name=f.name, units=units, cost_basis=cost)
+        else:
+            funds[f.scheme_code] = CasFund(scheme_code=f.scheme_code, name=f.name, units=r["units"], cost_basis=r["cost_basis"])
+    return CasImportResponse(funds=list(funds.values()), skipped=skipped)
 
 
 class PortfolioStock(BaseModel):
