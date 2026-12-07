@@ -12,14 +12,9 @@ import { useActionPlan, type PlanStep } from "@/hooks/usePortfolios"
 import { fundName } from "@/lib/format"
 import { money } from "@/lib/money"
 import { cn } from "@/lib/utils"
+import { DONE_KEY, loadDone } from "@/lib/planTicks"
 
 const MONTH = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" })
-const DONE_KEY = `quantara-plan-done-${new Date().toISOString().slice(0, 7)}`
-
-// Ticks are a per-device convenience for this month only; the plan itself comes from the server
-function loadDone(): string[] {
-    try { return JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]") } catch { return [] }
-}
 
 const SECTIONS = [
     { action: "buy", title: "Buy", empty: "Nothing to buy: enter what you invest this month above." },

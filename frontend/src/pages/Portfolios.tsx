@@ -18,6 +18,7 @@ import DividendIncome from "@/components/DividendIncome"
 import LaggardReview from "@/components/LaggardReview"
 import { sumTotals } from "@/lib/money"
 import {
+    importCas,
     matchFunds,
     useDeletePortfolio,
     usePortfolios,
@@ -94,7 +95,35 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
     const [draft, setDraft] = useState<Draft>(initial)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    const [casPassword, setCasPassword] = useState("")
+    const [casBusy, setCasBusy] = useState(false)
     const save = useSavePortfolio()
+
+    // Funds from a consolidated account statement replace the draft's funds and keep its stocks, like a fund file
+    const importCasFile = async (file: File) => {
+        setError(null)
+        setNotice(null)
+        setCasBusy(true)
+        try {
+            const { funds, skipped } = await importCas(file, casPassword)
+            if (funds.length === 0) {
+                setError("No funds found in that statement." + (skipped.length ? ` Skipped: ${skipped.join("; ")}` : ""))
+                return
+            }
+            setDraft(d => {
+                const invested = d.rows.reduce((sum, r) => sum + (Number(r.shares) || 0) * (Number(r.cost) || 0), 0)
+                    + funds.reduce((sum, f) => sum + f.units * f.cost_basis, 0)
+                return { ...d, name: d.name || "My holdings", funds, initialInvestment: invested > 0 ? String(Math.round(invested)) : d.initialInvestment }
+            })
+            setCasPassword("")
+            setNotice(`Imported ${funds.length} mutual fund${funds.length === 1 ? "" : "s"} from your statement. Check them, then save.` +
+                (skipped.length ? ` Skipped ${skipped.length}: ${skipped.join("; ")}.` : ""))
+        } catch (err) {
+            setError(apiErrorDetail(err) ?? "Couldn't read that statement.")
+        } finally {
+            setCasBusy(false)
+        }
+    }
 
     const importCsv = async (file: File) => {
         setError(null)
@@ -218,6 +247,17 @@ function PortfolioEditor({ initial, onClose }: { initial: Draft; onClose: () => 
                             <Button variant="ghost" size="xs" onClick={normalize}><RefreshCw aria-hidden="true" />Scale to 100%</Button>
                             <FileButton size="xs" accept=".csv,.xlsx,.xls,text/csv" inputLabel="Import holdings CSV" label="Import file" onFiles={files => void importCsv(files[0])} />
                         </div>
+                    </div>
+                    <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed border-border p-3">
+                        <div className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+                            <p className="font-medium text-foreground">All your mutual funds from one statement</p>
+                            Request a consolidated account statement (CAS) from CAMS or KFintech; it lists funds from every platform.
+                            The file and password are only read, never stored.
+                        </div>
+                        <Input type="password" autoComplete="off" aria-label="CAS password" placeholder="CAS password" className="h-8 w-40"
+                            value={casPassword} onChange={e => setCasPassword(e.target.value)} />
+                        <FileButton size="xs" accept="application/pdf,.pdf" inputLabel="CAS statement PDF" label="Import CAS"
+                            disabled={!casPassword} loading={casBusy} onFiles={files => void importCasFile(files[0])} />
                     </div>
                     <p className="text-xs text-muted-foreground">
                         Weights drive the simulator. Add shares and average cost to track value and gain or loss, or leave

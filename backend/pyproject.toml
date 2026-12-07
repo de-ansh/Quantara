@@ -33,6 +33,7 @@ dependencies = [
     "pyotp>=2.9",
     "slack-bolt>=1.21",
     "aiohttp>=3.9",
+    "casparser>=0.7",
 ]
 
 [project.optional-dependencies]
