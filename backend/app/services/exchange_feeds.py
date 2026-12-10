@@ -15,13 +15,14 @@ from typing import Any
 
 import httpx
 import sentry_sdk
-from sqlalchemy import delete, or_, select, union
+from sqlalchemy import delete, literal, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import sleep_wall, utcnow
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.market_hours import IST
 from app.models.exchange_filing import ExchangeFiling
 from app.models.listed_security import ListedSecurity
 from app.models.portfolio import Portfolio, PortfolioPosition
@@ -148,44 +149,91 @@ async def poll_feeds(db: AsyncSession, client: httpx.AsyncClient) -> int:
     return added
 
 
-def filing_alert(filings: list[ExchangeFiling]) -> str:
-    """One Slack message listing new filings, each with a link to the stock's page and to the document."""
+SENTIMENT_ICON = {"Positive": "🟢", "Neutral": "⚪", "Negative": "🔴"}
+
+
+def _filed(published_at: datetime, now_ist: datetime) -> str:
+    minutes = int((now_ist - published_at).total_seconds() // 60)
+    if minutes < 3:
+        return "Filed just now"
+    return f"Filed {minutes} min ago" if minutes < 60 else f"Filed {published_at:%d %b, %H:%M}"
+
+
+def filing_alert(filings: list[tuple[ExchangeFiling, str]], now_ist: datetime | None = None) -> str:
+    """One Slack message: each filing as a card with its AI headline, key point, sentiment and summary.
+
+    `filings` pairs each filing with why the user sees it ("On your watchlist", "In your portfolio"). A filing
+    without a summary (PDF unreadable, model down) shows its exchange subject instead.
+    """
     base = settings.frontend_url.rstrip("/")
-    lines = [":page_facing_up: *New filing" + ("s" if len(filings) > 1 else "") + " on your stocks*"]
-    for f in filings:
-        subject = (f.subject or "").strip()
-        subject = subject[:280] + "…" if len(subject) > 280 else subject
-        lines.append(f"• <{base}/research/{_ticker(f)}|{f.company}>, {category(f.subject)}: {subject} <{f.link}|Open>")
-    return "\n".join(lines)
+    now_ist = now_ist or datetime.now(IST).replace(tzinfo=None)
+    cards = []
+    for f, why in filings:
+        kind = f.ai_category or category(f.subject)
+        lines = [f"*Exchange filing · {f.company} · {kind}*", f"{_filed(f.published_at, now_ist)} · {why}"]
+        if f.ai_headline:
+            lines.append(f"*{f.ai_headline}*")
+            if f.ai_hook:
+                lines.append(f"📌 {f.ai_hook}")
+            if f.ai_sentiment:
+                lines.append(f"Sentiment: {SENTIMENT_ICON[f.ai_sentiment]} {f.ai_sentiment}")
+            if f.ai_summary:
+                lines.append(f.ai_summary)
+        else:
+            subject = (f.subject or "").strip()
+            lines.append(subject[:280] + "…" if len(subject) > 280 else subject)
+        lines.append(f"<{base}/research/{_ticker(f)}|Open in Quantara> · <{f.link}|Filing>")
+        cards.append("\n".join(lines))
+    return "\n\n".join(cards)
+
+
+async def _summarize(db: AsyncSession, filings: list[ExchangeFiling]) -> None:
+    """Fill the AI fields of `filings` (a few model calls at a time) and save them."""
+    from app.services.filing_summary import summarize_filing
+
+    sem = asyncio.Semaphore(3)
+
+    async def one(f: ExchangeFiling) -> None:
+        async with sem:
+            fields = await summarize_filing(f.link, f.subject)
+        for key, value in (fields or {}).items():
+            setattr(f, key, value)
+
+    await asyncio.gather(*(one(f) for f in filings if not f.ai_headline))
+    await db.commit()
 
 
 async def alert_new_filings(db: AsyncSession, new: list[ExchangeFiling]) -> int:
-    """DM each Slack-linked user the new filings on stocks they hold or watch; returns how many messages went.
+    """Summarise new filings on held or watched stocks, then DM each Slack-linked owner; returns messages sent.
 
     Only BSE's feed is used here: it carries every announcement (NSE's holds a handful at a time) and nearly every
-    NSE company is also listed on BSE, so one source means no double pings. An item published days ago that only
-    now turned up in the feed isn't news, so it's skipped.
+    NSE company is also listed on BSE, so one source means no double pings or double summaries. An item published
+    days ago that only now turned up in the feed isn't news, so it's skipped.
     """
-    users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
     recent = utcnow() - timedelta(days=1)  # published_at is IST; a few hours either way doesn't matter here
     by_ticker: dict[str, list[ExchangeFiling]] = {}
     for f in new:
         if f.published_at >= recent and _ticker(f):
             by_ticker.setdefault(_ticker(f), []).append(f)
-    if not users or not by_ticker:
+    if not by_ticker:
         return 0
-    owners = (await db.execute(union(
-        select(Portfolio.user_id, PortfolioPosition.ticker).join(PortfolioPosition, PortfolioPosition.portfolio_id == Portfolio.id)
-        .where(PortfolioPosition.ticker.in_(by_ticker)),
-        select(WatchlistItem.user_id, WatchlistItem.ticker).where(WatchlistItem.ticker.in_(by_ticker)),
+    owners = (await db.execute(union_all(
+        select(Portfolio.user_id, PortfolioPosition.ticker, literal("In your portfolio"))
+        .join(PortfolioPosition, PortfolioPosition.portfolio_id == Portfolio.id).where(PortfolioPosition.ticker.in_(by_ticker)),
+        select(WatchlistItem.user_id, WatchlistItem.ticker, literal("On your watchlist")).where(WatchlistItem.ticker.in_(by_ticker)),
     ))).all()
-    per_user: dict[int, set[str]] = {}
-    for user_id, ticker in owners:
-        if user_id in users:
-            per_user.setdefault(user_id, set()).add(ticker)
+    if not owners:
+        return 0
+    await _summarize(db, [f for t in sorted({t for _, t, _ in owners}) for f in by_ticker[t]])
+
+    users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
+    per_user: dict[int, dict[str, str]] = {}
+    for user_id, ticker, why in owners:
+        if user_id in users and per_user.setdefault(user_id, {}).get(ticker) != "In your portfolio":
+            per_user[user_id][ticker] = why  # held beats watched
     sent = 0
     for user_id, tickers in per_user.items():
-        items = [f for t in sorted(tickers) for f in by_ticker[t]]
+        items = [(f, tickers[t]) for t in sorted(tickers) for f in by_ticker[t]]
         sent += await notify_slack(filing_alert(items), user_id=user_id)
     return sent
 
@@ -220,13 +268,17 @@ async def _recent(db: AsyncSession, feeds: tuple[str, ...], since: datetime) -> 
 
 
 def _dedupe(items: list[ExchangeFiling]) -> list[ExchangeFiling]:
-    """The same announcement often comes through both exchanges; keep the first (newest) per company and subject."""
-    seen, out = set(), []
+    """The same announcement often comes through both exchanges; keep the first (newest) per company and subject,
+    unless a later copy carries the AI summary."""
+    kept: dict[tuple, int] = {}
+    out: list[ExchangeFiling] = []
     for f in items:
         key = (f.ticker or normalize_name(f.company), (f.subject or "").lower()[:80], f.published_at.date())
-        if key not in seen:
-            seen.add(key)
+        if key not in kept:
+            kept[key] = len(out)
             out.append(f)
+        elif f.ai_headline and not out[kept[key]].ai_headline:
+            out[kept[key]] = f
     return out
 
 
@@ -234,8 +286,9 @@ async def filings(db: AsyncSession, days: int, today: date) -> list[dict]:
     since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
     items = _dedupe(await _recent(db, ("announcements", "results"), since))
     return [{
-        "ticker": _ticker(f), "company": f.company, "category": category(f.subject), "summary": f.subject,
+        "ticker": _ticker(f), "company": f.company, "category": f.ai_category or category(f.subject), "summary": f.subject,
         "filed_at": f.published_at.isoformat(sep=" "), "pdf_url": f.link if f.link.lower().endswith(".pdf") else None,
+        "headline": f.ai_headline, "hook": f.ai_hook, "sentiment": f.ai_sentiment, "ai_summary": f.ai_summary,
     } for f in items]
 
 

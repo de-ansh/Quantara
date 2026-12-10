@@ -542,6 +542,11 @@ class Filing(BaseModel):
     summary: str | None
     filed_at: str | None
     pdf_url: str | None
+    # AI summary, on filings about held or watched stocks only
+    headline: str | None = None
+    hook: str | None = None
+    sentiment: str | None = None
+    ai_summary: str | None = None
 
 
 def parse_announcements(rows: list[dict]) -> list[Filing]:

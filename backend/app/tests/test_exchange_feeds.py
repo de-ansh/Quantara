@@ -144,47 +144,109 @@ async def test_ipos_come_from_sebi_prospectuses_and_nse_listing_dates(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_new_filings_on_held_or_watched_stocks_are_sent_to_slack(db_session, monkeypatch):
+async def test_new_filings_on_held_or_watched_stocks_are_summarised_and_sent_to_slack(db_session, monkeypatch):
     from sqlalchemy import select
 
     from app.core.config import settings
     from app.models.portfolio import Portfolio, PortfolioPosition
     from app.models.user import User
     from app.models.watchlist import WatchlistItem
+    from app.services import filing_summary
 
     user = (await db_session.execute(select(User))).scalars().first()
     db_session.add_all([Stock(ticker="EXLABS.NS", name="Example Labs"), Stock(ticker="500001.BO", name="Other Co")])
     await db_session.flush()
     pf = Portfolio(user_id=user.id, name="Main")
     pf.positions.append(PortfolioPosition(ticker="EXLABS.NS", weight=1.0, shares=1, cost_basis=10))
-    db_session.add_all([pf, WatchlistItem(user_id=user.id, ticker="500001.BO")])
+    db_session.add_all([pf, WatchlistItem(user_id=user.id, ticker="500001.BO"), WatchlistItem(user_id=user.id, ticker="EXLABS.NS")])
     await db_session.commit()
 
     now = utcnow()
     new = [
         ExchangeFiling(source="bse", feed="announcements", link="https://example.com/a.pdf", company="Example Labs Ltd",
-                       ticker="EXLABS.NS", subject="Outcome of Board Meeting - Financial Results", published_at=now),
+                       ticker="EXLABS.NS", subject="Press release", published_at=now),
         ExchangeFiling(source="bse", feed="announcements", link="https://example.com/b.pdf", company="Other Co Ltd",
-                       scrip="500001", subject="Press release", published_at=now),
+                       scrip="500001", subject="Outcome of Board Meeting", published_at=now),
         ExchangeFiling(source="bse", feed="announcements", link="https://example.com/c.pdf", company="Example Labs Ltd",
                        ticker="EXLABS.NS", subject="Old news", published_at=datetime(2020, 1, 1)),  # not news any more
         ExchangeFiling(source="bse", feed="announcements", link="https://example.com/d.pdf", company="Nobody's Ltd",
                        ticker="NOBODY.NS", subject="Press release", published_at=now),  # nobody holds it
     ]
+    db_session.add_all(new)
+    await db_session.commit()
+    summarised: list[str] = []
+
+    async def fake_summary(link, subject):
+        summarised.append(link)
+        if link.endswith("b.pdf"):
+            return None  # PDF unreadable: the subject stands in
+        return {"ai_headline": "Example Labs extends a partnership", "ai_hook": "A multi-year renewal",
+                "ai_category": "Partnership/JV", "ai_sentiment": "Positive", "ai_summary": "The partnership continues."}
+
     sent: list[tuple[str, int]] = []
 
     async def fake_slack(text, user_id=None):
         sent.append((text, user_id))
         return True
 
+    monkeypatch.setattr(filing_summary, "summarize_filing", fake_summary)
     monkeypatch.setattr(exchange_feeds, "notify_slack", fake_slack)
     monkeypatch.setattr(settings, "slack_bot_token", None)
-    assert await exchange_feeds.alert_new_filings(db_session, new) == 0  # Slack not set up
+    assert await exchange_feeds.alert_new_filings(db_session, new) == 0  # Slack not set up: summaries still made
+    assert sorted(summarised) == ["https://example.com/a.pdf", "https://example.com/b.pdf"]
+    assert new[0].ai_headline == "Example Labs extends a partnership"
 
     monkeypatch.setattr(settings, "slack_bot_token", "x")
     monkeypatch.setattr(settings, "slack_users", f"UEXAMPLE:{user.id}")
     assert await exchange_feeds.alert_new_filings(db_session, new) == 1
+    assert len(summarised) == 3  # the summarised one isn't asked for again; the failed one is retried
     [(text, uid)] = sent
     assert uid == user.id
-    assert "Example Labs Ltd>, Financial Results" in text and "/research/500001.BO|Other Co Ltd>" in text
-    assert "Old news" not in text and "Nobody" not in text and "<https://example.com/a.pdf|Open>" in text
+    assert "*Exchange filing · Example Labs Ltd · Partnership/JV*" in text and "In your portfolio" in text  # held beats watched
+    assert "📌 A multi-year renewal" in text and "Sentiment: 🟢 Positive" in text and "The partnership continues." in text
+    assert "Other Co Ltd · Board Meeting*" in text and "On your watchlist" in text and "Outcome of Board Meeting" in text
+    assert "Old news" not in text and "Nobody" not in text and "<https://example.com/a.pdf|Filing>" in text
+
+    page = await exchange_feeds.filings(db_session, 1, now.date())
+    labs = next(f for f in page if f["ticker"] == "EXLABS.NS")
+    assert labs["headline"] == "Example Labs extends a partnership" and labs["category"] == "Partnership/JV"
+    assert labs["hook"] == "A multi-year renewal" and labs["sentiment"] == "Positive"
+
+
+def test_filed_time_reads_like_a_person_would_say_it():
+    now = datetime(2026, 12, 10, 15, 0)
+    assert exchange_feeds._filed(datetime(2026, 12, 10, 14, 59), now) == "Filed just now"
+    assert exchange_feeds._filed(datetime(2026, 12, 10, 14, 20), now) == "Filed 40 min ago"
+    assert exchange_feeds._filed(datetime(2026, 12, 10, 9, 5), now) == "Filed 10 Dec, 09:05"
+
+@pytest.mark.asyncio
+async def test_poll_saves_summaries_of_new_filings_on_held_stocks(db_session, monkeypatch):
+    import httpx
+    from sqlalchemy import select
+
+    from app.models.user import User
+    from app.models.watchlist import WatchlistItem
+    from app.services import filing_summary
+
+    today = utcnow().strftime("%d-%b-%Y %H:%M:%S")
+    xml = BSE.replace("04-Dec-2026 00:24:36", today)
+    user = (await db_session.execute(select(User))).scalars().first()
+    db_session.add_all([ListedSecurity(ticker="EXLABS.NS", name="Example Labs Limited", exchange="NSE"),
+                        Stock(ticker="EXLABS.NS", name="Example Labs")])
+    await db_session.flush()
+    db_session.add(WatchlistItem(user_id=user.id, ticker="EXLABS.NS"))
+    await db_session.commit()
+
+    async def fake_summary(link, subject):
+        return {"ai_headline": "Example Labs files its call transcript", "ai_hook": None, "ai_category": "Investor Meet",
+                "ai_sentiment": "Neutral", "ai_summary": None}
+
+    class Client:
+        async def get(self, url):
+            return httpx.Response(200, text=xml if "bseindia" in url else "<rss></rss>", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(filing_summary, "summarize_filing", fake_summary)
+    assert await exchange_feeds.poll_feeds(db_session, Client()) == 2
+    db_session.expire_all()
+    saved = (await db_session.execute(select(ExchangeFiling).where(ExchangeFiling.ticker == "EXLABS.NS"))).scalar_one()
+    assert saved.ai_headline == "Example Labs files its call transcript" and saved.ai_category == "Investor Meet"
