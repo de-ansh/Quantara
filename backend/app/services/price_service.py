@@ -139,6 +139,10 @@ async def refresh_prices(db: AsyncSession, tickers: list[str] | None = None) -> 
             logger.warning(f"Price refresh batch {start // PRICE_BATCH + 1} failed: {e}")
     if not quotes:
         return 0
+    from app.services.nse_closes import fix_previous_closes
+
+    prevs = await fix_previous_closes({t: q[1] for t, q in quotes.items()})
+    quotes = {t: (q[0], prevs[t]) for t, q in quotes.items()}
 
     now = utcnow()
     for stock in stocks:
