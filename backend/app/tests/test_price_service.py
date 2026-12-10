@@ -243,3 +243,32 @@ async def test_fundamentals_pass_stops_when_yahoo_rate_limits(db_session, monkey
     monkeypatch.setattr(price_service, "fetch_fundamentals", fetch)
     assert await price_service.refresh_fundamentals(db_session, limit=4) == 1
     assert len(calls) == 2  # no third or fourth request once Yahoo said stop
+
+
+@pytest.mark.asyncio
+async def test_market_hours_passes_leave_per_stock_yahoo_work_for_later(db_session, monkeypatch):
+    import app.core.market_hours as market_hours
+    from app.services import fund_holdings, fund_returns, mutual_funds, statements, verdict_tracking
+
+    ran: list[str] = []
+
+    def stub(name):
+        async def run(db, *args, **kwargs):
+            ran.append(name)
+        return run
+
+    for module, name in ((price_service, "refresh_prices"), (mutual_funds, "refresh_funds"),
+                         (fund_holdings, "refresh_fund_holdings"), (fund_returns, "refresh_fund_returns"),
+                         (price_service, "refresh_fundamentals"), (price_service, "refresh_technicals"),
+                         (price_service, "score_unrated_stocks"), (statements, "refresh_statements"),
+                         (verdict_tracking, "snapshot_verdicts")):
+        monkeypatch.setattr(module, name, stub(name))
+
+    monkeypatch.setattr(market_hours, "nse_open", lambda now=None: True)
+    await price_service.refresh_pass(db_session)
+    assert "refresh_prices" in ran and "refresh_fundamentals" not in ran and "refresh_statements" not in ran
+
+    ran.clear()
+    monkeypatch.setattr(market_hours, "nse_open", lambda now=None: False)
+    await price_service.refresh_pass(db_session)
+    assert {"refresh_fundamentals", "refresh_technicals", "score_unrated_stocks", "refresh_statements"} <= set(ran)

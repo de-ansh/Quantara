@@ -330,31 +330,36 @@ async def refresh_technicals(db: AsyncSession, max_age: timedelta = TECHNICALS_M
     return updated
 
 
+async def refresh_pass(db: AsyncSession) -> None:
+    """One scheduled pass: prices and NAVs always; the per-stock Yahoo work only outside market hours."""
+    from app.core.market_hours import nse_open
+    from app.services.fund_holdings import refresh_fund_holdings
+    from app.services.fund_returns import refresh_fund_returns
+    from app.services.mutual_funds import refresh_funds
+    from app.services.statements import refresh_statements
+    from app.services.verdict_tracking import snapshot_verdicts
+
+    await refresh_prices(db)
+    await refresh_funds(db)  # AMFI NAVs; no-op unless 6 hours have passed
+    await refresh_fund_holdings(db)  # what held funds own; no-op unless a fund wasn't checked this week
+    await refresh_fund_returns(db)  # held funds' peers' track records, weekly, 100 per pass
+    # One Yahoo request per stock: in market hours, passes come every 5 minutes and this load got the server
+    # rate limited, live prices included. The ~70 passes outside market hours cover every stock daily.
+    if not nse_open():
+        await refresh_fundamentals(db)  # no-op unless a stock is >24h stale
+        await refresh_technicals(db)  # no-op until a day has passed
+        await score_unrated_stocks(db)
+        await refresh_statements(db)  # weekly per stock, 50 per pass
+    await snapshot_verdicts(db)  # once a day in effect: later runs that day add nothing
+
+
 async def run_periodic_price_refresh(interval_seconds: int = PRICE_REFRESH_INTERVAL_SECONDS) -> None:
     """Background loop; one worker refreshes at a time via an advisory lock."""
     from app.core.database import AsyncSessionLocal, run_exclusive
 
     async def _job() -> None:
         async with AsyncSessionLocal() as db:
-            await refresh_prices(db)
-            from app.services.mutual_funds import refresh_funds
-
-            await refresh_funds(db)  # AMFI NAVs; no-op unless 6 hours have passed
-            from app.services.fund_holdings import refresh_fund_holdings
-
-            await refresh_fund_holdings(db)  # what held funds own; no-op unless a fund wasn't checked this week
-            from app.services.fund_returns import refresh_fund_returns
-
-            await refresh_fund_returns(db)  # held funds' peers' track records, weekly, 100 per pass
-            await refresh_fundamentals(db)  # no-op unless a stock is >24h stale
-            await refresh_technicals(db)  # no-op until a day has passed
-            await score_unrated_stocks(db)
-            from app.services.statements import refresh_statements
-            from app.services.verdict_tracking import snapshot_verdicts
-
-            await refresh_statements(db)  # weekly per stock, 50 per pass
-
-            await snapshot_verdicts(db)  # once a day in effect: later runs that day add nothing
+            await refresh_pass(db)
 
     while True:
         try:
