@@ -62,6 +62,10 @@ async def refresh_live(db: AsyncSession) -> int:
     quotes = {t: q for t in tickers if t in raw and (q := latest_minute(raw[t]))}
     if not quotes:
         return 0
+    from app.services.nse_closes import fix_previous_closes
+
+    prevs = await fix_previous_closes({t: q[1] for t, q in quotes.items()})
+    quotes = {t: (q[0], prevs[t], q[2]) for t, q in quotes.items()}
     stocks = (await db.execute(select(Stock).where(Stock.ticker.in_(list(quotes))))).scalars().all()
     for stock in stocks:
         price, prev, at = quotes[stock.ticker]

@@ -1,0 +1,61 @@
+"""Previous close from NSE's official bhavcopy when Yahoo's daily history skips a day."""
+
+from datetime import UTC, date, datetime
+
+import httpx
+import pytest
+
+from app.services import nse_closes
+
+BHAV = """SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE
+EXLABS, EQ, 09-Dec-2026, 1603.00, 1605, 1640, 1600, 1629, 1629.00, 1620
+EXSME, SM, 09-Dec-2026, 50.00, 50, 51, 49, 50.5, 50.50, 50
+EXSPLIT, EQ, 09-Dec-2026, 680.00, 680, 700, 670, 691, 691.90, 690
+EXBOND, N1, 09-Dec-2026, 100.00, 100, 100, 100, 100, 100.00, 100
+"""
+# Wednesday 10 Dec 2026, 12:30 IST (07:00 UTC), and the same day before the open
+IN_SESSION = datetime(2026, 12, 10, 7, 0, tzinfo=UTC)
+BEFORE_OPEN = datetime(2026, 12, 10, 3, 0, tzinfo=UTC)
+
+
+def test_parse_keeps_equity_series_only():
+    assert nse_closes.parse_bhavcopy(BHAV) == {"EXLABS.NS": 1629.0, "EXSME.NS": 50.5, "EXSPLIT.NS": 691.9}
+
+
+@pytest.mark.asyncio
+async def test_official_close_replaces_yahoos_once_the_session_begins(monkeypatch):
+    async def closes(day):
+        assert day == date(2026, 12, 10)
+        return nse_closes.parse_bhavcopy(BHAV)
+
+    monkeypatch.setattr(nse_closes, "closes_before", closes)
+    yahoo = {"EXLABS.NS": 1603.0, "EXSPLIT.NS": 138.38, "EXSME.NS": None, "AAPL": 200.0, "GONE.NS": 10.0}
+    fixed = await nse_closes.fix_previous_closes(yahoo, IN_SESSION)
+    assert fixed["EXLABS.NS"] == 1629.0  # Yahoo had skipped 9 Dec and given 8 Dec's close
+    assert fixed["EXSME.NS"] == 50.5
+    assert fixed["EXSPLIT.NS"] == 138.38  # a 1:5 split goes ex today: Yahoo's adjusted close stays
+    assert fixed["AAPL"] == 200.0 and fixed["GONE.NS"] == 10.0
+    assert await nse_closes.fix_previous_closes(yahoo, BEFORE_OPEN) == yahoo  # Yahoo's last bar is still yesterday's
+
+
+@pytest.mark.asyncio
+async def test_closes_before_skips_holidays_but_never_a_failed_day(monkeypatch):
+    asked: list[str] = []
+    answers = {"09122026": (404, ""), "08122026": (200, BHAV)}
+
+    async def get(self, url, **kwargs):
+        day = url.rsplit("_", 1)[1].removesuffix(".csv")
+        asked.append(day)
+        status, text = answers.get(day, (500, ""))
+        return httpx.Response(status, text=text)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+    nse_closes._cache.clear()
+    assert (await nse_closes.closes_before(date(2026, 12, 10)))["EXLABS.NS"] == 1629.0
+    assert asked == ["09122026", "08122026"]
+    assert await nse_closes.closes_before(date(2026, 12, 10)) and len(asked) == 2  # cached
+
+    answers["09122026"] = (403, "")
+    nse_closes._cache.clear()
+    assert await nse_closes.closes_before(date(2026, 12, 10)) == {}  # refused: don't use 8 Dec's closes instead
+    nse_closes._cache.clear()
