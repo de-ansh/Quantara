@@ -86,6 +86,9 @@ async def test_pages_fall_back_to_the_kept_feeds_when_nse_refuses(client, db_ses
     db_session.add(ListedSecurity(ticker="EXLABS.NS", name="Example Labs Limited", exchange="NSE"))
     await db_session.commit()
     await _store(db_session, "bse", "announcements", BSE)
+    from sqlalchemy import update
+    await db_session.execute(update(ExchangeFiling).values(published_at=utcnow()))  # the fixture's dates age out
+    await db_session.commit()
 
     async def refused(path, ttl=0):
         return None

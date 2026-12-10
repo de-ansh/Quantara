@@ -1,6 +1,6 @@
 """Keep `listed_securities` in step with the exchanges' official lists, once a day.
 
-NSE: the equity master list and the ETF list. BSE: the latest daily bhavcopy (BSE's list API
+NSE: the equity master list, the SME (Emerge) list and the ETF list. BSE: the latest daily bhavcopy (BSE's list API
 refuses scripts); scrips also on NSE (same ISIN) are skipped so each security appears once. US:
 Nasdaq Trader's list of everything traded on Nasdaq, NYSE and the other US exchanges, minus
 bonds, preferreds, warrants and rights, which share their company's name but aren't its shares.
@@ -25,6 +25,7 @@ from app.models.stock import Stock
 logger = get_logger(__name__)
 
 NSE_EQUITY_LIST = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
+NSE_SME_LIST = "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv"
 NSE_ETF_LIST = "https://nsearchives.nseindia.com/content/equities/eq_etfseclist.csv"
 # Always tracked (prices, fundamentals, risk), so the screener has a real universe to filter
 NIFTY_500_LIST = "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv"
@@ -67,9 +68,10 @@ def _share_kind(symbol: str) -> str:
 
 
 def parse_nse(text: str) -> list[dict]:
+    """NSE's main-board or SME list; the SME file spells its headers with underscores."""
     return [
-        {"ticker": f"{r['SYMBOL']}.NS", "name": r["NAME OF COMPANY"] + _share_kind(r["SYMBOL"]), "exchange": "NSE",
-         "isin": r.get("ISIN NUMBER") or None, "is_etf": False}
+        {"ticker": f"{r['SYMBOL']}.NS", "name": (r.get("NAME OF COMPANY") or r["NAME_OF_COMPANY"]) + _share_kind(r["SYMBOL"]),
+         "exchange": "NSE", "isin": r.get("ISIN NUMBER") or r.get("ISIN_NUMBER") or None, "is_etf": False}
         for r in _rows(text) if r.get("SYMBOL")
     ]
 
@@ -213,12 +215,14 @@ async def refresh_directory(db: AsyncSession) -> dict[str, int]:
     """Re-load each market whose list downloaded; a failed source keeps yesterday's rows."""
     counts: dict[str, int] = {}
     async with httpx.AsyncClient(timeout=60.0, headers=_HEADERS, follow_redirects=True) as client:
-        nse_text, etf_text, bse_text, us_text, nifty500_text = await asyncio.gather(
-            _get(client, NSE_EQUITY_LIST), _get(client, NSE_ETF_LIST),
+        nse_text, sme_text, etf_text, bse_text, us_text, nifty500_text = await asyncio.gather(
+            _get(client, NSE_EQUITY_LIST), _get(client, NSE_SME_LIST), _get(client, NSE_ETF_LIST),
             _latest_bhavcopy(client, date.today()), _get(client, US_LIST), _get(client, NIFTY_500_LIST),
         )
-    # Shares and ETFs replace NSE rows together, so a failed ETF list doesn't wipe yesterday's ETFs
-    nse = parse_nse(nse_text) + parse_nse_etfs(etf_text) if nse_text and etf_text else []
+    # Shares, SME shares and ETFs replace NSE rows together, so one failed list doesn't wipe yesterday's rows;
+    # a company moving from SME to the main board could sit in both files for a day, so each ticker is kept once
+    nse = list({r["ticker"]: r for r in parse_nse(nse_text) + parse_nse(sme_text) + parse_nse_etfs(etf_text)}.values()) \
+        if nse_text and sme_text and etf_text else []
     # One price file for both Indian exchanges: an NSE company's BSE close, matched by ISIN
     prices = parse_bse_prices(bse_text) if bse_text else {}
     for row in nse:
