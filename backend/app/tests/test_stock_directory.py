@@ -141,8 +141,12 @@ async def test_verdict_needs_scores_then_maps_final_score(client, db_session):
 @pytest.mark.asyncio
 async def test_refresh_loads_every_list_and_names_bare_ticker_stocks(db_session, monkeypatch):
     nifty = "Company Name,Industry,Symbol,Series,ISIN Code\nTata Consultancy Services Ltd.,IT,TCS,EQ,INE467B01029\n"
-    pages = {stock_directory.NSE_EQUITY_LIST: NSE, stock_directory.NSE_ETF_LIST: NSE_ETF, stock_directory.US_LIST: US,
-             stock_directory.NIFTY_500_LIST: nifty}
+    # The SME file spells its headers differently; TMPV in both files (moving boards) is kept once
+    sme = ("SYMBOL,NAME_OF_COMPANY,SERIES,DATE_OF_LISTING,PAID_UP_VALUE,ISIN_NUMBER,FACE_VALUE,\n"
+           "EXSME,Example Small Co Limited,SM,08-Dec-26,10,INE000S01011,10,\n"
+           "TMPV,Tata Motors Passenger Vehicles Limited,ST,14-Oct-25,2,INE155A01022,2,\n")
+    pages = {stock_directory.NSE_EQUITY_LIST: NSE, stock_directory.NSE_SME_LIST: sme, stock_directory.NSE_ETF_LIST: NSE_ETF,
+             stock_directory.US_LIST: US, stock_directory.NIFTY_500_LIST: nifty}
 
     async def fake_get(client, url):
         return pages[url]
@@ -155,14 +159,20 @@ async def test_refresh_loads_every_list_and_names_bare_ticker_stocks(db_session,
     db_session.add(Stock(ticker="AAPL", name="AAPL"))  # tracked from a watchlist before it had a name
     await db_session.commit()
 
-    # TCS from the Nifty 500 file, then every other NSE share (TMPV); ETFs aren't tracked
-    assert await stock_directory.refresh_directory(db_session) == {"NSE": 4, "BSE": 3, "US": 5, "newly_tracked": 2}
+    # TCS from the Nifty 500 file, then every other NSE share (TMPV, SME EXSME); ETFs aren't tracked
+    assert await stock_directory.refresh_directory(db_session) == {"NSE": 5, "BSE": 3, "US": 5, "newly_tracked": 3}
     assert await db_session.get(Stock, "TMPV.NS") is not None and await db_session.get(Stock, "NIFTYBEES.NS") is None
+    sme_row = await db_session.get(ListedSecurity, "EXSME.NS")
+    assert sme_row.name == "Example Small Co Limited" and sme_row.isin == "INE000S01011"
     stock = await db_session.get(Stock, "AAPL")
     await db_session.refresh(stock)
     assert stock.name == "Apple Inc."
     assert (await db_session.get(Stock, "TCS.NS")) is not None  # Nifty 500 members are tracked
-    assert await stock_directory.refresh_directory(db_session) == {"NSE": 4, "BSE": 3, "US": 5, "newly_tracked": 0}
+    assert await stock_directory.refresh_directory(db_session) == {"NSE": 5, "BSE": 3, "US": 5, "newly_tracked": 0}
+
+    pages[stock_directory.NSE_SME_LIST] = None  # SME list down: yesterday's NSE rows stay
+    assert "NSE" not in await stock_directory.refresh_directory(db_session)
+    assert await db_session.get(ListedSecurity, "EXSME.NS") is not None
 
 
 def test_bhavcopy_prices_reach_untracked_rows():
