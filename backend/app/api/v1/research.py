@@ -321,6 +321,7 @@ async def search_stocks(
                     turnover_min_cr)
     if all(f is None for f in data_filters):
         q = (query or "").strip().upper()
+        listed = directory  # market-filtered, tracked stocks included: for the misspelling fallback below
         directory = directory.where(~ListedSecurity.ticker.in_(select(Stock.ticker)))
         if q:
             directory = directory.where(
@@ -350,6 +351,19 @@ async def search_stocks(
             )
             response_items += [_directory_item(d) for d in hits.scalars()]
         total += dir_total
+
+        if q and total == 0 and offset == 0:
+            # Nothing contains the text, so it's probably misspelt: offer the closest company names
+            from app.services.stock_lookup import EXCHANGE_PREFERENCE, close_name_matches
+
+            pairs = (await db.execute(
+                listed.with_only_columns(ListedSecurity.ticker, ListedSecurity.name).order_by(EXCHANGE_PREFERENCE)
+            )).all()
+            tickers = close_name_matches(q, [(t, n) for t, n in pairs], limit)
+            tracked = {s.ticker: s for s in (await db.execute(select(Stock).where(Stock.ticker.in_(tickers)))).scalars()}
+            listings = {d.ticker: d for d in (await db.execute(select(ListedSecurity).where(ListedSecurity.ticker.in_(tickers)))).scalars()}
+            response_items = [to_search_item(tracked[t]) if t in tracked else _directory_item(listings[t]) for t in tickers]
+            total = len(response_items)
 
     return StockSearchListResponse(stocks=response_items, total_count=int(total))
 

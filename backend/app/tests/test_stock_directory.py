@@ -292,3 +292,26 @@ async def test_symbols_with_an_ampersand_can_be_held_and_watched(client, db_sess
 
     added = await client.post("/api/v1/watchlist/", json={"ticker": "M&M"}, headers=headers)
     assert added.status_code in (200, 201) and [i["ticker"] for i in added.json()["items"]] == ["M&M.NS"]
+
+
+def test_misspelt_names_find_the_closest_company():
+    from app.services.stock_lookup import close_name_matches
+
+    listings = [("EXLX.NS", "Example Elxsi Limited"), ("EXLX.BO", "Example Elxsi Ltd"), ("OTHER.NS", "Other Labs Limited")]
+    assert close_name_matches("example elexi", listings, 5) == ["EXLX.NS", "EXLX.BO"]
+    assert close_name_matches("nothing like it", listings, 5) == []
+
+
+@pytest.mark.asyncio
+async def test_search_falls_back_to_close_names_when_nothing_contains_the_text(client, db_session):
+    db_session.add(Stock(ticker="EXLX.NS", name="Example Elxsi Ltd"))
+    db_session.add_all([
+        ListedSecurity(ticker="EXLX.NS", name="Example Elxsi Limited", exchange="NSE"),
+        ListedSecurity(ticker="OTHER.NS", name="Other Labs Limited", exchange="NSE"),
+    ])
+    await db_session.commit()
+    headers = await _headers(client)
+
+    page = (await client.get("/api/v1/stocks/search?query=example elexi", headers=headers)).json()
+    assert [s["ticker"] for s in page["stocks"]] == ["EXLX.NS"] and page["stocks"][0]["tracked"]
+    assert (await client.get("/api/v1/stocks/search?query=zzqqxx", headers=headers)).json()["total_count"] == 0

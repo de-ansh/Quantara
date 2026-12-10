@@ -1,6 +1,7 @@
 """Find a tracked stock, or verify an untracked ticker against Yahoo and start tracking it."""
 
 import asyncio
+import difflib
 import re
 
 import yfinance as yf
@@ -30,6 +31,20 @@ def last_close(ticker: str) -> float | None:
 EXCHANGE_PREFERENCE = case(
     (ListedSecurity.exchange == "NSE", 0), (ListedSecurity.exchange == "BSE", 1), else_=2
 )
+
+
+def _name_key(name: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"\b(limited|ltd|inc|corp|corporation|the)\b|[^a-z0-9 ]", " ", name.lower())).strip()
+
+
+def close_name_matches(query: str, listings: list[tuple[str, str]], limit: int) -> list[str]:
+    """Tickers whose company name is close to a misspelt `query` ("infosis" -> Infosys), best first.
+    `listings` is (ticker, name) in preference order; every ticker of a matched name is kept, in that order."""
+    by_name: dict[str, list[str]] = {}
+    for ticker, name in listings:
+        by_name.setdefault(_name_key(name), []).append(ticker)
+    names = difflib.get_close_matches(_name_key(query), list(by_name), n=limit, cutoff=0.75)
+    return [t for n in names for t in by_name[n]][:limit]
 
 
 async def resolve_ticker(db: AsyncSession, text: str) -> str | None:

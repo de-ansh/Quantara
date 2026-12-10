@@ -86,6 +86,9 @@ async def test_pages_fall_back_to_the_kept_feeds_when_nse_refuses(client, db_ses
     db_session.add(ListedSecurity(ticker="EXLABS.NS", name="Example Labs Limited", exchange="NSE"))
     await db_session.commit()
     await _store(db_session, "bse", "announcements", BSE)
+    from sqlalchemy import update
+    await db_session.execute(update(ExchangeFiling).values(published_at=utcnow()))  # the fixture's dates age out
+    await db_session.commit()
 
     async def refused(path, ttl=0):
         return None
@@ -138,3 +141,50 @@ async def test_ipos_come_from_sebi_prospectuses_and_nse_listing_dates(monkeypatc
     assert rows[0]["document_url"].endswith("rhp_1.html") and rows[0]["symbol"] is None
     assert rows[1]["symbol"] == "EXTRANS" and rows[1]["listing_date"] == "2026-12-03"
     assert not any(r["analysable"] for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_new_filings_on_held_or_watched_stocks_are_sent_to_slack(db_session, monkeypatch):
+    from sqlalchemy import select
+
+    from app.core.config import settings
+    from app.models.portfolio import Portfolio, PortfolioPosition
+    from app.models.user import User
+    from app.models.watchlist import WatchlistItem
+
+    user = (await db_session.execute(select(User))).scalars().first()
+    db_session.add_all([Stock(ticker="EXLABS.NS", name="Example Labs"), Stock(ticker="500001.BO", name="Other Co")])
+    await db_session.flush()
+    pf = Portfolio(user_id=user.id, name="Main")
+    pf.positions.append(PortfolioPosition(ticker="EXLABS.NS", weight=1.0, shares=1, cost_basis=10))
+    db_session.add_all([pf, WatchlistItem(user_id=user.id, ticker="500001.BO")])
+    await db_session.commit()
+
+    now = utcnow()
+    new = [
+        ExchangeFiling(source="bse", feed="announcements", link="https://example.com/a.pdf", company="Example Labs Ltd",
+                       ticker="EXLABS.NS", subject="Outcome of Board Meeting - Financial Results", published_at=now),
+        ExchangeFiling(source="bse", feed="announcements", link="https://example.com/b.pdf", company="Other Co Ltd",
+                       scrip="500001", subject="Press release", published_at=now),
+        ExchangeFiling(source="bse", feed="announcements", link="https://example.com/c.pdf", company="Example Labs Ltd",
+                       ticker="EXLABS.NS", subject="Old news", published_at=datetime(2020, 1, 1)),  # not news any more
+        ExchangeFiling(source="bse", feed="announcements", link="https://example.com/d.pdf", company="Nobody's Ltd",
+                       ticker="NOBODY.NS", subject="Press release", published_at=now),  # nobody holds it
+    ]
+    sent: list[tuple[str, int]] = []
+
+    async def fake_slack(text, user_id=None):
+        sent.append((text, user_id))
+        return True
+
+    monkeypatch.setattr(exchange_feeds, "notify_slack", fake_slack)
+    monkeypatch.setattr(settings, "slack_bot_token", None)
+    assert await exchange_feeds.alert_new_filings(db_session, new) == 0  # Slack not set up
+
+    monkeypatch.setattr(settings, "slack_bot_token", "x")
+    monkeypatch.setattr(settings, "slack_users", f"UEXAMPLE:{user.id}")
+    assert await exchange_feeds.alert_new_filings(db_session, new) == 1
+    [(text, uid)] = sent
+    assert uid == user.id
+    assert "Example Labs Ltd>, Financial Results" in text and "/research/500001.BO|Other Co Ltd>" in text
+    assert "Old news" not in text and "Nobody" not in text and "<https://example.com/a.pdf|Open>" in text
