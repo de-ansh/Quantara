@@ -15,15 +15,19 @@ from typing import Any
 
 import httpx
 import sentry_sdk
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, union
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import sleep_wall, utcnow
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.exchange_filing import ExchangeFiling
 from app.models.listed_security import ListedSecurity
+from app.models.portfolio import Portfolio, PortfolioPosition
 from app.models.stock import Stock
+from app.models.watchlist import WatchlistItem
+from app.services.notify import linked_users, notify_slack
 
 logger = get_logger(__name__)
 
@@ -118,7 +122,7 @@ async def ticker_names(db: AsyncSession) -> dict[str, str]:
 async def poll_feeds(db: AsyncSession, client: httpx.AsyncClient) -> int:
     """Fetch every feed once and keep what's new; returns how many items were added."""
     names = await ticker_names(db)
-    added = 0
+    added, fresh = 0, []
     for source, feed, url in FEEDS:
         try:
             resp = await client.get(url)
@@ -132,12 +136,58 @@ async def poll_feeds(db: AsyncSession, client: httpx.AsyncClient) -> int:
         if rows:
             result = await db.execute(
                 pg_insert(ExchangeFiling).values(rows).on_conflict_do_nothing(constraint="uq_exchange_filing")
-                .returning(ExchangeFiling.id)
+                .returning(ExchangeFiling)
             )
-            added += len(result.all())
+            new = list(result.scalars())
+            added += len(new)
+            fresh += [f for f in new if f.source == "bse"]
     await db.execute(delete(ExchangeFiling).where(ExchangeFiling.published_at < utcnow() - timedelta(days=KEEP_DAYS)))
     await db.commit()
+    if fresh:
+        await alert_new_filings(db, fresh)
     return added
+
+
+def filing_alert(filings: list[ExchangeFiling]) -> str:
+    """One Slack message listing new filings, each with a link to the stock's page and to the document."""
+    base = settings.frontend_url.rstrip("/")
+    lines = [":page_facing_up: *New filing" + ("s" if len(filings) > 1 else "") + " on your stocks*"]
+    for f in filings:
+        subject = (f.subject or "").strip()
+        subject = subject[:280] + "…" if len(subject) > 280 else subject
+        lines.append(f"• <{base}/research/{_ticker(f)}|{f.company}>, {category(f.subject)}: {subject} <{f.link}|Open>")
+    return "\n".join(lines)
+
+
+async def alert_new_filings(db: AsyncSession, new: list[ExchangeFiling]) -> int:
+    """DM each Slack-linked user the new filings on stocks they hold or watch; returns how many messages went.
+
+    Only BSE's feed is used here: it carries every announcement (NSE's holds a handful at a time) and nearly every
+    NSE company is also listed on BSE, so one source means no double pings. An item published days ago that only
+    now turned up in the feed isn't news, so it's skipped.
+    """
+    users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
+    recent = utcnow() - timedelta(days=1)  # published_at is IST; a few hours either way doesn't matter here
+    by_ticker: dict[str, list[ExchangeFiling]] = {}
+    for f in new:
+        if f.published_at >= recent and _ticker(f):
+            by_ticker.setdefault(_ticker(f), []).append(f)
+    if not users or not by_ticker:
+        return 0
+    owners = (await db.execute(union(
+        select(Portfolio.user_id, PortfolioPosition.ticker).join(PortfolioPosition, PortfolioPosition.portfolio_id == Portfolio.id)
+        .where(PortfolioPosition.ticker.in_(by_ticker)),
+        select(WatchlistItem.user_id, WatchlistItem.ticker).where(WatchlistItem.ticker.in_(by_ticker)),
+    ))).all()
+    per_user: dict[int, set[str]] = {}
+    for user_id, ticker in owners:
+        if user_id in users:
+            per_user.setdefault(user_id, set()).add(ticker)
+    sent = 0
+    for user_id, tickers in per_user.items():
+        items = [f for t in sorted(tickers) for f in by_ticker[t]]
+        sent += await notify_slack(filing_alert(items), user_id=user_id)
+    return sent
 
 
 # ---------- Reading: shaped like the NSE-API versions the pages already understand
