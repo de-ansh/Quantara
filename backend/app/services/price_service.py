@@ -11,6 +11,7 @@ import sentry_sdk
 import yfinance as yf
 from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
+from yfinance.exceptions import YFRateLimitError
 
 from app.core.clock import sleep_wall, utcnow
 from app.core.config import settings
@@ -172,6 +173,8 @@ def fetch_fundamentals(ticker: str) -> dict[str, Any] | None:
     """Name, sector, market cap, trailing P/E and beta from Yahoo; None if unavailable."""
     try:
         info = yf.Ticker(ticker).info or {}
+    except YFRateLimitError:
+        raise  # the caller stops its pass: every further lookup would be refused too
     except Exception as e:
         logger.warning(f"Fundamentals lookup failed for {ticker}: {e}")
         return None
@@ -228,6 +231,10 @@ async def refresh_fundamentals(
         except TimeoutError:
             logger.warning(f"Fundamentals for {stock.ticker} timed out")
             continue
+        except YFRateLimitError:
+            # Pressing on made Yahoo refuse the live prices too; the rest wait for the next pass
+            logger.warning(f"Yahoo is rate limiting; fundamentals pass stopped after {updated}/{len(due)}")
+            break
         if data is None:
             continue
         for field, value in data.items():

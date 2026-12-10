@@ -224,3 +224,22 @@ def test_yahoo_downloads_run_one_at_a_time(monkeypatch):
     for t in threads:
         t.join()
     assert overlapped == [False] * 4
+
+
+@pytest.mark.asyncio
+async def test_fundamentals_pass_stops_when_yahoo_rate_limits(db_session, monkeypatch):
+    from yfinance.exceptions import YFRateLimitError
+
+    db_session.add_all([Stock(ticker=f"RL{i}.NS", name=f"RL{i}") for i in range(4)])
+    await db_session.commit()
+    calls: list[str] = []
+
+    def fetch(t):
+        calls.append(t)
+        if len(calls) == 2:
+            raise YFRateLimitError()
+        return {"name": t}
+
+    monkeypatch.setattr(price_service, "fetch_fundamentals", fetch)
+    assert await price_service.refresh_fundamentals(db_session, limit=4) == 1
+    assert len(calls) == 2  # no third or fourth request once Yahoo said stop
