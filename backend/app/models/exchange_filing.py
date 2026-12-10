@@ -28,3 +28,11 @@ class ExchangeFiling(Base):
     subject: Mapped[str | None] = mapped_column(Text, nullable=True)
     published_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True, comment="IST, as published")
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    # Filled for filings on held or watched stocks (services/filing_summary.py)
+    ai_headline: Mapped[str | None] = mapped_column(String(200), nullable=True, comment="AI headline of the filing")
+    ai_hook: Mapped[str | None] = mapped_column(String(300), nullable=True, comment="AI: the one most notable fact")
+    ai_category: Mapped[str | None] = mapped_column(String(40), nullable=True,
+                                                    comment="AI category, one of filing_summary.CATEGORIES")
+    ai_sentiment: Mapped[str | None] = mapped_column(String(10), nullable=True,
+                                                     comment="AI: Positive, Neutral or Negative for shareholders")
+    ai_summary: Mapped[str | None] = mapped_column(Text, nullable=True, comment="AI summary, one or two sentences")

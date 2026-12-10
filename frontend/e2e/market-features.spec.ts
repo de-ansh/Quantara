@@ -233,6 +233,24 @@ test('filings feed filters by category and search', async ({ page }) => {
   await expect(page.getByText('Partnership announced.')).toHaveCount(0);
 });
 
+test('filings on your stocks show the AI headline, key point and sentiment', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/api/v1/market/filings**', route => route.fulfill({ json: [
+    { ticker: 'EXLABS.NS', company: 'Example Labs Ltd', category: 'Partnership/JV', summary: 'Press Release', filed_at: '2026-11-11 14:20:42',
+      pdf_url: 'https://www.bseindia.com/a.pdf', headline: 'Example Labs extends a media partnership', hook: 'Zero downtime through a major tournament',
+      sentiment: 'Positive', ai_summary: 'The multi-year partnership continues.' },
+    { ticker: 'OTHER.NS', company: 'Other Co', category: 'General Updates', summary: 'Trading window closure.', filed_at: '2026-11-11 13:00:00', pdf_url: null },
+  ] }));
+  await page.goto('/filings');
+  await expect(page.getByText('Example Labs extends a media partnership')).toBeVisible();
+  await expect(page.getByText('Zero downtime through a major tournament')).toBeVisible();
+  await expect(page.getByText('Positive', { exact: true })).toBeVisible();
+  await expect(page.getByText('The multi-year partnership continues.')).toBeVisible();
+  await expect(page.getByText('Trading window closure.')).toBeVisible(); // no summary: the exchange subject as before
+  await page.getByLabel('Search filings').fill('tournament');
+  await expect(page.getByText('Trading window closure.')).toHaveCount(0);
+});
+
 test('declared results show growth and leaderboards', async ({ page }) => {
   await signedIn(page);
   await page.route('**/api/v1/market/events', route => route.fulfill({ json: { earnings: [], corporate_actions: [], ipos: [] } }));

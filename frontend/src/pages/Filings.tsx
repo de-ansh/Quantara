@@ -13,7 +13,13 @@ import { EmptyState, Notice } from "@/components/ui/feedback"
 import { SearchInput } from "@/components/ui/field"
 import { Chips, Segmented } from "@/components/ui/tabs"
 
-interface Filing { ticker: string; company: string | null; category: string | null; summary: string | null; filed_at: string | null; pdf_url: string | null }
+interface Filing {
+    ticker: string; company: string | null; category: string | null; summary: string | null; filed_at: string | null; pdf_url: string | null
+    // AI summary: filings on held or watched stocks only
+    headline?: string | null; hook?: string | null; sentiment?: "Positive" | "Neutral" | "Negative" | null; ai_summary?: string | null
+}
+
+const SENTIMENT_TONE = { Positive: "positive", Neutral: "neutral", Negative: "negative" } as const
 
 const RANGES = [[1, "Today"], [3, "3 days"], [7, "7 days"]] as const
 const time = (s: string | null) => (s ? new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—")
@@ -40,7 +46,7 @@ export default function Filings() {
     const rows = (data ?? []).filter(f =>
         (!category || f.category === category)
         && (!mineOnly || watched.has(f.ticker))
-        && (!q || f.ticker.toLowerCase().includes(q) || (f.company ?? "").toLowerCase().includes(q) || (f.summary ?? "").toLowerCase().includes(q)))
+        && (!q || [f.ticker, f.company, f.summary, f.headline, f.hook, f.ai_summary].some(t => (t ?? "").toLowerCase().includes(q))))
 
     return (
         <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
@@ -69,9 +75,17 @@ export default function Filings() {
                                 <Link to={`/research/${f.ticker}`} className="font-medium text-foreground hover:text-primary">{cleanTickerDisplay(f.ticker)}</Link>
                                 <span className="text-xs text-muted-foreground">{f.company}</span>
                                 {f.category && <Badge>{f.category}</Badge>}
+                                {f.sentiment && <Badge variant={SENTIMENT_TONE[f.sentiment]} dot>{f.sentiment}</Badge>}
                                 {f.pdf_url && <Button asChild variant="link" size="xs" className="ml-auto"><a href={f.pdf_url} target="_blank" rel="noreferrer">PDF</a></Button>}
                             </div>
-                            {f.summary && <p className="text-muted-foreground">{f.summary}</p>}
+                            {f.headline ? (
+                                <div className="space-y-1">
+                                    <p className="font-medium text-foreground">{f.headline}</p>
+                                    {f.hook && <p className="text-foreground"><span aria-hidden="true">📌 </span>{f.hook}</p>}
+                                    {f.ai_summary && <p className="text-muted-foreground">{f.ai_summary}</p>}
+                                    <p className="text-xs text-muted-foreground">AI summary of the filing{f.summary ? ` · Exchange subject: ${f.summary}` : ""}</p>
+                                </div>
+                            ) : f.summary && <p className="text-muted-foreground">{f.summary}</p>}
                         </li>
                     ))}
                 </ul>
