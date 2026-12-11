@@ -58,6 +58,13 @@ class Settings(BaseSettings):
     slack_app_token: str | None = None  # xapp-..., with the connections:write scope
     # Who may use it: comma-separated SlackUserID:QuantaraUserID pairs, e.g. "U0123ABCD:8". Others are refused.
     slack_users: str = ""
+    # Outgoing email (any SMTP provider, STARTTLS on 587). With host and from set, reset links are emailed to the
+    # account's own address instead of being posted to Slack.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None  # e.g. "Quantara <no-reply@example.com>"
     # Public URL of the web UI, used to build password-reset links
     frontend_url: str = "http://localhost:5173"
     # Sign-up needs a single-use invite link (python -m app.services.invites); false lets anyone register

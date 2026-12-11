@@ -224,6 +224,79 @@ async def test_password_reset_via_slack(client: AsyncClient, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_password_reset_link_is_emailed_to_the_account_when_email_is_set_up(client: AsyncClient, monkeypatch):
+    from app.api.v1 import auth
+
+    posted: list[str] = []
+    emailed: list[tuple[str, str, str]] = []
+
+    async def fake_slack(text: str) -> None:
+        posted.append(text)
+
+    async def fake_email(to: str, subject: str, body: str) -> bool:
+        emailed.append((to, subject, body))
+        return True
+
+    monkeypatch.setattr(auth, "notify_slack", fake_slack)
+    monkeypatch.setattr(auth, "send_email", fake_email)
+    monkeypatch.setattr(settings, "slack_webhook_url", None)
+    monkeypatch.setattr(settings, "slack_bot_token", None)
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_from", "Quantara <no-reply@example.com>")
+
+    unknown = await client.post("/api/v1/auth/forgot-password", json={"email": "nobody@x.com"})
+    sent = await client.post("/api/v1/auth/forgot-password", json={"email": "test@quantara.com"})
+    assert sent.status_code == 202 and unknown.json() == sent.json() and "emailed" in sent.json()["detail"]
+    [(to, _, body)] = emailed
+    assert to == "test@quantara.com" and "/reset-password?token=" in body
+    assert posted == []  # the link goes only to the account's own mailbox
+
+
+def test_send_email_uses_starttls_and_login(monkeypatch):
+    import asyncio
+    import smtplib
+
+    from app.services import notify
+
+    seen: list[str] = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            seen.append(f"{host}:{port}")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self):
+            seen.append("tls")
+
+        def login(self, user, password):
+            seen.append(f"login {user}")
+
+        def send_message(self, message):
+            seen.append(f"to {message['To']}")
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(settings, "smtp_host", None)
+    assert asyncio.run(notify.send_email("a@example.com", "Hi", "Body")) is False  # not set up: nothing sent
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_from", "no-reply@example.com")
+    monkeypatch.setattr(settings, "smtp_user", "apikey")
+    monkeypatch.setattr(settings, "smtp_password", "secret")
+    assert asyncio.run(notify.send_email("a@example.com", "Hi", "Body")) is True
+    assert seen == ["smtp.example.com:587", "tls", "login apikey", "to a@example.com"]
+
+    def refused(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"bad credentials")
+
+    monkeypatch.setattr(smtplib, "SMTP", refused)
+    assert asyncio.run(notify.send_email("a@example.com", "Hi", "Body")) is False  # logged, not raised
+
+
+@pytest.mark.asyncio
 async def test_two_factor_login(client: AsyncClient):
     import time
 
