@@ -203,6 +203,26 @@ async def summarize(db: AsyncSession, filings: list[ExchangeFiling]) -> None:
     await db.commit()
 
 
+async def owners_of(db: AsyncSession, tickers: set[str]) -> list[tuple[int, str, str]]:
+    """(user id, ticker, why they see it) for everyone holding or watching any of `tickers`."""
+    rows = (await db.execute(union_all(
+        select(Portfolio.user_id, PortfolioPosition.ticker, literal("In your portfolio"))
+        .join(PortfolioPosition, PortfolioPosition.portfolio_id == Portfolio.id).where(PortfolioPosition.ticker.in_(tickers)),
+        select(WatchlistItem.user_id, WatchlistItem.ticker, literal("On your watchlist")).where(WatchlistItem.ticker.in_(tickers)),
+    ))).all()
+    return [(user_id, ticker, why) for user_id, ticker, why in rows]
+
+
+def slack_recipients(owners: list[tuple[int, str, str]]) -> dict[int, dict[str, str]]:
+    """Slack-linked users -> {ticker: why}; held beats watched when a user has both."""
+    users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
+    per_user: dict[int, dict[str, str]] = {}
+    for user_id, ticker, why in owners:
+        if user_id in users and per_user.setdefault(user_id, {}).get(ticker) != "In your portfolio":
+            per_user[user_id][ticker] = why
+    return per_user
+
+
 async def alert_new_filings(db: AsyncSession, new: list[ExchangeFiling]) -> int:
     """Summarise new filings on held or watched stocks, then DM each Slack-linked owner; returns messages sent.
 
@@ -217,22 +237,13 @@ async def alert_new_filings(db: AsyncSession, new: list[ExchangeFiling]) -> int:
             by_ticker.setdefault(_ticker(f), []).append(f)
     if not by_ticker:
         return 0
-    owners = (await db.execute(union_all(
-        select(Portfolio.user_id, PortfolioPosition.ticker, literal("In your portfolio"))
-        .join(PortfolioPosition, PortfolioPosition.portfolio_id == Portfolio.id).where(PortfolioPosition.ticker.in_(by_ticker)),
-        select(WatchlistItem.user_id, WatchlistItem.ticker, literal("On your watchlist")).where(WatchlistItem.ticker.in_(by_ticker)),
-    ))).all()
+    owners = await owners_of(db, set(by_ticker))
     if not owners:
         return 0
     await summarize(db, [f for t in sorted({t for _, t, _ in owners}) for f in by_ticker[t]])
 
-    users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
-    per_user: dict[int, dict[str, str]] = {}
-    for user_id, ticker, why in owners:
-        if user_id in users and per_user.setdefault(user_id, {}).get(ticker) != "In your portfolio":
-            per_user[user_id][ticker] = why  # held beats watched
     sent = 0
-    for user_id, tickers in per_user.items():
+    for user_id, tickers in slack_recipients(owners).items():
         items = [(f, tickers[t]) for t in sorted(tickers) for f in by_ticker[t]]
         sent += await notify_slack(filing_alert(items), user_id=user_id)
     return sent
