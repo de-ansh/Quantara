@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { api, apiErrorDetail } from "@/lib/api"
 
-// Without ?token= this requests a reset link (posted to Slack); with it, it sets the new password.
+// Without ?token= this requests a reset link (emailed, or posted to Slack without email); with it, it sets the new password.
 export default function ResetPassword() {
     const token = useSearchParams()[0].get("token")
     const [value, setValue] = useState("")
@@ -44,7 +44,7 @@ export default function ResetPassword() {
 
     return (
         <AuthLayout title={token ? "Set a new password" : "Reset your password"}
-            description={token ? "The link works once and expires after 15 minutes." : "A reset link will be posted to the configured Slack channel."}>
+            description={token ? "The link works once and expires after 15 minutes." : "Enter your account's email and we'll send a reset link."}>
             {done ? (
                 <div className="space-y-4">
                     <p className="text-sm" role="status">{done}</p>

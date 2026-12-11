@@ -1,4 +1,9 @@
-"""Push notifications to Slack: DMs from the Quantara bot to linked users, else an incoming webhook (no-op when neither is set)."""
+"""Push notifications to Slack: DMs from the Quantara bot to linked users, else an incoming webhook (no-op when neither is set).
+Also plain email over SMTP, for messages meant for one account's owner."""
+
+import asyncio
+import smtplib
+from email.message import EmailMessage
 
 import httpx
 
@@ -60,4 +65,31 @@ async def notify_slack(text: str, user_id: int | None = None) -> bool:
             return True
     except Exception as e:  # type only: httpx messages include the webhook URL, which is a secret
         logger.warning(f"Slack notification failed: {type(e).__name__}")
+        return False
+
+
+def email_configured() -> bool:
+    return bool(settings.smtp_host and settings.smtp_from)
+
+
+def _send(message: EmailMessage) -> None:
+    with smtplib.SMTP(settings.smtp_host or "", settings.smtp_port, timeout=20) as smtp:
+        smtp.starttls()
+        if settings.smtp_user and settings.smtp_password:
+            smtp.login(settings.smtp_user, settings.smtp_password)
+        smtp.send_message(message)
+
+
+async def send_email(to: str, subject: str, body: str) -> bool:
+    """Email `body` to `to`; returns whether the server took it. Failures are logged, never raised."""
+    if not email_configured():
+        return False
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = settings.smtp_from, to, subject
+    message.set_content(body)
+    try:
+        await asyncio.to_thread(_send, message)
+        return True
+    except (OSError, smtplib.SMTPException) as e:
+        logger.warning(f"Email to an account failed: {e}")
         return False
