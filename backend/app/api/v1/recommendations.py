@@ -230,7 +230,8 @@ async def get_verdict(ticker: str, current_user: CurrentUser, db: DBSession) -> 
 
 class VerdictOutcome(BaseModel):
     verdict: str
-    count: int
+    count: int  # daily calls
+    stocks: int  # different stocks among them; averages weigh each stock once
     avg_return_pct: float
     vs_all_rated_pct: float  # this verdict's average return minus every rated stock's
     share_that_rose_pct: float

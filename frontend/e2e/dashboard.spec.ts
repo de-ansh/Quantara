@@ -267,3 +267,15 @@ test('a first visit shows no "since you last looked"', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Since you last looked' })).toHaveCount(0);
 });
+
+test('the track record counts stocks, not daily calls, and says when it is too early to judge', async ({ page }) => {
+  await homeApi(page);
+  await page.route('**/api/v1/recommendations/track-record**', route => route.fulfill({ json: {
+    risk_level: 'Moderate', horizon_days: 30, tracking_since: '2026-11-09', first_results_on: '2026-12-09', all_rated_avg_return_pct: -0.8,
+    verdicts: [{ verdict: 'Buy', count: 9, stocks: 3, avg_return_pct: -8.7, vs_all_rated_pct: -7.9, share_that_rose_pct: 33.3 }],
+  } }));
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'How past verdicts did' });
+  await expect(card.getByRole('cell', { name: '3', exact: true })).toHaveAttribute('title', '9 daily calls');
+  await expect(card).toContainText('Too early to judge');
+});
