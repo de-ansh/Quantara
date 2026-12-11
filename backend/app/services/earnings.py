@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utcnow
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.quarterly_result import QuarterlyResult
 from app.models.stock import Stock
@@ -25,6 +26,8 @@ FILINGS_PATH = "api/integrated-filing-results?index=equities&symbol={symbol}"
 CHECKS_PER_PASS = 50  # each is one NSE call plus up to two XBRL downloads; ~2,600 stocks a day
 RECHECK_AFTER = timedelta(hours=24)
 PAUSE_SECONDS = 0.5
+# Results filed longer ago than this aren't news: a stock checked for the first time stores its old quarters
+ALERT_WITHIN = timedelta(days=3)
 _REVENUE_TAGS = ("RevenueFromOperations", "Income", "TotalIncome", "InterestEarned")
 _PROFIT_TAGS = ("ProfitLossForPeriod", "ProfitLossForThePeriod", "NetProfitLossForThePeriod")
 _EPS_TAGS = ("BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations", "BasicEarningsLossPerShareFromContinuingOperations")
@@ -85,6 +88,11 @@ def growth(now: float | None, before: float | None) -> float | None:
     return round((now / before - 1) * 100, 1)
 
 
+def _pdf(url: str | None) -> str | None:
+    """NSE sends a missing attachment as the text "null" inside the URL."""
+    return url if url and url.startswith("https://") and not url.endswith("/null") else None
+
+
 async def _store(db: AsyncSession, ticker: str, quarter: date, filing: dict, client: httpx.AsyncClient) -> bool:
     try:
         resp = await client.get(filing["xbrl"])
@@ -96,11 +104,71 @@ async def _store(db: AsyncSession, ticker: str, quarter: date, filing: dict, cli
     if values["revenue"] is None and values["profit"] is None:
         return False
     row = {"ticker": ticker, "quarter_end": quarter, "consolidated": filing.get("consolidated") == "Consolidated",
-           "filed_at": _when(filing.get("creation_Date")), "pdf_url": filing.get("pdf_attach"), **values}
+           "filed_at": _when(filing.get("creation_Date")), "pdf_url": _pdf(filing.get("pdf_attach")), **values}
     await db.execute(insert(QuarterlyResult).values(row).on_conflict_do_update(
         index_elements=["ticker", "quarter_end"], set_={k: v for k, v in row.items() if k not in ("ticker", "quarter_end")}
     ))
     return True
+
+
+def _money(rupees: float) -> str:
+    return f"{'loss ' if rupees < 0 else ''}₹{abs(rupees) / 1e7:,.0f} Cr"
+
+
+def _change(now: float | None, before: QuarterlyResult | None, field: str, label: str) -> str | None:
+    """"+12% on a year ago", or None when there's nothing fair to compare (missing, or a loss before)."""
+    change = growth(now, getattr(before, field) if before else None)
+    return None if change is None else f"{change:+.0f}% on {label}"
+
+
+def _margin(r: QuarterlyResult | None) -> float | None:
+    return r.profit / r.revenue * 100 if r and r.profit is not None and r.revenue else None
+
+
+def results_alert(name: str, ticker: str, why: str, latest: QuarterlyResult,
+                  previous: QuarterlyResult | None, year_ago: QuarterlyResult | None) -> str:
+    """One Slack card: the quarter's revenue, profit, margin and EPS against last quarter and a year ago."""
+    lines = [f"*Results · {name} · quarter to {latest.quarter_end:%d %b %Y}*",
+             f"{'Consolidated' if latest.consolidated else 'Standalone'} · {why}"]
+    for label, field in (("Revenue", "revenue"), ("Profit", "profit")):
+        now = getattr(latest, field)
+        if now is not None:
+            changes = [c for c in (_change(now, previous, field, "last quarter"), _change(now, year_ago, field, "a year ago")) if c]
+            lines.append(" · ".join([f"{label} {_money(now)}", *changes]))
+    margin = _margin(latest)
+    if margin is not None:
+        before = [f"{m:.1f}% {when}" for m, when in ((_margin(previous), "last quarter"), (_margin(year_ago), "a year ago")) if m is not None]
+        lines.append(f"Net margin {margin:.1f}%" + (f" ({', '.join(before)})" if before else ""))
+    if latest.eps is not None:
+        lines.append(f"EPS ₹{latest.eps:,.2f}" + (f" (₹{year_ago.eps:,.2f} a year ago)" if year_ago and year_ago.eps is not None else ""))
+    links = [f"<{settings.frontend_url.rstrip('/')}/research/{ticker}|Open in Quantara>"]
+    if latest.pdf_url:
+        links.append(f"<{latest.pdf_url}|Results PDF>")
+    lines.append(" · ".join(links))
+    return "\n".join(lines)
+
+
+async def alert_new_results(db: AsyncSession, new: dict[str, tuple[date, date | None, date | None]]) -> int:
+    """DM each Slack-linked holder or watcher the numbers of a newly filed quarter; returns messages sent.
+
+    `new` maps ticker -> (latest quarter, previous quarter, year-ago quarter).
+    """
+    from app.services.exchange_feeds import owners_of, slack_recipients
+    from app.services.notify import notify_slack
+
+    rows = {}
+    for ticker, quarters in new.items():
+        latest, previous, year_ago = [await db.get(QuarterlyResult, (ticker, q)) if q else None for q in quarters]
+        if latest and latest.filed_at and latest.filed_at >= utcnow() - ALERT_WITHIN:
+            rows[ticker] = (latest, previous, year_ago)
+    if not rows:
+        return 0
+    names = dict((await db.execute(select(Stock.ticker, Stock.name).where(Stock.ticker.in_(rows)))).tuples().all())
+    sent = 0
+    for user_id, tickers in slack_recipients(await owners_of(db, set(rows))).items():
+        cards = [results_alert(names.get(t) or t.removesuffix(".NS"), t, why, *rows[t]) for t, why in sorted(tickers.items())]
+        sent += await notify_slack("\n\n".join(cards), user_id=user_id)
+    return sent
 
 
 async def refresh_results(db: AsyncSession, limit: int = CHECKS_PER_PASS) -> int:
@@ -111,6 +179,7 @@ async def refresh_results(db: AsyncSession, limit: int = CHECKS_PER_PASS) -> int
         .order_by(Stock.results_checked_at.asc().nulls_first()).limit(limit)
     )).scalars().all()
     stored = 0
+    new: dict[str, tuple[date, date | None, date | None]] = {}
     async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Quantara/1.0"}) as client:
         for stock in due:
             symbol = stock.ticker.removesuffix(".NS")
@@ -126,11 +195,16 @@ async def refresh_results(db: AsyncSession, limit: int = CHECKS_PER_PASS) -> int
                 year_ago = next((q for q in filings if abs((latest - q).days - 365) <= 10), None)
                 previous = next((q for q in sorted(filings, reverse=True) if q < latest), None)
                 for quarter in {q for q in (latest, year_ago, previous) if q is not None} - have:
-                    stored += await _store(db, stock.ticker, quarter, filings[quarter], client)
+                    ok = await _store(db, stock.ticker, quarter, filings[quarter], client)
+                    stored += ok
+                    if ok and quarter == latest:
+                        new[stock.ticker] = (latest, previous, year_ago)
             await db.commit()
             await asyncio.sleep(PAUSE_SECONDS)
     if due:
         logger.info(f"Results: checked {len(due)} stocks, stored {stored} quarters")
+    if new:
+        await alert_new_results(db, new)
     return stored
 
 

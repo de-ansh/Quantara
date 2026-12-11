@@ -86,3 +86,65 @@ def test_announcements_feed_is_newest_first_and_keeps_only_https_links():
     ]
     feed = parse_announcements(rows)
     assert [f.ticker for f in feed] == ["B.NS", "A.NS"] and feed[0].pdf_url is None and feed[1].pdf_url.endswith("a.pdf")
+
+
+def test_results_card_compares_with_last_quarter_and_a_year_ago():
+    def q(end, revenue, profit, eps=None):
+        return QuarterlyResult(ticker="EXLABS.NS", quarter_end=end, consolidated=True, revenue=revenue, profit=profit, eps=eps,
+                               pdf_url="https://www.example.com/r.pdf" if end.year == 2026 and end.month == 9 else None)
+
+    latest = q(date(2026, 9, 30), 1.2e10, 1.2e9, 4.5)
+    card = earnings.results_alert("Example Labs", "EXLABS.NS", "In your portfolio", latest,
+                                  q(date(2026, 6, 30), 1.0e10, -1e8), q(date(2025, 9, 30), 1.0e10, 1.0e9, 3.75))
+    lines = card.split("\n")
+    assert lines[0] == "*Results · Example Labs · quarter to 30 Sep 2026*"
+    assert lines[1] == "Consolidated · In your portfolio"
+    assert lines[2] == "Revenue ₹1,200 Cr · +20% on last quarter · +20% on a year ago"
+    assert lines[3] == "Profit ₹120 Cr · +20% on a year ago"  # no % against last quarter's loss
+    assert lines[4] == "Net margin 10.0% (-1.0% last quarter, 10.0% a year ago)"
+    assert lines[5] == "EPS ₹4.50 (₹3.75 a year ago)"
+    assert "|Results PDF>" in lines[6]
+    loss = earnings.results_alert("Example Labs", "EXLABS.NS", "On your watchlist", q(date(2026, 9, 30), None, -5e8), None, None)
+    assert "Profit loss ₹50 Cr" in loss and "margin" not in loss
+
+
+@pytest.mark.asyncio
+async def test_new_results_are_sent_to_holders_but_old_quarters_are_not(db_session, monkeypatch):
+    from sqlalchemy import select
+
+    from app.core.config import settings
+    from app.models.portfolio import Portfolio, PortfolioPosition
+    from app.models.user import User
+    from app.services import notify
+
+    user = (await db_session.execute(select(User))).scalars().first()
+    pf = Portfolio(user_id=user.id, name="Main")
+    pf.positions.append(PortfolioPosition(ticker="EXLABS.NS", weight=1.0, shares=1, cost_basis=10))
+    db_session.add_all([pf, Stock(ticker="EXLABS.NS", name="Example Labs"), Stock(ticker="OLD.NS", name="Old Co"),
+        QuarterlyResult(ticker="EXLABS.NS", quarter_end=date(2026, 9, 30), consolidated=True, revenue=1e10, profit=1e9, filed_at=utcnow()),
+        QuarterlyResult(ticker="OLD.NS", quarter_end=date(2026, 6, 30), consolidated=True, revenue=1e10, profit=1e9,
+                        filed_at=utcnow() - timedelta(days=60))])
+    pf2 = Portfolio(user_id=user.id, name="Other")
+    pf2.positions.append(PortfolioPosition(ticker="OLD.NS", weight=1.0, shares=1, cost_basis=10))
+    db_session.add(pf2)
+    await db_session.commit()
+    sent: list[tuple[str, int]] = []
+
+    async def fake_slack(text, user_id=None):
+        sent.append((text, user_id))
+        return True
+
+    monkeypatch.setattr(notify, "notify_slack", fake_slack)
+    monkeypatch.setattr(settings, "slack_bot_token", "x")
+    monkeypatch.setattr(settings, "slack_users", f"UEXAMPLE:{user.id}")
+
+    new = {"EXLABS.NS": (date(2026, 9, 30), None, None), "OLD.NS": (date(2026, 6, 30), None, None)}
+    assert await earnings.alert_new_results(db_session, new) == 1
+    [(text, to)] = sent
+    assert to == user.id and "Example Labs" in text and "Old Co" not in text  # first-time backfill isn't news
+
+
+def test_missing_results_pdf_is_not_a_link():
+    assert earnings._pdf("https://nsearchives.nseindia.com/corporate/null") is None
+    assert earnings._pdf(None) is None
+    assert earnings._pdf("https://nsearchives.nseindia.com/corporate/r.pdf") == "https://nsearchives.nseindia.com/corporate/r.pdf"
