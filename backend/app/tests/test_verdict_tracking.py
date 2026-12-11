@@ -50,10 +50,30 @@ async def test_track_record_compares_each_verdict_with_all_rated_stocks(db_sessi
     record = await track_record(db_session, "Moderate", 30, today=later)
     assert record["all_rated_avg_return_pct"] == 0.0
     by_verdict = {v["verdict"]: v for v in record["verdicts"]}
-    assert by_verdict["Buy"] == {"verdict": "Buy", "count": 1, "avg_return_pct": 20.0,
+    assert by_verdict["Buy"] == {"verdict": "Buy", "count": 1, "stocks": 1, "avg_return_pct": 20.0,
                                  "vs_all_rated_pct": 20.0, "share_that_rose_pct": 100.0}
     assert by_verdict["Avoid"]["vs_all_rated_pct"] == -20.0
     assert (await track_record(db_session, "Aggressive", 30, today=later))["verdicts"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_stock_called_on_many_days_counts_once(db_session):
+    def snap(day, ticker, price):
+        return VerdictSnapshot(day=day, ticker=ticker, risk_level="Moderate", verdict="Buy", final_score=60, price=price)
+
+    d1, d2 = DAY0, DAY0 + timedelta(days=1)
+    db_session.add_all([
+        # SAME is a Buy on two days and rose 10% both times; ONCE fell 10%
+        snap(d1, "SAME", 100.0), snap(d2, "SAME", 100.0),
+        snap(d1 + timedelta(days=30), "SAME", 110.0), snap(d2 + timedelta(days=30), "SAME", 110.0),
+        snap(d1, "ONCE", 100.0), snap(d1 + timedelta(days=30), "ONCE", 90.0),
+    ])
+    await db_session.commit()
+
+    [buy] = (await track_record(db_session, "Moderate", 30, today=DAY0 + timedelta(days=40)))["verdicts"]
+    assert buy["count"] == 3 and buy["stocks"] == 2
+    assert buy["avg_return_pct"] == 0.0  # +10% and -10%, not (10 + 10 - 10) / 3
+    assert buy["share_that_rose_pct"] == 50.0
 
 
 @pytest.mark.asyncio

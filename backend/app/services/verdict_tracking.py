@@ -70,7 +70,7 @@ async def snapshot_verdicts(db: AsyncSession, day: date | None = None) -> int:
 
 
 async def track_record(db: AsyncSession, risk_level: str, horizon_days: int, today: date | None = None) -> dict:
-    """Average return `horizon_days` after each verdict, against the average of all rated stocks."""
+    """Average return `horizon_days` after each verdict, per stock, against the average of all rated stocks."""
     today = today or date.today()
     # shortcut: loads every snapshot; fine for a personal app's few hundred stocks, move to SQL if it grows
     snaps = (await db.execute(select(VerdictSnapshot).order_by(VerdictSnapshot.day))).scalars().all()
@@ -81,16 +81,25 @@ async def track_record(db: AsyncSession, risk_level: str, horizon_days: int, tod
     def later_price(ticker: str, target: date) -> float | None:
         return next((prices[ticker][d] for d in sorted(prices[ticker]) if target <= d <= target + timedelta(days=PRICE_LOOKAHEAD_DAYS)), None)
 
-    returns: dict[str, list[float]] = defaultdict(list)
+    # A stock rated the same way on many days is one bet, not many: average its calls first
+    calls: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     for s in snaps:
         if s.risk_level != risk_level or s.price <= 0 or s.day + timedelta(days=horizon_days) > today:
             continue
         end = later_price(s.ticker, s.day + timedelta(days=horizon_days))
         if end is not None:
-            returns[s.verdict].append(end / s.price - 1)
+            calls[s.verdict][s.ticker].append(end / s.price - 1)
 
-    everything = [r for rs in returns.values() for r in rs]
-    baseline = sum(everything) / len(everything) if everything else 0.0  # unused when there are no returns
+    def mean(xs: list[float]) -> float:
+        return sum(xs) / len(xs)
+
+    per_stock = {label: [mean(rs) for rs in by_ticker.values()] for label, by_ticker in calls.items()}
+    by_ticker_all: dict[str, list[float]] = defaultdict(list)
+    for by_ticker in calls.values():
+        for ticker, returns in by_ticker.items():
+            by_ticker_all[ticker].extend(returns)
+    everything = [mean(rs) for rs in by_ticker_all.values()]
+    baseline = mean(everything) if everything else 0.0  # unused when there are no returns
     since = min((s.day for s in snaps), default=None)
     return {
         "risk_level": risk_level,
@@ -101,12 +110,13 @@ async def track_record(db: AsyncSession, risk_level: str, horizon_days: int, tod
         "verdicts": [
             {
                 "verdict": label,
-                "count": len(rs),
-                "avg_return_pct": round(sum(rs) / len(rs) * 100, 2),
-                "vs_all_rated_pct": round((sum(rs) / len(rs) - baseline) * 100, 2),
+                "count": sum(len(rs) for rs in calls[label].values()),
+                "stocks": len(rs),
+                "avg_return_pct": round(mean(rs) * 100, 2),
+                "vs_all_rated_pct": round((mean(rs) - baseline) * 100, 2),
                 "share_that_rose_pct": round(sum(r > 0 for r in rs) / len(rs) * 100, 1),
             }
             for label in ("Buy", "Hold", "Avoid")
-            if (rs := returns.get(label))
+            if (rs := per_stock.get(label))
         ],
     }

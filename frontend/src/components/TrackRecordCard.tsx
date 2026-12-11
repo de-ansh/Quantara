@@ -11,6 +11,7 @@ import Panel from "@/components/Panel"
 interface Outcome {
     verdict: "Buy" | "Hold" | "Avoid"
     count: number
+    stocks: number
     avg_return_pct: number
     vs_all_rated_pct: number
     share_that_rose_pct: number
@@ -26,6 +27,8 @@ interface TrackRecord {
 }
 
 const HORIZONS = [30, 90, 180] as const
+// Below this many different stocks a verdict's average is mostly luck
+const MIN_STOCKS = 10
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })
 
@@ -59,12 +62,12 @@ export default function TrackRecordCard() {
                 ) : (
                     <>
                         <Table className="-mx-4 w-[calc(100%+2rem)]">
-                            <THead><tr><Th>Verdict</Th><Th numeric>Calls</Th><Th numeric>Avg return</Th><Th numeric>vs all rated</Th><Th numeric>Rose</Th></tr></THead>
+                            <THead><tr><Th>Verdict</Th><Th numeric>Stocks</Th><Th numeric>Avg return</Th><Th numeric>vs all rated</Th><Th numeric>Rose</Th></tr></THead>
                             <TBody>
                                 {data.verdicts.map(v => (
                                     <Tr key={v.verdict}>
                                         <Td><Badge variant={verdictTone(v.verdict)}>{v.verdict}</Badge></Td>
-                                        <Td numeric>{v.count}</Td>
+                                        <Td numeric title={`${v.count} daily calls`}>{v.stocks}</Td>
                                         <Td numeric><Change value={v.avg_return_pct} /></Td>
                                         <Td numeric><Change value={v.vs_all_rated_pct} /></Td>
                                         <Td numeric>{v.share_that_rose_pct.toFixed(0)}%</Td>
@@ -72,8 +75,13 @@ export default function TrackRecordCard() {
                                 ))}
                             </TBody>
                         </Table>
+                        {data.verdicts.some(v => v.stocks < MIN_STOCKS) && (
+                            <p className="mt-2 text-xs text-q-warning">
+                                Too early to judge: some verdicts cover fewer than {MIN_STOCKS} stocks, so their averages are mostly luck.
+                            </p>
+                        )}
                         <p className="mt-2 text-[11px] text-muted-foreground">
-                            All rated stocks averaged {pct(data.all_rated_avg_return_pct ?? 0)} over {horizon} days. Verdicts are working if Buy
+                            Each stock counts once, however many days it kept its verdict. All rated stocks averaged {pct(data.all_rated_avg_return_pct ?? 0)} over {horizon} days. Verdicts are working if Buy
                             beats that and Avoid trails it. Past results don't predict future returns.
                         </p>
                     </>
