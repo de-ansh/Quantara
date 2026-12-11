@@ -251,6 +251,19 @@ test('filings on your stocks show the AI headline, key point and sentiment', asy
   await expect(page.getByText('Trading window closure.')).toHaveCount(0);
 });
 
+test('any filing can be summarised on request', async ({ page }) => {
+  await signedIn(page);
+  const plain = { id: 7, ticker: 'OTHER.NS', company: 'Other Co', category: 'General Updates', summary: 'Outcome of board meeting', filed_at: '2026-11-11 13:00:00', pdf_url: 'https://www.bseindia.com/c.pdf' };
+  await page.route('**/api/v1/market/filings**', route => route.fulfill({ json: [plain] }));
+  await page.route('**/api/v1/market/filings/7/summary', route => route.fulfill({ json: {
+    ...plain, category: 'Financial Results', headline: 'Other Co posts its results', hook: 'Profit up 12%', sentiment: 'Positive', ai_summary: 'Revenue rose.' } }));
+  await page.goto('/filings');
+  await page.getByRole('button', { name: 'Summarise' }).click();
+  await expect(page.getByText('Other Co posts its results')).toBeVisible();
+  await expect(page.getByText('Profit up 12%')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Summarise' })).toHaveCount(0);
+});
+
 test('declared results show growth and leaderboards', async ({ page }) => {
   await signedIn(page);
   await page.route('**/api/v1/market/events', route => route.fulfill({ json: { earnings: [], corporate_actions: [], ipos: [] } }));

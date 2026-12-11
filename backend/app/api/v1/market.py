@@ -536,13 +536,14 @@ async def get_ipo_analysis(
 
 
 class Filing(BaseModel):
+    id: int | None = None  # set on filings kept from the RSS feeds; needed to ask for a summary
     ticker: str
     company: str | None
     category: str | None
     summary: str | None
     filed_at: str | None
     pdf_url: str | None
-    # AI summary, on filings about held or watched stocks only
+    # AI summary: made on arrival for held or watched stocks, on request for others
     headline: str | None = None
     hook: str | None = None
     sentiment: str | None = None
@@ -573,6 +574,22 @@ async def get_filings(current_user: CurrentUser, db: DBSession, days: int = Quer
     if isinstance(rows, list):
         return parse_announcements(rows)
     return [Filing(**f) for f in await exchange_feeds.filings(db, days, today)]
+
+
+@router.post("/filings/{filing_id}/summary", response_model=Filing)
+async def summarise_filing(filing_id: int, current_user: CurrentUser, db: DBSession, redis: RedisClient) -> Filing:
+    """AI summary of one kept filing, made once and saved, so asking again costs nothing."""
+    from app.models.exchange_filing import ExchangeFiling
+
+    filing = await db.get(ExchangeFiling, filing_id)
+    if filing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Filing not found")
+    if not filing.ai_headline:  # each new summary is a model call; cap them per user
+        await enforce_rate_limit(redis, f"filing-summary:{current_user['id']}", limit=60, window_seconds=3600)
+    await exchange_feeds.summarize(db, [filing])
+    if not filing.ai_headline:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The filing's document couldn't be read")
+    return Filing(**exchange_feeds.filing_row(filing))
 
 
 class DeclaredResult(BaseModel):
