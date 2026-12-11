@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import apiClient from "@/lib/api"
 import { useWatchlist } from "@/hooks/useWatchlist"
@@ -14,12 +14,27 @@ import { SearchInput } from "@/components/ui/field"
 import { Chips, Segmented } from "@/components/ui/tabs"
 
 interface Filing {
-    ticker: string; company: string | null; category: string | null; summary: string | null; filed_at: string | null; pdf_url: string | null
-    // AI summary: filings on held or watched stocks only
+    id?: number | null; ticker: string; company: string | null; category: string | null; summary: string | null; filed_at: string | null; pdf_url: string | null
+    // AI summary: made on arrival for held or watched stocks, on request for others
     headline?: string | null; hook?: string | null; sentiment?: "Positive" | "Neutral" | "Negative" | null; ai_summary?: string | null
 }
 
 const SENTIMENT_TONE = { Positive: "positive", Neutral: "neutral", Negative: "negative" } as const
+
+/** Asks for an AI summary of one filing; the saved summary replaces the row in the list. */
+function SummariseButton({ id, days }: { id: number; days: number }) {
+    const queryClient = useQueryClient()
+    const { mutate, isPending, isError } = useMutation({
+        mutationFn: async () => (await apiClient.post<Filing>(`/market/filings/${id}/summary`)).data,
+        onSuccess: done => queryClient.setQueryData<Filing[] | null>(["filings", days], old => old?.map(f => (f.id === id ? done : f))),
+    })
+    return (
+        <>
+            <Button variant="link" size="xs" disabled={isPending} onClick={() => mutate()}>{isPending ? "Summarising…" : "Summarise"}</Button>
+            {isError && <span role="alert" className="text-xs text-destructive">Couldn't summarise this filing</span>}
+        </>
+    )
+}
 
 const RANGES = [[1, "Today"], [3, "3 days"], [7, "7 days"]] as const
 const time = (s: string | null) => (s ? new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—")
@@ -76,7 +91,10 @@ export default function Filings() {
                                 <span className="text-xs text-muted-foreground">{f.company}</span>
                                 {f.category && <Badge>{f.category}</Badge>}
                                 {f.sentiment && <Badge variant={SENTIMENT_TONE[f.sentiment]} dot>{f.sentiment}</Badge>}
-                                {f.pdf_url && <Button asChild variant="link" size="xs" className="ml-auto"><a href={f.pdf_url} target="_blank" rel="noreferrer">PDF</a></Button>}
+                                <span className="ml-auto flex items-center gap-2">
+                                {f.id != null && !f.headline && f.pdf_url && <SummariseButton id={f.id} days={days} />}
+                                {f.pdf_url && <Button asChild variant="link" size="xs"><a href={f.pdf_url} target="_blank" rel="noreferrer">PDF</a></Button>}
+                                </span>
                             </div>
                             {f.headline ? (
                                 <div className="space-y-1">

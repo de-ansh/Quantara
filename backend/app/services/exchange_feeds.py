@@ -187,7 +187,7 @@ def filing_alert(filings: list[tuple[ExchangeFiling, str]], now_ist: datetime | 
     return "\n\n".join(cards)
 
 
-async def _summarize(db: AsyncSession, filings: list[ExchangeFiling]) -> None:
+async def summarize(db: AsyncSession, filings: list[ExchangeFiling]) -> None:
     """Fill the AI fields of `filings` (a few model calls at a time) and save them."""
     from app.services.filing_summary import summarize_filing
 
@@ -224,7 +224,7 @@ async def alert_new_filings(db: AsyncSession, new: list[ExchangeFiling]) -> int:
     ))).all()
     if not owners:
         return 0
-    await _summarize(db, [f for t in sorted({t for _, t, _ in owners}) for f in by_ticker[t]])
+    await summarize(db, [f for t in sorted({t for _, t, _ in owners}) for f in by_ticker[t]])
 
     users = set(linked_users(settings.slack_users).values()) if settings.slack_bot_token else set()
     per_user: dict[int, dict[str, str]] = {}
@@ -285,11 +285,16 @@ def _dedupe(items: list[ExchangeFiling]) -> list[ExchangeFiling]:
 async def filings(db: AsyncSession, days: int, today: date) -> list[dict]:
     since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
     items = _dedupe(await _recent(db, ("announcements", "results"), since))
-    return [{
-        "ticker": _ticker(f), "company": f.company, "category": f.ai_category or category(f.subject), "summary": f.subject,
+    return [filing_row(f) for f in items]
+
+
+def filing_row(f: ExchangeFiling) -> dict:
+    """One kept filing as the Filings page shows it."""
+    return {
+        "id": f.id, "ticker": _ticker(f), "company": f.company, "category": f.ai_category or category(f.subject), "summary": f.subject,
         "filed_at": f.published_at.isoformat(sep=" "), "pdf_url": f.link if f.link.lower().endswith(".pdf") else None,
         "headline": f.ai_headline, "hook": f.ai_hook, "sentiment": f.ai_sentiment, "ai_summary": f.ai_summary,
-    } for f in items]
+    }
 
 
 async def concalls(db: AsyncSession, days: int, today: date) -> list[dict]:

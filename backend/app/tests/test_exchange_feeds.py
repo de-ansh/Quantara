@@ -250,3 +250,30 @@ async def test_poll_saves_summaries_of_new_filings_on_held_stocks(db_session, mo
     db_session.expire_all()
     saved = (await db_session.execute(select(ExchangeFiling).where(ExchangeFiling.ticker == "EXLABS.NS"))).scalar_one()
     assert saved.ai_headline == "Example Labs files its call transcript" and saved.ai_category == "Investor Meet"
+
+
+async def test_any_filing_can_be_summarised_on_request_once(client, db_session, monkeypatch):
+    from app.services import filing_summary
+
+    await _store(db_session, "bse", "announcements", BSE)
+    other = next(f for f in (await exchange_feeds._recent(db_session, ("announcements",), datetime(2026, 1, 1))) if f.company == "Other Co Ltd")
+    calls = []
+
+    async def fake_summary(link, subject):
+        calls.append(link)
+        return None if len(calls) == 1 else {"ai_headline": "Other Co posts its results", "ai_hook": "Profit up 12%",
+                                             "ai_category": "Financial Results", "ai_sentiment": "Positive", "ai_summary": "…"}
+
+    monkeypatch.setattr(filing_summary, "summarize_filing", fake_summary)
+    login = await client.post("/api/v1/auth/login", json={"email": "test@quantara.com", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    url = f"/api/v1/market/filings/{other.id}/summary"
+
+    assert (await client.post(url, headers=headers)).status_code == 422  # the PDF couldn't be read
+    done = await client.post(url, headers=headers)
+    assert done.status_code == 200 and done.json()["headline"] == "Other Co posts its results"
+    assert done.json()["category"] == "Financial Results" and done.json()["id"] == other.id
+    assert (await client.post(url, headers=headers)).json()["hook"] == "Profit up 12%"
+    assert len(calls) == 2  # the saved summary is reused
+    assert (await client.post("/api/v1/market/filings/999999/summary", headers=headers)).status_code == 404
+    assert (await client.post(url)).status_code == 401
