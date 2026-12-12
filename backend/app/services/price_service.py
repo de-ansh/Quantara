@@ -344,6 +344,7 @@ async def refresh_pass(db: AsyncSession) -> None:
     from app.services.fund_holdings import refresh_fund_holdings
     from app.services.fund_returns import refresh_fund_returns
     from app.services.mutual_funds import refresh_funds
+    from app.services.portfolio_history import snapshot_values
     from app.services.statements import refresh_statements
     from app.services.verdict_tracking import snapshot_verdicts
 
@@ -359,6 +360,7 @@ async def refresh_pass(db: AsyncSession) -> None:
         await score_unrated_stocks(db)
         await refresh_statements(db)  # weekly per stock, 50 per pass
     await snapshot_verdicts(db)  # once a day in effect: later runs that day add nothing
+    await snapshot_values(db)  # rewrites today's row, so the day ends on its closing value
 
 
 async def run_periodic_price_refresh(interval_seconds: int = PRICE_REFRESH_INTERVAL_SECONDS) -> None:

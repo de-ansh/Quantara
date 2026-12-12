@@ -379,3 +379,27 @@ test('an NSE stock shows its shareholding pattern with quarter-on-quarter change
   await expect(card.getByRole('row', { name: /Domestic institutions/ })).toContainText('+1.17');
   await expect(card).toContainText('25,79,099 shareholders');
 });
+
+test('a portfolio charts its return against the Nifty 50, and its value against what it cost', async ({ page }) => {
+  await signedIn(page);
+  const now = new Date().toISOString();
+  await page.route('**/api/v1/portfolio/', route => route.fulfill({
+    json: { portfolios: [{ id: 7, name: 'Core', description: null, initial_investment: 100000, positions: [], created_at: now, updated_at: now }], total_count: 1 },
+  }));
+  await page.route('**/api/v1/portfolio/7/performance', route => route.fulfill({ json: {
+    portfolio_id: 7, prices_as_of: now, weight_only_tickers: [],
+    holdings: [{ ticker: 'TCS.NS', name: 'TCS', sector: 'IT', currency: 'INR', shares: 2, avg_cost: 3500, price: 4000,
+      market_value: 8000, cost_value: 7000, unrealized_pnl: 1000, unrealized_pnl_pct: 14.29, day_change: 0, weight_by_value: 100 }],
+    totals: [{ currency: 'INR', market_value: 8000, cost_value: 7000, unrealized_pnl: 1000, unrealized_pnl_pct: 14.29, day_change: 0, sector_allocation: { IT: 100 } }],
+  } }));
+  await page.route('**/api/v1/portfolio/value-history**', route => route.fulfill({ json: [{ currency: 'INR', benchmark: 'Nifty 50', points: [
+    { day: '2026-12-01', value: 7000, invested: 7000, growth: 100, benchmark: 100 },
+    { day: '2026-12-02', value: 8000, invested: 7000, growth: 114.29, benchmark: 102.5 },
+  ] }] }));
+  await page.goto('/portfolios/7');
+  const card = page.getByRole('region', { name: 'Value over time' });
+  await expect(card).toContainText('+14.29%');
+  await expect(card).toContainText("against Nifty 50's +2.50%");
+  await card.getByRole('button', { name: 'Value', exact: true }).click();
+  await expect(card).toContainText('What the holdings were worth each day');
+});

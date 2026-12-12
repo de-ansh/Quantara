@@ -6,7 +6,13 @@ from app.models.exchange_filing import ExchangeFiling
 from app.models.large_deal import LargeDeal
 from app.models.listed_security import ListedSecurity
 from app.models.mutual_fund import FundHolding, MutualFund
-from app.models.portfolio import Portfolio, PortfolioFund, PortfolioPosition, PortfolioTrade
+from app.models.portfolio import (
+    Portfolio,
+    PortfolioFund,
+    PortfolioPosition,
+    PortfolioTrade,
+    PortfolioValue,
+)
 from app.models.price_alert import PriceAlert
 from app.models.quarterly_result import QuarterlyResult
 from app.models.recommendation import Recommendation
@@ -34,6 +40,7 @@ __all__ = [
     "PortfolioPosition",
     "PortfolioTrade",
     "PortfolioFund",
+    "PortfolioValue",
     "MutualFund",
     "FundHolding",
     "DocumentChunk",
