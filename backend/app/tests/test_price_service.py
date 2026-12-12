@@ -7,7 +7,16 @@ from sqlalchemy import select
 from app.api.v1.research import to_search_item
 from app.core.clock import utcnow
 from app.models.stock import Stock
-from app.services import price_service
+from app.services import nse_closes, price_service
+
+
+@pytest.fixture(autouse=True)
+def no_nse_files(monkeypatch):
+    """No NSE downloads unless a test hands in its own bhavcopy."""
+    async def none(day):
+        return None, {}
+
+    monkeypatch.setattr(nse_closes, "session_before", none)
 
 
 @pytest.mark.asyncio
@@ -272,3 +281,30 @@ async def test_market_hours_passes_leave_per_stock_yahoo_work_for_later(db_sessi
     monkeypatch.setattr(market_hours, "nse_open", lambda now=None: False)
     await price_service.refresh_pass(db_session)
     assert {"refresh_fundamentals", "refresh_technicals", "score_unrated_stocks", "refresh_statements"} <= set(ran)
+
+
+@pytest.mark.asyncio
+async def test_sme_stocks_yahoo_lacks_are_priced_from_nse_without_overwriting_fresher_prices(db_session, monkeypatch):
+    from datetime import timedelta
+
+    fresh = utcnow()
+    db_session.add_all([
+        Stock(ticker="EXSME.NS", name="Example SME"),  # Yahoo has never priced it
+        Stock(ticker="LIVE.NS", name="Live", price=101.0, price_updated_at=fresh),  # its Yahoo batch failed this pass
+        Stock(ticker="BIG.NS", name="Big"),
+    ])
+    await db_session.commit()
+    session_end = fresh - timedelta(hours=20)
+
+    async def bhav(day):
+        return session_end.date(), {"EXSME.NS": (50.5, 50.0), "LIVE.NS": (99.0, 98.0), "BIG.NS": (1.0, 1.0)}
+
+    monkeypatch.setattr(nse_closes, "session_before", bhav)
+    monkeypatch.setattr(price_service, "fetch_quotes", lambda tickers: {"BIG.NS": (200.0, 190.0)})
+    assert await price_service.refresh_prices(db_session) == 2
+    db_session.expire_all()
+    got = {s.ticker: s for s in (await db_session.execute(select(Stock))).scalars()}
+    assert (got["EXSME.NS"].price, got["EXSME.NS"].previous_close) == (50.5, 50.0)
+    assert got["EXSME.NS"].price_updated_at.date() == session_end.date()  # dated to NSE's session, not now
+    assert got["LIVE.NS"].price == 101.0  # fresher than NSE's file: kept
+    assert got["BIG.NS"].price == 200.0  # Yahoo's live price wins

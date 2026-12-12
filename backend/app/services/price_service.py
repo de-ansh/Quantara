@@ -138,8 +138,6 @@ async def refresh_prices(db: AsyncSession, tickers: list[str] | None = None) -> 
             quotes.update(await _yahoo(fetch_quotes, tickers_all[start:start + PRICE_BATCH]))
         except Exception as e:  # one failed batch keeps the rest of the pass
             logger.warning(f"Price refresh batch {start // PRICE_BATCH + 1} failed: {e}")
-    if not quotes:
-        return 0
     from app.services.nse_closes import fix_previous_closes
 
     prevs = await fix_previous_closes({t: q[1] for t, q in quotes.items()})
@@ -150,12 +148,22 @@ async def refresh_prices(db: AsyncSession, tickers: list[str] | None = None) -> 
         if stock.ticker in quotes:
             stock.price, stock.previous_close = quotes[stock.ticker]
             stock.price_updated_at = now
+    # Yahoo has no data for many SME stocks: NSE's end-of-day file does, dated to its session
+    from app.services.nse_closes import missing_prices
+
+    eod = await missing_prices([s.ticker for s in stocks if s.ticker not in quotes])
+    for stock in stocks:
+        # never over a fresher price: a Yahoo batch that failed today leaves its stocks' live prices alone
+        if stock.ticker in eod and (stock.price_updated_at is None or stock.price_updated_at < eod[stock.ticker][2]):
+            stock.price, stock.previous_close, stock.price_updated_at = eod[stock.ticker]
+        else:
+            eod.pop(stock.ticker, None)
     fired = await _trigger_price_alerts(db, {t: q[0] for t, q in quotes.items()}, now)
     await db.commit()
     for user_id, text in fired:  # after the commit, so a Slack hiccup can't undo the trigger; the bell has it too
         await notify_slack(text, user_id)
-    logger.info(f"Refreshed prices for {len(quotes)}/{len(stocks)} stocks")
-    return len(quotes)
+    logger.info(f"Refreshed prices for {len(quotes)}/{len(stocks)} stocks, {len(eod)} more from NSE's end-of-day file")
+    return len(quotes) + len(eod)
 
 
 FUNDAMENTALS_MAX_AGE = timedelta(hours=24)
