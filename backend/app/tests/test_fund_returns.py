@@ -35,7 +35,7 @@ def test_compound_returns_need_history_reaching_back_that_far():
 
 
 @pytest.mark.asyncio
-async def test_refresh_fetches_held_funds_peers_and_the_suggestion_groups_weekly(db_session, monkeypatch):
+async def test_refresh_fetches_held_funds_and_peers_first_then_every_live_fund_weekly(db_session, monkeypatch):
     monkeypatch.setattr(fund_returns, "PAUSE_SECONDS", 0)
     today = date.today()
 
@@ -46,7 +46,7 @@ async def test_refresh_fetches_held_funds_peers_and_the_suggestion_groups_weekly
         fund(600001, "Example Mid Cap Fund", "Equity Scheme - Mid Cap Fund"),
         fund(600002, "Other Mid Cap Fund", "Equity Schemes - Mid Cap Fund"),
         fund(600003, "Example Liquid Fund", "Debt Scheme - Liquid Fund"),  # a suggestion group
-        fund(600004, "Example Small Cap Fund", "Equity Scheme - Small Cap Fund"),  # nobody holds one
+        fund(600004, "Example Small Cap Fund", "Equity Scheme - Small Cap Fund"),  # nobody holds one: last
         MutualFund(scheme_code=600005, name="Closed Mid Cap Fund - Direct Plan - Growth", category="Equity Scheme - Mid Cap Fund",
                    nav=10, nav_date=today - timedelta(days=60)),
     ])
@@ -66,9 +66,11 @@ async def test_refresh_fetches_held_funds_peers_and_the_suggestion_groups_weekly
     now = utcnow()
     assert await refresh_fund_returns(db_session, now, limit=2) == 2
     assert asked[0] == 600001  # held funds first
-    assert await refresh_fund_returns(db_session, now) == 1
+    assert await refresh_fund_returns(db_session, now, limit=1) == 1
     assert sorted(asked) == [600001, 600002, 600003]
+    assert await refresh_fund_returns(db_session, now) == 1
+    assert asked[-1] == 600004 and 600005 not in asked  # the closed fund is never fetched
     held = await db_session.get(MutualFund, 600001)
     assert (held.return_1y_pct, held.return_3y_pct, held.return_5y_pct) == (10.0, 9.7, None)
     assert await refresh_fund_returns(db_session, now + timedelta(days=3)) == 0
-    assert await refresh_fund_returns(db_session, now + timedelta(days=8)) == 3
+    assert await refresh_fund_returns(db_session, now + timedelta(days=8)) == 4

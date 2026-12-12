@@ -1,7 +1,7 @@
 """Fund track records: 1/3/5-year returns from each fund's NAV history (mfapi.in, free, no key), and the peers
 that are fair to compare a fund with.
 
-Only held funds' peer groups are fetched, plus one default group per asset class for suggestions.
+Every live growth fund is covered (about 3,600), held funds and their peers first, rechecked weekly.
 """
 
 import asyncio
@@ -110,19 +110,19 @@ async def live_funds(db: AsyncSession, today: date | None = None) -> list[Mutual
 
 
 async def refresh_fund_returns(db: AsyncSession, now: datetime | None = None, limit: int = PER_PASS) -> int:
-    """Fetch NAV history for held funds' peer groups and the suggestion groups, oldest check first; returns how
-    many funds were updated."""
+    """Fetch NAV history for live growth funds: held funds, then their peers and the suggestion groups, then the
+    rest (the fund explorer), oldest check first; returns how many funds were updated."""
     now = now or utcnow()
     held_codes = set((await db.execute(select(PortfolioFund.scheme_code).distinct())).scalars().all())
     groups = by_group(await live_funds(db, now.date()))
     wanted = {key for key, funds in groups.items() if any(f.scheme_code in held_codes for f in funds)}
     wanted |= {(g, "direct") for g in SUGGEST.values()}
-    due = [f for key in wanted for f in groups.get(key, [])
+    due = [(key in wanted, f) for key, funds in groups.items() for f in funds
            if f.returns_checked_at is None or f.returns_checked_at < now - CHECK_EVERY]
-    due.sort(key=lambda f: (f.scheme_code not in held_codes, f.returns_checked_at or datetime.min))
+    due.sort(key=lambda kf: (kf[1].scheme_code not in held_codes, not kf[0], kf[1].returns_checked_at or datetime.min))
     updated = 0
     async with httpx.AsyncClient(timeout=20) as client:
-        for fund in due[:limit]:
+        for _, fund in due[:limit]:
             fund.returns_checked_at = now  # found or not, the next try is a week away
             try:
                 history = await fetch_history(client, fund.scheme_code)

@@ -25,7 +25,7 @@ export const SECTIONS: NavSection[] = [
     },
     {
         name: "Research", href: "/explorer", icon: Search, tab: true, also: ["/research"], pages: [
-            { name: "Find stocks", href: "/explorer" }, { name: "Compare", href: "/compare" }, { name: "Risk breakdown", href: "/risk" },
+            { name: "Find stocks", href: "/explorer" }, { name: "Mutual funds", href: "/funds" }, { name: "Compare", href: "/compare" }, { name: "Risk breakdown", href: "/risk" },
             { name: "Signals", href: "/signals" },
         ],
     },
