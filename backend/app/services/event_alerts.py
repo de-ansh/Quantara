@@ -128,7 +128,6 @@ async def portfolio_section(db: AsyncSession, user_id: int, today: date) -> str 
     from app.core.dependencies import user_dict
     from app.models.portfolio import Portfolio
     from app.models.user import User
-    from app.models.verdict_snapshot import VerdictSnapshot
     from app.services.portfolio_balance import CLASSES
 
     user = await db.get(User, user_id)
@@ -151,27 +150,40 @@ async def portfolio_section(db: AsyncSession, user_id: int, today: date) -> str 
     if user.risk_level:
         held = {p.ticker for pf in portfolios for p in pf.positions if p.shares > 0}
         held |= set((await db.execute(select(WatchlistItem.ticker).where(WatchlistItem.user_id == user_id))).scalars())
-        days = (await db.execute(
-            select(VerdictSnapshot.day).where(VerdictSnapshot.day <= today).distinct()
-            .order_by(VerdictSnapshot.day.desc()).limit(2)
-        )).scalars().all()
-        if held and len(days) == 2:
-            rows = (await db.execute(select(VerdictSnapshot.day, VerdictSnapshot.ticker, VerdictSnapshot.verdict).where(
-                VerdictSnapshot.day.in_(days), VerdictSnapshot.ticker.in_(held), VerdictSnapshot.risk_level == user.risk_level,
-            ))).all()
-            by_day: dict[date, dict[str, str]] = {d: {} for d in days}
-            for day, ticker, verdict in rows:
-                by_day[day][ticker] = verdict
-            now, before = by_day[days[0]], by_day[days[1]]
-            changed = sorted(t for t in now if t in before and now[t] != before[t])
-            if changed:
-                names = dict(zip(changed, await _names(db, changed), strict=True))
-                lines.append(f"Verdicts changed since {days[1]:%a %d %b}: "
-                             + "; ".join(f"{names[t]} {before[t]} → {now[t]}" for t in changed))
+        if line := await verdict_changes(db, held, user.risk_level, today, timedelta(days=1)):
+            lines.append(line)
     if not lines:
         return None
     url = f"{settings.frontend_url.rstrip('/')}/portfolios"
     return f"*<{url}|Your portfolios>*\n" + "\n".join(f"• {line}" for line in lines)
+
+
+async def verdict_changes(db: AsyncSession, tickers: set[str], risk_level: str, today: date, back: timedelta) -> str | None:
+    """"Verdicts changed since Mon 07 Dec: Example Labs Hold → Buy", comparing the latest record with the last one
+    at least `back` older; None when nothing changed or there is no record that far back."""
+    from app.models.verdict_snapshot import VerdictSnapshot
+
+    if not tickers:
+        return None
+    days = (await db.execute(
+        select(VerdictSnapshot.day).where(VerdictSnapshot.day <= today).distinct().order_by(VerdictSnapshot.day.desc())
+    )).scalars().all()
+    if not days:
+        return None
+    latest = days[0]
+    earlier = next((d for d in days if d <= latest - back), None)
+    if earlier is None:
+        return None
+    rows = (await db.execute(select(VerdictSnapshot.day, VerdictSnapshot.ticker, VerdictSnapshot.verdict).where(
+        VerdictSnapshot.day.in_((latest, earlier)), VerdictSnapshot.ticker.in_(tickers), VerdictSnapshot.risk_level == risk_level,
+    ))).all()
+    now = {t: v for d, t, v in rows if d == latest}
+    before = {t: v for d, t, v in rows if d == earlier}
+    changed = sorted(t for t in now if t in before and now[t] != before[t])
+    if not changed:
+        return None
+    names = dict(zip(changed, await _names(db, changed), strict=True))
+    return f"Verdicts changed since {earlier:%a %d %b}: " + "; ".join(f"{names[t]} {before[t]} → {now[t]}" for t in changed)
 
 
 async def _names(db: AsyncSession, tickers: list[str]) -> list[str]:

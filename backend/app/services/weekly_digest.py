@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.services.event_alerts import IST
+from app.services.event_alerts import IST, verdict_changes
 from app.services.fund_returns import fetch_history
 from app.services.notify import linked_users, notify_slack
 from app.services.nse_market import event_feeds
@@ -64,7 +64,7 @@ def _money(v: float, signed: bool = False) -> str:
 
 
 def weekly_text(rows: list[tuple[str, float, float]], index_pct: float | None, laggards: list[tuple[str, float]],
-                lagging: int, coming: list[str], today: date) -> str:
+                lagging: int, coming: list[str], today: date, verdicts: str | None = None) -> str:
     """`rows`: (name, value now, value a week ago at today's share counts) for holdings priced both times."""
     now, then = sum(r[1] for r in rows), sum(r[2] for r in rows)
     url = f"{settings.frontend_url.rstrip('/')}/portfolios"
@@ -82,6 +82,8 @@ def weekly_text(rows: list[tuple[str, float, float]], index_pct: float | None, l
         lines.append(f"Trailing their peers ({lagging}): "
                      + ", ".join(f"{name} {behind:.0f} pts behind" for name, behind in laggards[:LAGGARDS])
                      + (" and more" if lagging > LAGGARDS else ""))
+    if verdicts:
+        lines.append(verdicts)
     if coming:
         lines.append("This week: " + "; ".join(coming))
     return "\n".join(lines)
@@ -121,7 +123,10 @@ async def build_weekly(db: AsyncSession, user_id: int, today: date) -> str | Non
               for e in events.get("earnings") or [] if e["ticker"] in held and e["date"] <= end.isoformat()]
     coming += [f"{held[t].name} goes ex {ex:%a} ({_money(per_share * held[t].shares)} dividend)"
                for t, ex, per_share, _ in await upcoming_dividends(set(held), today) if ex <= end]
-    return weekly_text(rows, index_pct, [(g.name, g.behind) for g in review.laggards], len(review.laggards), coming, today)
+    verdicts = await verdict_changes(db, {h.ticker for h in holdings if h.kind == "stock"}, user.risk_level, today,
+                                     timedelta(days=7)) if user.risk_level else None
+    return weekly_text(rows, index_pct, [(g.name, g.behind) for g in review.laggards], len(review.laggards), coming, today,
+                       verdicts)
 
 
 async def send_weekly_digest_if_due(now: datetime | None = None) -> bool:

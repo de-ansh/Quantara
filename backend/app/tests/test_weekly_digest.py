@@ -102,3 +102,31 @@ async def test_weekly_goes_once_on_monday_morning_and_retries_a_failed_send(monk
     finally:
         await redis.delete(key)
         await redis.aclose()
+
+
+@pytest.mark.asyncio
+async def test_weekly_dm_lists_verdicts_that_changed_over_the_week(db_session):
+    from datetime import timedelta
+
+    from app.models.verdict_snapshot import VerdictSnapshot
+    from app.services.event_alerts import verdict_changes
+    from app.services.weekly_digest import weekly_text
+
+    monday = date(2026, 12, 14)
+
+    def snap(day, ticker, verdict):
+        return VerdictSnapshot(day=day, ticker=ticker, risk_level="Moderate", verdict=verdict, final_score=60, price=10)
+
+    db_session.add_all([
+        Stock(ticker="EXLABS.NS", name="Example Labs"), Stock(ticker="STEADY.NS", name="Steady Co"),
+        snap(date(2026, 12, 4), "EXLABS.NS", "Hold"), snap(date(2026, 12, 4), "STEADY.NS", "Hold"),
+        snap(date(2026, 12, 10), "EXLABS.NS", "Avoid"),  # mid-week wobble: only the ends are compared
+        snap(date(2026, 12, 11), "EXLABS.NS", "Buy"), snap(date(2026, 12, 11), "STEADY.NS", "Hold"),
+    ])
+    await db_session.commit()
+
+    line = await verdict_changes(db_session, {"EXLABS.NS", "STEADY.NS"}, "Moderate", monday, timedelta(days=7))
+    assert line == "Verdicts changed since Fri 04 Dec: Example Labs Hold → Buy"
+    assert await verdict_changes(db_session, {"STEADY.NS"}, "Moderate", monday, timedelta(days=7)) is None
+    assert await verdict_changes(db_session, {"EXLABS.NS"}, "Moderate", monday, timedelta(days=30)) is None  # no record that old
+    assert line in weekly_text([("Example Labs", 110.0, 100.0)], 1.0, [], 0, [], monday, line)
