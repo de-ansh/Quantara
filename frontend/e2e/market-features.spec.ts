@@ -584,3 +584,29 @@ test('IPOs from SEBI prospectuses link to the filing and offer no analysis', asy
   await expect(page.getByRole('row', { name: /New Co Limited/ })).toContainText('New listing');
   await expect(page.getByRole('button', { name: 'Analyze' })).toHaveCount(0);
 });
+
+test('the fund explorer searches, filters by peer group and plan, and asks with the chosen sort', async ({ page }) => {
+  await signedIn(page);
+  const asked: URL[] = [];
+  const row = (code: number, name: string, r3: number | null) => ({ scheme_code: code, name: `${name} - Direct Plan - Growth`, category: 'Equity Scheme - Mid Cap Fund',
+    group: 'mid cap', plan: 'direct', nav: 112.5, nav_date: '2026-12-11', day_change_pct: 0.4, return_1y_pct: 8, return_3y_pct: r3, return_5y_pct: null, vs_peers_3y: r3 ? r3 - 15 : null });
+  await page.route('**/api/v1/funds?**', route => {
+    const url = new URL(route.request().url());
+    asked.push(url);
+    const funds = url.searchParams.get('q') === 'example' ? [row(1, 'Example Mid Cap Fund', 18.2)] : [row(1, 'Example Mid Cap Fund', 18.2), row(2, 'New Mid Cap Fund', null)];
+    return route.fulfill({ json: { total: funds.length, funds, groups: [{ group: 'mid cap', count: 2 }, { group: 'liquid', count: 9 }], with_returns: 1 } });
+  });
+  await page.goto('/funds');
+  await expect(page.getByRole('heading', { name: 'Mutual funds', level: 1 })).toBeVisible();
+  const example = page.getByRole('row', { name: /Example Mid Cap Fund/ });
+  await expect(example).toContainText('+18.20%');
+  await expect(example).toContainText('+3.20%');  // vs peers
+  await expect(page.getByText('1 have a track record so far')).toBeVisible();
+  await page.getByLabel('Search funds').fill('example');
+  await expect(page.getByRole('row', { name: /New Mid Cap Fund/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Liquid/ }).click();
+  await page.getByRole('button', { name: 'Regular', exact: true }).click();
+  await expect.poll(() => asked.at(-1)?.searchParams.toString()).toContain('group=liquid');
+  expect(asked.at(-1)?.searchParams.get('plan')).toBe('regular');
+  expect(asked.at(-1)?.searchParams.get('sort')).toBe('return_3y');
+});
