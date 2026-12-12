@@ -13,6 +13,7 @@ import { cleanTickerDisplay, getCurrencySymbol } from "@/lib/currency"
 import { apiErrorDetail } from "@/lib/api"
 import { fileAsCsv, parseHoldingsCsv } from "@/lib/holdingsCsv"
 import PortfolioTotals from "@/components/PortfolioTotals"
+import ValueHistoryCard from "@/components/ValueHistoryCard"
 import BalanceCheck from "@/components/BalanceCheck"
 import DividendIncome from "@/components/DividendIncome"
 import LaggardReview from "@/components/LaggardReview"
@@ -408,6 +409,7 @@ export default function Portfolios() {
                     <div className="p-4"><PortfolioTotals totals={sumTotals(valued.map(v => v.performance.totals))} size="lg" /></div>
                 </Panel>
             )}
+            {valued.length > 1 && <ValueHistoryCard />}
 
             {isLoading ? <Panel id="portfolio-list" title="Portfolios"><PanelSkeleton /></Panel>
                 : isError ? <Notice tone="error">Couldn't load portfolios.</Notice>

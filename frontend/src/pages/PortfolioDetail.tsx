@@ -10,6 +10,7 @@ import { cn, timeAgo } from "@/lib/utils"
 import PortfolioTotals from "@/components/PortfolioTotals"
 import BalanceCheck from "@/components/BalanceCheck"
 import TradebookPanel from "@/components/TradebookPanel"
+import ValueHistoryCard from "@/components/ValueHistoryCard"
 import { staleNav } from "@/lib/format"
 import { usePortfolioPerformance, usePortfolios, type CurrencyTotals, type HoldingPerformance } from "@/hooks/usePortfolios"
 import { dayPct, money, price, pct, tone } from "@/lib/money"
@@ -93,6 +94,7 @@ export default function PortfolioDetail() {
                                 {perf.totals.map(t => <Totals key={t.currency} t={t} />)}
                             </div>
                         )}
+                        {perf.totals.length > 0 && <ValueHistoryCard portfolioId={Number(id)} />}
                         {perf.totals.length > 0 && <BalanceCheck id={id} />}
                         <TradebookPanel id={id} />
                         <Panel id="holdings" title={`${perf.holdings.length} holding${perf.holdings.length === 1 ? "" : "s"}`}

@@ -1192,6 +1192,36 @@ async def delete_tradebook(portfolio_id: int, current_user: CurrentUser, db: DBS
     await db.commit()
 
 
+class ValuePoint(BaseModel):
+    day: date
+    value: float
+    invested: float
+    growth: float = Field(description="100 on the first day; daily returns compounded, money added or withdrawn left out")
+    benchmark: float | None = Field(description="The benchmark index on the same scale, 100 on the first day")
+
+
+class ValueSeries(BaseModel):
+    currency: str
+    benchmark: str | None
+    points: list[ValuePoint]
+
+
+@router.get("/value-history", response_model=list[ValueSeries])
+async def get_value_history(
+    current_user: CurrentUser, db: DBSession, portfolio_id: int | None = Query(None)
+) -> list[ValueSeries]:
+    """Daily value of one portfolio, or of all the user's together, against Nifty 50 (S&P 500 for US holdings)."""
+    from app.services.portfolio_history import value_history
+
+    if portfolio_id is not None:
+        ids = [(await _own(db, current_user, portfolio_id)).id]
+    else:
+        ids = list((await db.execute(
+            select(Portfolio.id).where(Portfolio.user_id == int(current_user["id"]))
+        )).scalars())
+    return [ValueSeries(**s) for s in await value_history(db, ids)] if ids else []
+
+
 @router.get("/updates", response_model=PortfolioUpdatesResponse)
 async def get_portfolio_updates(current_user: CurrentUser, db: DBSession) -> PortfolioUpdatesResponse:
     """Every portfolio valued now, with the last week's news and the next two weeks' events on each stock."""

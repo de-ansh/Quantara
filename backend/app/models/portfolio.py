@@ -103,3 +103,20 @@ class PortfolioTrade(Base):
     side: Mapped[str] = mapped_column(String(4), nullable=False)  # buy | sell
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class PortfolioValue(Base):
+    """A portfolio's value and invested amount on one day, per currency: the record its value chart is drawn from.
+
+    Rewritten on every price pass, so a day's row ends at that day's closing value.
+    """
+
+    __tablename__ = "portfolio_values"
+
+    portfolio_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("portfolios.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    market_value: Mapped[float] = mapped_column(Float, nullable=False, comment="Holdings at that day's price or NAV")
+    cost_value: Mapped[float] = mapped_column(Float, nullable=False, comment="What those holdings cost")
